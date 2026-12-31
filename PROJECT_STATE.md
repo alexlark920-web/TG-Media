@@ -253,6 +253,11 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Next, agreed order: covers (Telegram first, then Cover Art Archive); scrobbling and the Last.fm profile (reading needs a paid Pro of the key owner, said to start on 01.12.2026; terms not read, the site refused); anything that sends track names out is off by default. Spotify Canvas and Apple motion covers: no official access, not planned.
 - Verified: 379 tests, field contract; the user's account (only reading, 31.12.2026): "Рубикон" is gone, Bring Me The Horizon is among the first 20, 4 music channels with their songs are found; demo: genre tabs, search, authors window, channels found and not found, every one of 5 starts began with the chosen performer, offered once and not after a restart, choosing, taking back, similar ones, search, a typed name, the start from a chosen performer, dark and light, English, a 900x640 window, a change of the choice while the radio plays. Not verified: the window itself on the user's account, no connection, the Ukrainian texts by a native speaker.
 
+### Eight comforts of the player and the files (01.01.2027, not released yet)
+- Radio: a performer rests for 15 songs; re-releases of a song ("Remastered", "feat.") count as the same song.
+- The player goes on after a restart: `playback.json` keeps the queue as message ids (`PlaybackMemory.cs`), because file ids of TDLib live for one session. Shown paused, nothing is downloaded until "Играть". "Остановить и закрыть" and signing out delete it. Seen in the demo with a restart; not seen on the user's account.
+- Queue: "Играть следующим" and "Добавить в очередь" in the menus of tracks, the list behind a button in the player (`WorkspaceQueue.cs`). `PlayQueue` plays asked-for tracks as guests and then goes on from the same place. The speed moved into the menu "…" and shows in the bar only when it is not 1×.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**

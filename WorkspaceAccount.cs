@@ -49,6 +49,7 @@ public sealed partial class MainWindow
 
             await ForgetSessionAsync();
             ForgetRadio();
+            SavedPlayback.Forget(PlaybackPath);
             ForgetMyAudio();
             var message = Tr("Вы вышли из аккаунта.");
             if (outcome == SignOutResult.Done)

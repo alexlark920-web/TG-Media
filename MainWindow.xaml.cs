@@ -178,6 +178,7 @@ public sealed partial class MainWindow : Window
     {
         if (!await ConfirmClosingAsync() || _isClosing)
             return;
+        SavePlayback();
         _isClosing = true;
         _workspaceLifetime.Cancel();
         _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;
@@ -2661,6 +2662,7 @@ public sealed partial class MainWindow : Window
         {
             ResetQrUiState();
             _telegramService = new TelegramService(_vm, credentials, client);
+            _isPlaybackRestored = false;
             _telegramService.StatusChanged += SetTelegramStatus;
             _telegramService.ErrorOccurred += ShowTelegramError;
             _telegramService.AuthorizationInputRequired += ShowAuthorizationInput;
@@ -2706,6 +2708,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        _ = RestorePlaybackAsync();
         OfferTaste();
         UpdateNavigationBar();
         if (_onSourcesChanged is not null)

@@ -28,15 +28,14 @@ public sealed partial class MainWindow
     private bool _returnToBar;
     private bool _movingSeek;
     private bool _seekPressed;
+    private (long, long, int) _resumeKey;
+    private TimeSpan? _resumeAt; // The track is shown but not opened yet: it waits here since the last session.
     private double _volume = 1;
     private double _playbackRate = 1;
 
-    /// <summary>Where the chat goes on after the last track of the queue.</summary>
-    private sealed record QueueTail(long ChatId, int TopicId, string Query, long NextFromMessageId);
-
     private sealed record PlayerBarParts(
         Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
-        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine);
+        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, UIElement Timeline, UIElement MineHost);
 
     private sealed partial class ClockConverter : IValueConverter
     {
@@ -45,6 +44,9 @@ public sealed partial class MainWindow
 
         public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
     }
+
+    /// <summary>A track is in the player, playing, paused or waiting since the last session.</summary>
+    private bool HasTrack => _mediaPlayer is not null || _resumeAt is not null;
 
     private bool IsPlaying => _mediaPlayer?.PlaybackSession.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Opening or MediaPlaybackState.Buffering;
 
@@ -100,10 +102,15 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool IsCurrentTrack(TelegramMediaItem item) => _mediaPlayer is not null && _queue.Current?.Key == item.Key;
+    private bool IsCurrentTrack(TelegramMediaItem item) => HasTrack && _queue.Current?.Key == item.Key;
 
     private void TogglePlay()
     {
+        if (_resumeAt is not null)
+        {
+            PlayCurrentInBar();
+            return;
+        }
         if (_mediaPlayer is not { } player)
             return;
         if (IsPlaying)
@@ -128,22 +135,20 @@ public sealed partial class MainWindow
 
         if (direction > 0)
             LearnFromListening(ended);
-        var previous = _queue.CurrentIndex;
+        var previous = _queue.Current?.Key;
         var index = direction < 0 ? _queue.Previous() : _queue.Next(ended);
         if (index < 0)
         {
             UpdatePlayerButtons();
             return;
         }
-        if (index == previous && _mediaPlayer is { } player)
+        if (_queue.Current?.Key == previous && _mediaPlayer is { } player)
         {
             player.PlaybackSession.Position = TimeSpan.Zero;
             player.Play();
         }
-        else if (_isBarActive)
-            PlayCurrentInBar();
         else
-            _ = ShowQuickLookAsync(_queue.Items, index, keepTypedPlaylist: true);
+            PlayCurrent();
         _ = GrowQueueAsync();
     }
 
@@ -211,7 +216,11 @@ public sealed partial class MainWindow
             element.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
         if (docked && narrow)
             _bar.Shuffle.Visibility = _bar.Repeat.Visibility = _bar.Cover.Visibility = Visibility.Collapsed;
-        _bar.Total.Visibility = _bar.Rate.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        _bar.Total.Visibility = _bar.Queue.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        _bar.Rate.Visibility = _playbackRate == 1 || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        // With hardly any room the buttons that every player has come first.
+        var isTight = docked && _bar.Root.ActualWidth is > 0 and < 480;
+        _bar.Timeline.Visibility = _bar.MineHost.Visibility = _bar.Volume.Visibility = isTight ? Visibility.Collapsed : Visibility.Visible;
         _bar.TextColumn.Width = new GridLength(!docked ? 0 : narrow ? 110 : 200);
     }
 
@@ -345,23 +354,24 @@ public sealed partial class MainWindow
         timeline.Children.Add(total);
         Add(timeline, 3);
 
-        var rate = RoundButton("\uE916", Tr("Скорость"), () => { });
-        rate.Content = "1×";
+        // The speed itself is in the menu. Here it is only a reminder, and a click brings the usual one back.
+        Button rate = null!;
+        rate = RoundButton("\uE916", Tr("Вернуть обычную скорость"), () => SetRate(1));
         rate.FontSize = 12;
-        var rates = new MenuFlyout();
-        foreach (var value in PlaybackRates)
+        void SetRate(double value)
         {
-            var item = new RadioMenuFlyoutItem { Text = $"{value:0.##}×", GroupName = "rate", IsChecked = value == _playbackRate };
-            item.Click += (_, _) =>
-            {
-                _playbackRate = value;
-                rate.Content = item.Text;
-                if (_mediaPlayer is not null)
-                    _mediaPlayer.PlaybackSession.PlaybackRate = value;
-            };
-            rates.Items.Add(item);
+            _playbackRate = value;
+            rate.Content = $"{value:0.##}×";
+            if (_mediaPlayer is not null)
+                _mediaPlayer.PlaybackSession.PlaybackRate = value;
+            FitPlayerBar();
         }
-        rate.Flyout = rates;
+
+        var queueList = BuildQueueFlyout();
+        var queue = RoundButton("\uE90B", Tr("Очередь"), () => { });
+        queue.Flyout = queueList;
+        var menu = RoundButton("\uE712", Tr("Ещё"), () => { });
+        menu.Flyout = BuildPlayerMenu(menu, SetRate);
 
         var volume = RoundButton("\uE767", Tr("Громкость"), () => { });
         var volumeSlider = new Slider { Width = 160, Maximum = 100, Value = _volume * 100 };
@@ -380,13 +390,16 @@ public sealed partial class MainWindow
 
         var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var mine = BuildMyAudioButton(null, 34);
-        more.Children.Add(mine);
+        var mineHost = new Border { Child = mine };
+        more.Children.Add(mineHost); // The button itself hides when it has no track.
         more.Children.Add(rate);
+        more.Children.Add(queue);
         more.Children.Add(volume);
+        more.Children.Add(menu);
         var expand = RoundButton("\uE740", Tr("Развернуть плеер"), () =>
         {
             _returnToBar = true;
-            _ = ShowQuickLookAsync(_queue.Items, _queue.CurrentIndex, keepTypedPlaylist: true, reuseExistingPlayer: true);
+            ShowCurrentInViewer(reuseExistingPlayer: true);
         });
         var close = RoundButton("\uE711", Tr("Остановить и закрыть"), DisposeActiveMedia, iconSize: 12);
         more.Children.Add(expand);
@@ -403,13 +416,15 @@ public sealed partial class MainWindow
             Padding = new Thickness(10, 8, 10, 8)
         };
         return new PlayerBarParts(root, row.ColumnDefinitions[1], [cover, text, shuffle, repeat, expand, close],
-            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine);
+            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine, queue, queueList, timeline, mineHost);
     }
 
     private void SeekTo(double seconds)
     {
         if (_mediaPlayer is { } player)
             player.PlaybackSession.Position = TimeSpan.FromSeconds(seconds);
+        else if (_resumeAt is not null)
+            _resumeAt = TimeSpan.FromSeconds(seconds);
     }
 
     private void UpdatePlayerClock()
@@ -418,7 +433,7 @@ public sealed partial class MainWindow
             return;
         var session = _mediaPlayer?.PlaybackSession;
         var length = session?.NaturalDuration is { } known && known > TimeSpan.Zero ? known : TimeSpan.FromSeconds(item.DurationSeconds);
-        var position = _seekPressed ? TimeSpan.FromSeconds(_bar.Seek.Value) : session?.Position ?? TimeSpan.Zero;
+        var position = _seekPressed ? TimeSpan.FromSeconds(_bar.Seek.Value) : session?.Position ?? _resumeAt ?? TimeSpan.Zero;
 
         _bar.Elapsed.Text = ChatModes.Clock(position);
         _bar.Total.Text = ChatModes.Clock(length);
@@ -428,14 +443,16 @@ public sealed partial class MainWindow
         _bar.Seek.Maximum = Math.Max(1, length.TotalSeconds);
         _bar.Seek.Value = position.TotalSeconds;
         _movingSeek = false;
+        if (IsPlaying && DateTimeOffset.Now - _playbackSavedAt > TimeSpan.FromSeconds(10))
+            SavePlayback();
     }
 
     private void UpdateTaskbarButtons()
     {
-        var isMusic = _mediaPlayer is not null && _activeMediaItem is { } item && IsAudioItem(item);
+        var isMusic = IsMusicOn;
         if (isMusic)
             _taskbarButtons ??= new TaskbarButtons(WinRT.Interop.WindowNative.GetWindowHandle(this), direction => SkipTrack(direction), TogglePlay);
-        _taskbarButtons?.Update(new(isMusic, isMusic && IsPlaying, _queue.CurrentIndex >= 0, _queue.PeekNext() >= 0));
+        _taskbarButtons?.Update(new(isMusic, isMusic && IsPlaying, _queue.CurrentIndex >= 0, _queue.NextTrack.Exists));
     }
 
     private void UpdatePlayerButtons()
@@ -457,7 +474,7 @@ public sealed partial class MainWindow
         Label(_bar.Play, IsPlaying ? Tr("Пауза") : Tr("Играть"));
         ShowMyAudioState(_bar.Mine, _queue.Current);
         _bar.Previous.IsEnabled = _queue.CurrentIndex >= 0;
-        _bar.Next.IsEnabled = _queue.PeekNext() >= 0;
+        _bar.Next.IsEnabled = _queue.NextTrack.Exists;
         Highlight(_bar.Shuffle, _queue.Shuffle);
         Label(_bar.Shuffle, _queue.Shuffle ? Tr("Перемешивание включено") : Tr("Перемешать"));
         Highlight(_bar.Repeat, _queue.Repeat != RepeatMode.Off);
@@ -469,6 +486,7 @@ public sealed partial class MainWindow
             _ => Tr("Повтор выключен")
         });
         ((FontIcon)_bar.Volume.Content).Glyph = _volume == 0 ? "\uE74F" : "\uE767";
+        _onQueueChanged?.Invoke();
     }
 
     private void SavePreferences() => _vm.SaveViewPreferences(

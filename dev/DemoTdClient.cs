@@ -218,6 +218,7 @@ internal sealed class DemoTdClient : ITdClient
         "setAuthenticationPhoneNumber" => Later("authorizationStateReady"),
         "getMessage" when _sent.ContainsKey((long)r["message_id"]!) && !_deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) => Message((long)r["chat_id"]!, (long)r["message_id"]!, NameOf((long)r["message_id"]!)),
         "getMessage" => _deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) ? Error(404, "Not Found") : new() { ["@type"] = "message" },
+        "getMessages" => new() { ["@type"] = "messages", ["messages"] = new JsonArray(r["message_ids"]!.AsArray().Select(id => _deleted.Contains(((long)r["chat_id"]!, (long)id!)) ? null : (JsonNode)Message((long)r["chat_id"]!, (long)id!, NameOf((long)id!))).ToArray()) },
         "searchPublicChat" => Chat(MusicBotId),
         "searchPublicChats" => FindPublic((string)r["query"]!),
         "getInlineQueryResults" => FindMusic((string)r["query"]!, (string)r["offset"]!),

@@ -270,6 +270,9 @@ public sealed partial class MainWindow
             });
             AutomationProperties.SetName(play, performer.Length > 0 ? $"{performer} — {title}" : title);
             play.Click += (_, _) => Play(index);
+            var menu = new MenuFlyout();
+            AddQueueItems(menu.Items, [item]);
+            play.ContextFlyout = menu;
 
             var row = new Grid { ColumnSpacing = 4 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -285,7 +288,7 @@ public sealed partial class MainWindow
         {
             foreach (var (item, title) in titles)
             {
-                var isCurrent = _mediaPlayer is not null && _queue.Current?.Key == item.Key;
+                var isCurrent = IsCurrentTrack(item);
                 if (isCurrent)
                     title.Foreground = ThemeBrush("AccentBrush");
                 else

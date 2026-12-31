@@ -100,8 +100,10 @@ public sealed partial class MainWindow
             if (!page.IsPlaylist())
                 Add(Tr("Быстрый просмотр"), () => _ = ShowQuickLookAsync(shown, index), Tr("Пробел"));
             Add(Tr("Открыть в программе Windows"), () => _ = DownloadAndOpenAsync(single, page.Info));
-            menu.Items.Add(new MenuFlyoutSeparator());
         }
+        AddQueueItems(menu.Items, items);
+        if (menu.Items.Count > 0)
+            menu.Items.Add(new MenuFlyoutSeparator());
 
         Add(single is null ? Tr($"Копировать файлы ({items.Count})") : Tr("Копировать"), () => CopyFiles(items), "Ctrl+C");
         if (single is null)

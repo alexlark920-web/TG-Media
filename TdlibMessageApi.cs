@@ -23,6 +23,12 @@ internal static class TdlibMessageApi
 {
     public static JsonObject BuildGetMessage(long chatId, long messageId) => new() { ["chat_id"] = chatId, ["message_id"] = messageId };
 
+    public static JsonObject BuildGetMessages(long chatId, IEnumerable<long> messageIds) => new()
+    {
+        ["chat_id"] = chatId,
+        ["message_ids"] = new JsonArray(messageIds.Select(id => (JsonNode)id).ToArray())
+    };
+
     /// <summary>Sends a local file unchanged: photos and videos are not compressed.</summary>
     /// <param name="forumTopicId">Topic to post to, or 0 for a chat without topics.</param>
     public static JsonObject BuildSendFile(long chatId, int forumTopicId, string path) => new()

@@ -740,3 +740,20 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Пока не нашлись: {0}. Радио поищет их снова позже.	Not found yet: {0}. The radio will look again later.	Поки не знайшлися: {0}. Радіо пошукає їх знову пізніше.
 Есть в Telegram	Found in Telegram	Є в Telegram
 Пока не нашли	Not found yet	Поки не знайшли
+Играть следующим	Play next	Грати наступним
+Добавить в очередь	Add to queue	Додати до черги
+Добавлено в очередь: {0}.	Added to the queue: {0}.	Додано до черги: {0}.
+Дальше сыграет «{0}».	“{0}” plays next.	Далі зіграє «{0}».
+«{0}» теперь в очереди.	“{0}” is in the queue now.	«{0}» тепер у черзі.
+Перейти к треку {0}	Go to the track {0}	Перейти до треку {0}
+Убрать из очереди {0}	Remove {0} from the queue	Прибрати з черги {0}
+Убрать из очереди	Remove from the queue	Прибрати з черги
+Сейчас играет	Now playing	Зараз грає
+Очистить	Clear	Очистити
+Вы добавили	Added by you	Ви додали
+Это последний трек.	This is the last track.	Це останній трек.
+Это последний трек, потом список начнётся заново.	This is the last track, then the list starts again.	Це останній трек, потім список почнеться знову.
+И ещё {0}	And {0} more	І ще {0}
+Очередь	Queue	Черга
+Вернуть обычную скорость	Back to normal speed	Повернути звичайну швидкість
+Ещё	More	Ще

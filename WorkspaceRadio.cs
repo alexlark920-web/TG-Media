@@ -22,7 +22,7 @@ public sealed partial class MainWindow
 
     private string RadioPath => Path.Combine(_vm.DataDirectory, "radio.json");
 
-    private bool IsRadioOn => _queueSource == RadioSource && _mediaPlayer is not null;
+    private bool IsRadioOn => _queueSource == RadioSource && HasTrack;
 
     private void SaveRadio() => _radio.Save(RadioPath);
 
@@ -198,7 +198,7 @@ public sealed partial class MainWindow
     {
         if (_queue.Current is not { Kind: "Аудио" } item || _mediaPlayer?.PlaybackSession is not { } session)
             return;
-        var isRadio = _queueSource == RadioSource;
+        var isRadio = _queueSource == RadioSource && !_queue.IsGuest;
         var reaction = Radio.React(session.Position, session.NaturalDuration, ended);
         if (!isRadio && reaction == RadioReaction.Skipped)
             return; // In a playlist one looks for a track, that is not a dislike.
@@ -356,7 +356,7 @@ public sealed partial class MainWindow
         void RenderNow()
         {
             status.Text = _radioStatus;
-            var state = ((object?)(IsRadioOn ? _queue.Current?.Key : null), _queue.Items.Count, IsRadioOn);
+            var state = ((object?)(IsRadioOn ? _queue.Current?.Key : null), HashCode.Combine(_queue.Items.Count, _queue.Wanted.Count, _queue.Wanted.FirstOrDefault()?.Key), IsRadioOn);
             if (state.Equals(drawn))
                 return;
             drawn = state;
@@ -418,14 +418,13 @@ public sealed partial class MainWindow
                 LearnAbout(item, RadioReaction.Skipped, true, 3);
                 SkipTrack(1);
             }));
-            actions.Children.Add(Pill("\uE8DE", Tr("Отправить в чат…"), () =>
-                _ = ForwardFilesAsync(new FilePage(null, null, _status, () => [item], _ => { }, () => { }, _ => { }, () => true, _ => { }), [item])));
+            actions.Children.Add(Pill("\uE8DE", Tr("Отправить в чат…"), () => ForwardPlaying(item)));
             if (FindChat(item.ChatId) is { } chat)
                 actions.Children.Add(Pill("\uE8A7", Tr("Открыть канал"), () => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id))));
             now.Children.Add(actions);
 
-            var next = _queue.Items.Skip(_queue.CurrentIndex + 1).Take(4).ToList();
-            if (next.Count == 0 || _queue.Shuffle)
+            var next = _queue.Wanted.Concat(_queue.Upcoming(4).Select(u => u.Track)).Take(4).ToList();
+            if (next.Count == 0)
                 return;
             now.Children.Add(new TextBlock { Text = Tr("Дальше"), FontSize = 13, FontWeight = FontWeights.SemiBold });
             foreach (var coming in next)

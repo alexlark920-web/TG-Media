@@ -72,7 +72,11 @@ public sealed partial class MainWindow
     private void DisposeActiveMedia()
     {
         HidePlayerBar();
+        var wasMusic = IsMusicOn; // A video that has stopped the music does not make it forgotten.
         StopMedia();
+        _resumeAt = null;
+        if (wasMusic && !_isClosing)
+            SavedPlayback.Forget(PlaybackPath);
         _queue.Clear();
         _queueSource = null;
         _queueTail = null;
@@ -155,6 +159,8 @@ public sealed partial class MainWindow
             return;
         UpdatePlayerButtons();
         _onTrackChanged?.Invoke();
+        if (!IsPlaying)
+            SavePlayback();
     });
 
     private void MinimizeAudioToMiniPlayer()
@@ -227,7 +233,11 @@ public sealed partial class MainWindow
         {
             // The queue may have grown since this list was shown: it is still the same playlist.
             var queued = _queue.Items.Select((track, i) => (track.Key, i)).ToDictionary(x => x.Key, x => x.i);
-            if (ReferenceEquals(_queue.Items, playlist))
+            if (_queue.IsGuest && playlist.Count == 1 && item.Key == _queue.Current?.Key)
+            {
+                // It plays before the rest of the queue, not instead of it.
+            }
+            else if (ReferenceEquals(_queue.Items, playlist))
                 _queue.MoveTo(mappedIndex);
             else if (_queueSource is not null && playlist.All(i => queued.ContainsKey(i.Key)))
                 _queue.MoveTo(queued[playlist[mappedIndex].Key]);
@@ -736,9 +746,9 @@ public sealed partial class MainWindow
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var navBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var prevBtn = new Button { Content = IconLabel("\uE76B", Tr("Предыдущий")), Height = 34, IsEnabled = playlist.Count > 1 };
+        var prevBtn = new Button { Content = IconLabel("\uE76B", Tr("Предыдущий")), Height = 34, IsEnabled = playlist.Count > 1 || isAudio };
         prevBtn.Click += (_, _) => StepViewer(-1);
-        var nextBtn = new Button { Content = IconLabel("\uE76C", Tr("Следующий")), Height = 34, IsEnabled = playlist.Count > 1 };
+        var nextBtn = new Button { Content = IconLabel("\uE76C", Tr("Следующий")), Height = 34, IsEnabled = playlist.Count > 1 || isAudio };
         nextBtn.Click += (_, _) => StepViewer(1);
         navBtns.Children.Add(prevBtn);
         navBtns.Children.Add(nextBtn);
@@ -806,6 +816,8 @@ public sealed partial class MainWindow
         if (_telegramService is null)
             return;
 
+        var startAt = _resumeKey == item.Key ? _resumeAt : null;
+        _resumeAt = null;
         StopMedia();
         _activeMediaItem = item;
         _mediaErrorHint = errorHint;
@@ -817,7 +829,12 @@ public sealed partial class MainWindow
             if (isAudio)
             {
                 player.Volume = _volume;
-                player.MediaOpened += (sender, _) => sender.PlaybackSession.PlaybackRate = _playbackRate;
+                player.MediaOpened += (sender, _) =>
+                {
+                    sender.PlaybackSession.PlaybackRate = _playbackRate;
+                    if (startAt is { } at)
+                        sender.PlaybackSession.Position = at;
+                };
                 AttachMediaKeys(player);
             }
             player.MediaEnded += OnMediaPlayerEnded;
