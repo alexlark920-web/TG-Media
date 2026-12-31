@@ -204,7 +204,7 @@ Queue, agreed with the user: (1) player buttons (previous, play/pause, next) on 
 - The round "+" next to the chat filter in the sidebar opens "Новый канал": one name in a line (up to 20), the mode they open in. Nothing is created before "Создать". `NewChannels.cs` (no WinUI), `TelegramChannels.cs` (request), `WorkspaceChannels.cs` (window).
 - "По скриптам" is taken as a list of names in one go, 2 s between channels, with progress and stop. A request is never repeated by itself: that could create a second channel. After a refusal the reason and the names left stay in the window.
 - The mode is kept in the preferences of this PC, not in Telegram.
-- Verified: 333 tests, field contract with the real tdjson.dll; demo: one, a list, refusal in the middle, stop. Not verified: creating a channel in the real account.
+- Verified: 333 tests, field contract with the real tdjson.dll; demo: one, a list, refusal in the middle, stop; the user's account: one trial channel was private with one member, opened as a playlist, kept the mode after a restart, and was deleted afterwards with the user's permission (`channels`, `drop` in the bot probe, Debug only). Not verified: a list in the real account.
 
 ---
 

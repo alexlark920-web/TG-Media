@@ -99,6 +99,16 @@ internal sealed partial class TelegramService
                         await DeleteMessagesAsync(saved, ids, forEveryone: true, _lifetime.Token);
                         Log($"deleted {ids.Count}");
                         break;
+                    case "channels": // Own channels with exactly this name.
+                        foreach (var (id, state) in await ProbeOwnChannelsAsync(argument))
+                            Log($"{id} {state}");
+                        break;
+                    case "drop": // Deletes the trial channel: the only one with this name, private, without other members and posts.
+                        var trial = await ProbeOwnChannelsAsync("Проба TG-Media");
+                        if (trial is not [var (trialId, trialState)] || trialId.ToString() != argument || trialState != "private members=1 posts=0")
+                            throw new InvalidOperationException("Not the empty trial channel, nothing is deleted");
+                        Log(await SendTdlibAsync("deleteChat", new JsonObject { ["chat_id"] = trialId }, _lifetime.Token));
+                        break;
                     case "option":
                         Log(await SendTdlibAsync("getOption", new JsonObject { ["name"] = argument }, _lifetime.Token));
                         break;
@@ -113,6 +123,22 @@ internal sealed partial class TelegramService
             }
             Log("done");
         }
+    }
+
+    private async Task<List<(long Id, string State)>> ProbeOwnChannelsAsync(string title)
+    {
+        var found = new List<(long, string)>();
+        foreach (var chat in _chatCache.Values.Where(c => c.Category == ChatCategory.Channel && c.Title == title))
+        {
+            var group = JsonNode.Parse(await SendTdlibAsync("getSupergroup", new JsonObject { ["supergroup_id"] = chat.SupergroupId }, _lifetime.Token))!;
+            if ((string?)group["status"]?["@type"] != "chatMemberStatusCreator")
+                continue;
+            var info = JsonNode.Parse(await SendTdlibAsync("getSupergroupFullInfo", new JsonObject { ["supergroup_id"] = chat.SupergroupId }, _lifetime.Token))!;
+            var history = JsonNode.Parse(await SendTdlibAsync("getChatHistory", new JsonObject { ["chat_id"] = chat.Id, ["from_message_id"] = 0, ["offset"] = 0, ["limit"] = 20, ["only_local"] = false }, _lifetime.Token))!;
+            var posts = history["messages"]!.AsArray().Count(m => (string?)m!["content"]?["@type"] != "messageSupergroupChatCreate");
+            found.Add((chat.Id, $"{(group["usernames"] is null ? "private" : "public")} members={info["member_count"]} posts={posts}"));
+        }
+        return found;
     }
 
     private async Task ProbeSendAsync(long saved, BotTrack track, Action<string> log)
