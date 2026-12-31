@@ -256,7 +256,7 @@ public sealed partial class MainWindow : Window
         {
             Text = "TG-Media",
             FontSize = 12,
-            Foreground = Brush("#697386"),
+            Foreground = ThemeBrush("MutedBrush"),
             VerticalAlignment = VerticalAlignment.Center
         });
         Grid.SetRow(titleBar, 0);
@@ -397,7 +397,7 @@ public sealed partial class MainWindow : Window
                 Text = "Чаты появятся после входа в Telegram",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
-                Foreground = Brush("#8992A3"),
+                Foreground = ThemeBrush("MutedBrush"),
                 Margin = new Thickness(10, 6, 8, 0)
             });
             return;
@@ -479,7 +479,7 @@ public sealed partial class MainWindow : Window
                 Text = "Ничего не найдено",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
-                Foreground = Brush("#8992A3"),
+                Foreground = ThemeBrush("MutedBrush"),
                 Margin = new Thickness(10, 8, 8, 0)
             });
         }
@@ -866,7 +866,7 @@ public sealed partial class MainWindow : Window
 
         var hero = new Border
         {
-            Background = Brush("#EDEBFF"),
+            Background = ThemeBrush("AccentSubtleBrush"),
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(26)
         };
@@ -886,7 +886,7 @@ public sealed partial class MainWindow : Window
         {
             Text = "Фото, видео, музыка и документы из каналов, групп и личных чатов. Смотрите, ищите, сохраняйте на компьютер и отправляйте в другие чаты.",
             FontSize = 14,
-            Foreground = Brush("#515B6D"),
+            Foreground = ThemeBrush("SecondaryBrush"),
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 21
         });
@@ -2092,7 +2092,7 @@ public sealed partial class MainWindow : Window
     private StackPanel MetaRow(string label, string value)
     {
         var sp = new StackPanel { Spacing = 1 };
-        sp.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = Brush("#8992A3") });
+        sp.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = ThemeBrush("MutedBrush") });
         sp.Children.Add(new TextBlock { Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap });
         return sp;
     }
@@ -2102,7 +2102,7 @@ public sealed partial class MainWindow : Window
         Text = text,
         FontSize = 12,
         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        Foreground = Brush("#697386")
+        Foreground = ThemeBrush("MutedBrush")
     };
 
     private Task DownloadAndOpenAsync(TelegramMediaItem item, TextBlock status) =>
@@ -2164,7 +2164,7 @@ public sealed partial class MainWindow : Window
             return section;
         }
 
-        TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = Brush("#697386"), TextWrapping = TextWrapping.Wrap };
+        TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap };
 
         // 1. Account. Once the keys work they are rarely needed, so they are folded away.
         var panel = AddCard("Аккаунт Telegram");
@@ -2184,7 +2184,7 @@ public sealed partial class MainWindow : Window
             Padding = new Thickness(16, 9, 16, 9)
         };
         keys.Children.Add(connect);
-        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#697386"), FontSize = 12 };
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("MutedBrush"), FontSize = 12 };
         if (isSignedIn)
         {
             panel.Children.Add(Note("Вы вошли в аккаунт."));
@@ -2203,7 +2203,7 @@ public sealed partial class MainWindow : Window
         feedback.Children.Add(result);
         _authActions = new StackPanel { Spacing = 10 };
         feedback.Children.Add(_authActions);
-        _authErrorText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8B5E18"), FontSize = 12 };
+        _authErrorText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12 };
         feedback.Children.Add(_authErrorText);
         _settingsApiId = apiId;
         _settingsApiHash = apiHash;
@@ -2238,7 +2238,7 @@ public sealed partial class MainWindow : Window
         if (_telegramService is not null && _telegramService.IsReady)
             _ = RefreshCacheStatsUiAsync(clean: false);
         else
-            _cacheStatsHost.Children.Add(new TextBlock { Text = "Размер появится после входа в Telegram.", FontSize = 12, Foreground = Brush("#8992A3") });
+            _cacheStatsHost.Children.Add(new TextBlock { Text = "Размер появится после входа в Telegram.", FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
 
         // 3. New versions
         FillUpdateCard(AddCard("Обновления"), Note);
@@ -2247,7 +2247,7 @@ public sealed partial class MainWindow : Window
         panel = AddCard("Данные на этом компьютере");
         panel.Children.Add(Note("Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся."));
         var delete = new Button { Content = "Удалить все данные…", Padding = new Thickness(14, 9, 14, 9) };
-        var deleteError = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8B5E18"), FontSize = 12 };
+        var deleteError = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12 };
         delete.Click += async (_, _) =>
         {
             var dialog = new ContentDialog
@@ -2289,7 +2289,7 @@ public sealed partial class MainWindow : Window
         if (_telegramService is null || !_telegramService.IsReady)
         {
             _cacheStatsHost.Children.Clear();
-            _cacheStatsHost.Children.Add(new TextBlock { Text = "Сначала войдите в Telegram.", FontSize = 12, Foreground = Brush("#8B5E18") });
+            _cacheStatsHost.Children.Add(new TextBlock { Text = "Сначала войдите в Telegram.", FontSize = 12, Foreground = ThemeBrush("WarningTextBrush") });
             return;
         }
 
@@ -2341,7 +2341,7 @@ public sealed partial class MainWindow : Window
                 {
                     Text = $"• {chatStat.ChatTitle}: {FormatSize(chatStat.SizeBytes)} · файлов: {chatStat.FileCount}",
                     FontSize = 12,
-                    Foreground = Brush("#697386")
+                    Foreground = ThemeBrush("MutedBrush")
                 });
             }
             if (clean)
@@ -2354,7 +2354,7 @@ public sealed partial class MainWindow : Window
             {
                 Text = "Не удалось посчитать или удалить скачанные файлы.",
                 FontSize = 12,
-                Foreground = Brush("#8B5E18")
+                Foreground = ThemeBrush("WarningTextBrush")
             });
         }
     }
@@ -2487,7 +2487,7 @@ public sealed partial class MainWindow : Window
             _authActions.Children.Add(new TextBlock
             {
                 Text = "Telegram запросил регистрацию нового аккаунта. Зарегистрируйте аккаунт в официальном клиенте Telegram и повторите вход.",
-                Foreground = Brush("#8B5E18"),
+                Foreground = ThemeBrush("WarningTextBrush"),
                 TextWrapping = TextWrapping.Wrap
             });
             var resetBtn = new Button { Content = "Вернуться к входу", Padding = new Thickness(14, 8, 14, 8) };
@@ -2673,7 +2673,7 @@ public sealed partial class MainWindow : Window
             var qrFrame = new Border
             {
                 Background = new SolidColorBrush(Colors.White),
-                BorderBrush = Brush("#E8EAF0"),
+                BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(14),
@@ -2693,7 +2693,7 @@ public sealed partial class MainWindow : Window
             {
                 Text = $"Ожидание подтверждения со смартфона… (код обновлён в {timeLabel})",
                 FontSize = 12,
-                Foreground = Brush("#5148D8"),
+                Foreground = ThemeBrush("AccentBrush"),
                 TextWrapping = TextWrapping.Wrap
             };
             _authActions.Children.Add(_qrStatusText);
@@ -2702,7 +2702,7 @@ public sealed partial class MainWindow : Window
             {
                 Text = "1. Откройте Telegram на смартфоне.\n2. Перейдите в Настройки → Устройства → Подключить устройство.\n3. Наведите камеру на QR-код выше (если включён 2FA-пароль, приложение запросит его на следующем шаге).",
                 FontSize = 13,
-                Foreground = Brush("#515B6D"),
+                Foreground = ThemeBrush("SecondaryBrush"),
                 TextWrapping = TextWrapping.Wrap,
                 LineHeight = 20
             });

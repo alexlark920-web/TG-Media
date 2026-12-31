@@ -71,4 +71,16 @@ public sealed class ColorThemeTests : IDisposable
         new MainViewModel(_dir).SaveViewPreferences(old with { ColorTheme = "mint" });
         Assert.Equal("mint", new MainViewModel(_dir).ReadViewPreferences().ColorTheme);
     }
+
+    // A colour written into the code would not follow the themes, and nothing would check its contrast.
+    [Fact]
+    public void TheAppTakesColoursOnlyFromTheTheme()
+    {
+        var here = Path();
+        var root = Directory.GetParent(System.IO.Path.GetDirectoryName(here)!)!.Parent!.FullName;
+        var guilty = Directory.GetFiles(root, "*.cs").Where(f => File.ReadAllText(f).Contains("Brush(\"#")).Select(System.IO.Path.GetFileName);
+        Assert.Empty(guilty);
+
+        static string Path([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+    }
 }

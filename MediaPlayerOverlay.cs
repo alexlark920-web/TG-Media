@@ -683,7 +683,7 @@ public sealed partial class MainWindow
                             var rt = new TextBlock
                             {
                                 Text = rightLabel,
-                                FontSize = 10,
+                                FontSize = 11,
                                 Foreground = ThemeBrush("MutedBrush"),
                                 VerticalAlignment = VerticalAlignment.Center
                             };

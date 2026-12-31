@@ -169,7 +169,7 @@ public sealed partial class MainWindow
     private void UpdateTransferRow(Transfer transfer, TransferRow row)
     {
         row.Text.Text = transfer.Text;
-        row.Text.Foreground = transfer.State == TransferState.Problem ? Brush("#8B5E18") : ThemeBrush("MutedBrush");
+        row.Text.Foreground = transfer.State == TransferState.Problem ? ThemeBrush("WarningTextBrush") : ThemeBrush("MutedBrush");
         row.Bar.Visibility = transfer.IsActive ? Visibility.Visible : Visibility.Collapsed;
         row.Bar.IsIndeterminate = transfer is { State: TransferState.Running, Fraction: null };
         row.Bar.Value = transfer.Fraction ?? 0;
