@@ -1293,6 +1293,13 @@ public sealed partial class MainWindow : Window
                 Grid.SetColumn(badge, 2);
                 cell.Children.Add(badge);
             }
+            if (item.Kind == "Аудио")
+            {
+                cell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var mine = BuildMyAudioButton(item, 28);
+                Grid.SetColumn(mine, 3);
+                cell.Children.Add(mine);
+            }
             return MakeDraggable(cell, item);
         }
 
@@ -1358,6 +1365,13 @@ public sealed partial class MainWindow : Window
             text.Children.Add(Muted(isGlobalSearch ? $"{item.ChatTitle} · {SizeOrKind(item)}" : $"{item.Extension} · {SizeOrKind(item)}", 11));
             Grid.SetColumn(text, 1);
             tile.Children.Add(text);
+            if (item.Kind == "Аудио")
+            {
+                tile.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var mine = BuildMyAudioButton(item, 28);
+                Grid.SetColumn(mine, 2);
+                tile.Children.Add(mine);
+            }
             ToolTipService.SetToolTip(tile, item.Name);
             return MakeDraggable(tile, item);
         }
@@ -1387,6 +1401,14 @@ public sealed partial class MainWindow : Window
                 badge.VerticalAlignment = VerticalAlignment.Top;
                 badge.Margin = new Thickness(6);
                 card.Children.Add(badge);
+            }
+            if (item.Kind == "Аудио")
+            {
+                var mine = BuildMyAudioButton(item);
+                mine.HorizontalAlignment = HorizontalAlignment.Right;
+                mine.VerticalAlignment = VerticalAlignment.Bottom;
+                mine.Margin = new Thickness(4);
+                card.Children.Add(mine);
             }
             ToolTipService.SetToolTip(card, item.Name);
             return MakeDraggable(card, item);

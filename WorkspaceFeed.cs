@@ -296,7 +296,7 @@ public sealed partial class MainWindow
             return Clickable(item, picture, item.Kind == "Изображение" ? "Фото" : $"{item.Kind}, {ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds))}");
         }
 
-        private Button BuildFile(TelegramMediaItem item)
+        private FrameworkElement BuildFile(TelegramMediaItem item)
         {
             var isAudio = IsAudioItem(item);
             var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(10, 8, 14, 8) };
@@ -324,7 +324,16 @@ public sealed partial class MainWindow
             row.Children.Add(text);
             var button = Clickable(item, row, title);
             ToolTipService.SetToolTip(button, title);
-            return button;
+            if (item.Kind != "Аудио")
+                return button;
+            var track = new Grid { ColumnSpacing = 6 };
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            track.Children.Add(button);
+            var mine = window.BuildMyAudioButton(item);
+            Grid.SetColumn(mine, 1);
+            track.Children.Add(mine);
+            return track;
         }
     }
 

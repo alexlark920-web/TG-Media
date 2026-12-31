@@ -89,7 +89,7 @@ public sealed partial class MainWindow
     private void ShowMyAudioState(Button button, TelegramMediaItem? item)
     {
         button.Tag = item;
-        button.Visibility = item is not null && IsAudioItem(item) && item.IsPlayable ? Visibility.Visible : Visibility.Collapsed;
+        button.Visibility = item is { Kind: "Аудио", IsPlayable: true } ? Visibility.Visible : Visibility.Collapsed;
         if (item is null)
             return;
         var isMine = _myAudio.Find(item.FileId, SongOf(item)) != 0;

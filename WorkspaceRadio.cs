@@ -345,6 +345,7 @@ public sealed partial class MainWindow
             var head = new Grid { ColumnSpacing = 16 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(new Border { Width = 84, Height = 84, CornerRadius = new CornerRadius(12), Background = ThemeBrush("AccentStrongBgBrush"), Child = BuildTrackCover(item, 30) });
             var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -353,6 +354,9 @@ public sealed partial class MainWindow
             text.Children.Add(Note($"Из канала «{item.ChatTitle}»"));
             Grid.SetColumn(text, 1);
             head.Children.Add(text);
+            var mine = BuildMyAudioButton(item, 36);
+            Grid.SetColumn(mine, 2);
+            head.Children.Add(mine);
             now.Children.Add(head);
 
             var said = Note(string.Empty);
