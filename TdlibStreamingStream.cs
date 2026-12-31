@@ -191,6 +191,7 @@ internal sealed class TdlibStreamCoordinator : IDisposable
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(callerCt, _cts.Token);
         var ct = linked.Token;
+        var failedReads = 0;
 
         while (!ct.IsCancellationRequested)
         {
@@ -222,23 +223,22 @@ internal sealed class TdlibStreamCoordinator : IDisposable
 
             if (snap.IsDownloadingCompleted && !string.IsNullOrEmpty(snap.LocalPath) && File.Exists(snap.LocalPath))
             {
-                return await ReadFromDiskAsync(snap.LocalPath, position, targetLen, ct).ConfigureAwait(false);
+                var whole = await ReadFromDiskAsync(snap.LocalPath, position, targetLen, ct).ConfigureAwait(false);
+                if (whole.Length > 0 || ++failedReads >= 20)
+                    return whole;
+                await Task.Delay(50, ct).ConfigureAwait(false); // TDLib is moving the finished file; nothing read would mean its end.
+                continue;
             }
 
             var availStart = snap.DownloadOffset;
             var availEnd = snap.DownloadOffset + snap.DownloadedPrefixSize;
             if (!string.IsNullOrEmpty(snap.LocalPath) &&
                 File.Exists(snap.LocalPath) &&
-                position >= availStart &&
-                position < availEnd)
+                StreamWindow.Readable(position, targetLen, availStart, snap.DownloadedPrefixSize) is > 0 and var readable)
             {
-                var readable = (int)Math.Min(targetLen, availEnd - position);
-                if (readable > 0)
-                {
-                    var data = await ReadFromDiskAsync(snap.LocalPath, position, readable, ct).ConfigureAwait(false);
-                    if (data.Length > 0)
-                        return data;
-                }
+                var data = await ReadFromDiskAsync(snap.LocalPath, position, readable, ct).ConfigureAwait(false);
+                if (data.Length == readable)
+                    return data;
             }
 
             if (!snap.CanBeDownloaded && !snap.IsDownloadingCompleted)
