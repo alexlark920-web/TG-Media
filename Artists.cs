@@ -22,6 +22,9 @@ internal static class Artists
     /// <param name="key">From any spelling of the name.</param>
     public static Artist? Find(string key) => Catalogue.Value.ByKey.GetValueOrDefault(key);
 
+    /// <summary>A rare style says more than a common one.</summary>
+    public static double WeightOf(int style) => Catalogue.Value.Weights.GetValueOrDefault(style);
+
     /// <summary>0 for nothing in common, 1 for the same styles. A rare style says more than a common one.</summary>
     public static double Likeness(IReadOnlyCollection<int> one, IReadOnlyCollection<int> other)
     {

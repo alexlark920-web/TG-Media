@@ -273,6 +273,13 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Trap: `AttachMediaStreamAsync` calls `StopMedia`, which clears `_activeMediaElement`; compare `element.MediaPlayer` with `_mediaPlayer` instead.
 - Seen in the demo with made-up ads: feed, bar, bot, search, video, views, clicks, question before a link, sponsor info, report. Seen twice in one launch and not reproduced in three later ones: opening a video hid the player bar but no viewer appeared, cause unknown. Not verified: the user's account and real ads. Test channel that always has one: https://t.me/SecretAdTestChannel (the user has to join it themself).
 
+### Radio: music that goes together, without repeats (01.01.2027)
+- Seen by the user: "Scary Kids Scaring Kids/Kat Leon — Oblivion", "Scary Kids Scaring Kids — Oblivion", ".../Rat Park — Blackout" in a row. Cause: only "feat", "," and ";" were taken off a performer, so each company was another performer, and neither the rest of 15 songs nor the ban on the same song worked.
+- `Performers.Voices`: everyone who is heard, known names are not taken apart. A song in `Recent` is now "a+b|title"; older entries are still read. Versions ("- Acoustic", "- Demo") count as the same song on the radio only, not in the search for duplicates, which deletes.
+- `RadioSound.cs`: styles from `artists.tsv` and the genre. An artist who is not there (more than half of what the user heard) sounds like the known ones posted in the same channel (`Neighbours` in `radio.json`, at least 5 of them). A track is chosen by how it fits the chosen and liked performers, and by how it goes with the track before. The two first rounds take only what fits; when nothing new is left, songs of long ago come first and performers still rest; the same performer comes back only when nobody else is left, two tracks at a time (`Radio.WhenLittle`).
+- Simulation (not in the repository): the user's 41 favorites, 30 made-up channels, 1200 tracks, before and after: same song 14 and 0, same performer within 10 tracks 15 and 0, foreign music 31% and 6%.
+- Not verified: how it sounds on the user's account.
+
 ### One list of chats on the left (01.01.2027)
 - The user chose one list: each chat stands once, in the order of Telegram. A button above it picks all chats, one kind (channels, groups and forums, private chats and bots) or a Telegram folder; the choice is kept as `chatList` in `view.preferences`. The folding sections are gone, and `foldedSections` with them.
 - A search ignores the choice and looks through all chats and the archive ("(архив)" after the name). Saved messages have only their own button.

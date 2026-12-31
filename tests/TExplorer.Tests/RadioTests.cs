@@ -108,6 +108,88 @@ public class RadioTests
         Assert.Equal("A", Radio.PickFavorite(memory, Now, new Random(1), always: true));
     }
 
+    [Theory]
+    [InlineData("Scary Kids Scaring Kids/Kat Leon", "Scary Kids Scaring Kids", true)]
+    [InlineData("Scary Kids Scaring Kids/Kat Leon", "Scary Kids Scaring Kids/Rat Park", true)]
+    [InlineData("Of Mice & Men/Somebody", "Of Mice & Men", true)]
+    [InlineData("AC/DC/Somebody", "AC/DC", true)]
+    [InlineData("Nobody Known & Friend", "Nobody Known", true)]
+    [InlineData("Somebody (feat. Eminem)", "Eminem", true)]
+    [InlineData("Of Mice & Men", "Men at Work", false)]
+    [InlineData("Earth, Wind & Fire", "Fire", false)]
+    public void TheSameBandIsKnownInAnyCompany(string one, string other, bool same) =>
+        Assert.Equal(same, Performers.Voices(one).Intersect(Performers.Voices(other)).Any());
+
+    [Fact]
+    public void GuestsDoNotMakeASongNewNorABandRested()
+    {
+        const string Band = "Scary Kids Scaring Kids";
+        var memory = new RadioMemory();
+        List<RadioTrack<string>> pool = [Track(1, $"{Band}/Kat Leon", "Oblivion"), Track(1, Band, "Oblivion"), Track(1, Band, "Oblivion - Acoustic"), Track(1, $"{Band}/Rat Park", "Blackout")];
+        for (var seed = 0; seed < 20; seed++)
+        {
+            Assert.Single(Radio.PickTracks(pool, memory, 4, Now, new Random(seed), strict: true));
+            Assert.Equal(2, Radio.PickTracks(pool, memory, 4, Now, new Random(seed)).Count);
+        }
+        Radio.Remember(memory, pool[0].Song);
+        Assert.Equal("Blackout", Assert.Single(Radio.PickTracks(pool, memory, 4, Now, new Random(1))).Title);
+    }
+
+    [Fact]
+    public void MusicGoesWithWhatIsLikedAndWithTheTrackBefore()
+    {
+        var memory = new RadioMemory { Favorites = ["Architects", "August Burns Red", "Miss May I", "Eminem", "50 Cent", "Dr. Dre"] };
+        List<RadioTrack<string>> pool = [.. new[] { "As I Lay Dying", "The Devil Wears Prada", "Blessthefall", "Snoop Dogg", "Ice Cube", "Miles Davis", "ABBA", "Queen" }.Select((p, i) => Track(i + 1, p, $"t{i}"))];
+        List<string> First(string last)
+        {
+            memory.Last = (last, 99);
+            return Enumerable.Range(0, 200).Select(seed => Radio.PickTracks(pool, memory, 1, Now, new Random(seed), fitting: true)[0].Performer).ToList();
+        }
+        var metal = First("Architects");
+        var rap = First("Eminem");
+        Assert.True(metal.Count(p => p is "As I Lay Dying" or "The Devil Wears Prada" or "Blessthefall") > 150);
+        Assert.True(rap.Count(p => p is "Snoop Dogg" or "Ice Cube") > 1.5 * metal.Count(p => p is "Snoop Dogg" or "Ice Cube"));
+        Assert.DoesNotContain("ABBA", metal.Concat(rap));
+        Assert.DoesNotContain("Miles Davis", metal.Concat(rap));
+    }
+
+    [Fact]
+    public void AnUnknownBandSoundsLikeItsNeighbours()
+    {
+        var memory = new RadioMemory { Favorites = ["Architects", "August Burns Red", "Miss May I"] };
+        Radio.Meet(memory, 1, ["As I Lay Dying", "The Devil Wears Prada", "Blessthefall", "Alesana", "We Came As Romans/Guest", "Nobody Known"]);
+        Radio.Meet(memory, 2, ["ABBA", "Boney M.", "Madonna", "Britney Spears", "Lady Gaga"]);
+        Radio.Meet(memory, 3, ["ABBA"]);
+        var sound = new RadioSound(memory, Now);
+
+        Assert.Equal(5, memory.Neighbours[1].Count);
+        Assert.True(sound.Fit(sound.Of("Nobody Known", 1)) > 1);
+        Assert.True(sound.Fit(sound.Of("Nobody Known", 2)) < 0.45);
+        Assert.Equal(1, sound.Fit(sound.Of("Nobody Known", 3))); // One neighbour says nothing.
+        Assert.Equal(1, new RadioSound(new RadioMemory(), Now).Fit(sound.Of("ABBA", 1))); // Nothing liked yet: anything goes.
+    }
+
+    [Fact]
+    public void WhenAllHasPlayedPerformersStillRest()
+    {
+        var memory = new RadioMemory();
+        var pool = Enumerable.Range(0, 240).Select(i => Track(i % 5, $"Band{i % 24}", $"t{i}")).ToList();
+        foreach (var track in pool)
+            Radio.Remember(memory, track.Song);
+        var heard = new List<string>();
+        for (var step = 0; step < 60; step++)
+        {
+            var picked = Radio.WhenLittle.Select(w => Radio.PickTracks(pool, memory, 5, Now, new Random(step), w.Songs, w.Strict)).First(p => p.Count > 0);
+            foreach (var track in picked)
+            {
+                Radio.Remember(memory, track.Song);
+                heard.Add(track.Performer);
+            }
+        }
+        for (var i = 0; i < heard.Count; i++)
+            Assert.DoesNotContain(heard[i], heard.Skip(i + 1).Take(15));
+    }
+
     [Fact]
     public void ALikeCanBeTakenBack()
     {

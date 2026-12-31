@@ -57,9 +57,45 @@ internal static partial class Performers
     /// <summary>Who the song is by, without the guests.</summary>
     public static string LeadOf(string performer) => Lead(Guests().Split(performer)[0].Trim()) is { Length: > 0 } lead ? lead : performer;
 
-    /// <summary>A list of names with commas is a list, unless it is a known name: "Earth, Wind &amp; Fire".</summary>
+    /// <summary>
+    /// Keys of everyone who is heard: "A/B" and "A feat. C" have A in common. A known name is not taken apart: "Of Mice &amp; Men", "AC/DC".
+    /// For others both the whole and the parts count, as nobody can tell a duo from a band.
+    /// </summary>
+    public static IReadOnlyList<string> Voices(string performer)
+    {
+        var keys = new List<string>();
+        void Add(string name)
+        {
+            var key = Radio.PerformerKey(name);
+            if (key.Length > 0 && !keys.Contains(key))
+                keys.Add(key);
+        }
+        void Split(string name)
+        {
+            Add(name);
+            if (IsKnown(name))
+                return;
+            // "AC/DC/B": a known name at the beginning is taken first.
+            var ends = Separators().Matches(name);
+            if (ends.LastOrDefault(m => IsKnown(name[..m.Index])) is { } end)
+            {
+                Add(name[..end.Index]);
+                Split(name[(end.Index + end.Length)..]);
+                return;
+            }
+            foreach (var part in Separators().Split(name).Where(p => IsKnown(p) || Radio.PlainKey(p).Length > 2))
+                Add(part);
+        }
+        foreach (var name in Guests().Split(performer))
+            Split(name.Trim(' ', ')', ']'));
+        return keys;
+    }
+
+    private static bool IsKnown(string name) => Artists.Find(Radio.PlainKey(name)) is not null;
+
+    /// <summary>A list of names with commas or slashes is a list, unless it is a known name: "Earth, Wind &amp; Fire".</summary>
     private static string Lead(string name) =>
-        name.Split(';', ',')[0].Trim() is { Length: >= 3 } lead && Artists.Find(Radio.PlainKey(name)) is null ? lead : name;
+        name.Split(';', ',', '/')[0].Trim() is { Length: >= 3 } lead && Artists.Find(Radio.PlainKey(name)) is null ? lead : name;
 
     /// <summary>Leaves out what only looks like a performer. News channels sign their recordings with their own name, and so do some music channels.</summary>
     public static List<T> OnlyMusic<T>(IReadOnlyList<T> songs, Func<T, (long Channel, long Message, string Performer)> read, IReadOnlyDictionary<long, string> titles)

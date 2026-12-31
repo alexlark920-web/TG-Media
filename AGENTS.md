@@ -52,6 +52,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `Radio.cs`, `TelegramRadio.cs`, `WorkspaceRadio.cs` — endless music from own and similar channels. Read-only: never joins a channel. What it remembers stays in `radio.json` on this PC.
 - `PlaybackMemory.cs`, `Loudness.cs` keep `playback.json` and `loudness.json` on this PC; signing out deletes both. Set the player volume only through `ApplyVolume` / `PlayerVolume`.
 - `Duplicates.cs` only finds copies; deleting always goes through the confirmed `DeleteFilesAsync`.
+- `Radio.cs` chooses, `RadioSound.cs` tells how music sounds. Compare performers by `Performers.Voices`, never by the text of the tag.
 - `Ads.cs`, `TelegramAds.cs`, `WorkspaceAds.cs` — official sponsored messages. The Telegram API terms require them: never add a switch, a close button or anything else that hides them.
 - `ChatLists.cs`, `SidebarChats.cs` — the one list of chats on the left; no chat may stand there twice.
 - `Performers.cs`, `WorkspaceTaste.cs` — favourite performers for the radio: the list to choose from and its window.

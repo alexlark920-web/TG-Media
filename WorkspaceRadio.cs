@@ -60,17 +60,18 @@ public sealed partial class MainWindow
     private async Task<List<TelegramMediaItem>> NextRadioTracksAsync(TelegramService service, int count, bool isStart = false)
     {
         var picked = new List<TelegramMediaItem>();
-        void Take(int rest, bool strict = false)
+        void Take(int rest, bool strict = false, bool fitting = false)
         {
             if (isStart && picked.Count == 0)
-                Add(Radio.PickTracks(_radioPool.Where(t => Radio.IsByFavorite(_radio, t.Performer)).ToList(), _radio, 1, DateTimeOffset.Now, Random.Shared, rest, strict));
-            Add(Radio.PickTracks(_radioPool, _radio, count - picked.Count, DateTimeOffset.Now, Random.Shared, rest, strict));
+                Add(Radio.PickTracks(_radioPool.Where(t => Radio.IsByFavorite(_radio, t.Performer)).ToList(), _radio, 1, DateTimeOffset.Now, Random.Shared, rest, strict, fitting));
+            Add(Radio.PickTracks(_radioPool, _radio, count - picked.Count, DateTimeOffset.Now, Random.Shared, rest, strict, fitting));
         }
         void Add(List<RadioTrack<TelegramMediaItem>> tracks)
         {
             foreach (var track in tracks)
             {
                 Radio.Remember(_radio, track.Song);
+                _radio.Last = (track.Performer, track.ChannelId);
                 _radioPool.Remove(track);
                 picked.Add(track.File);
             }
@@ -85,6 +86,8 @@ public sealed partial class MainWindow
                 try
                 {
                     (learned, var songs) = await service.TakeMusicAsync(channel, performer, Random.Shared, _workspaceLifetime.Token);
+                    if (performer is null || songs.Any(s => !Radio.IsByFavorite(_radio, ChatModes.TrackText(s.Name, s.PerformerOrTitle).Performer)))
+                        Radio.Meet(_radio, channel.Id, songs.Select(s => ChatModes.TrackText(s.Name, s.PerformerOrTitle).Performer));
                     var known = _radioPool.Select(t => t.File.Key).ToHashSet();
                     _radioPool.AddRange(songs.Where(s => !known.Contains(s.Key)).Select(WithLocalCopy).Select(s =>
                     {
@@ -101,11 +104,15 @@ public sealed partial class MainWindow
                 if (at >= 0)
                     _radio.Known[at] = learned;
             }
-            Take(Radio.RestAfter[0], strict: round < 2); // First more channels, only then the same performers again.
+            Take(Radio.RecentLimit, strict: true, fitting: round < 2); // First more channels, only then other music.
         }
-        // Little music: what played long ago may come again.
-        foreach (var rest in Radio.RestAfter.Skip(1).TakeWhile(_ => picked.Count == 0))
-            Take(rest);
+        // Little music: see the order there.
+        foreach (var (rest, strict) in Radio.WhenLittle.TakeWhile(_ => picked.Count == 0))
+        {
+            if (!strict)
+                count = Math.Min(count, 2); // Only what is needed to go on: the next channels may have more.
+            Take(rest, strict);
+        }
         if (_radioPool.Count > 400)
             _radioPool.RemoveRange(0, _radioPool.Count - 400);
         SaveRadio();
