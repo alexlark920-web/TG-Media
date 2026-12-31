@@ -51,6 +51,8 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `Feed.cs`, `TelegramFeed.cs`, `WorkspaceFeed.cs` — Feed mode of a chat and the order of the view modes. Links from posts open only as http(s).
 - `Radio.cs`, `TelegramRadio.cs`, `WorkspaceRadio.cs` — endless music from own and similar channels. Read-only: never joins a channel. What it remembers stays in `radio.json` on this PC.
 - `NewChannels.cs`, `TelegramChannels.cs`, `WorkspaceChannels.cs` — creating private channels. Only after the user presses "Создать"; never retried automatically.
+- `TaskbarButtons.cs` — player buttons on the taskbar preview.
+- `MyAudio.cs`, `TelegramMyAudio.cs`, `WorkspaceMyAudio.cs` — music of the Telegram profile. Other people may see it: tracks are added only by the user's click on "+".
 - `MusicBots.cs`, `TelegramBots.cs`, `WorkspaceMusicBots.cs` — Finding tracks through an inline bot and sending them to the open playlist. A track is sent only after a click on it.
 - `AppUpdates.cs`, `WorkspaceUpdate.cs` — New versions from the GitHub releases. A release needs the tag `vX.Y.Z` equal to `<Version>` in `TG-Media.csproj` and the asset `TG-Media-Setup.exe`; its checksum is checked against the one from GitHub. Never install without the user's click.
 - `dev\local-helper` — Local model `tg-media-helper` (Ollama, qwen3:8b with a project instruction) and `ask.ps1`. Give it small, closed tasks: draft of a test or a helper from one shown method, English summary of a short diff. Not for: design, WinUI/TDLib calls, Russian texts, anything over 9000 characters. Never apply its answer unread: compare each requested case, build, run the tests. If checking costs more than writing, write it yourself.

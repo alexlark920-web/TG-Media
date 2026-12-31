@@ -36,7 +36,7 @@ public sealed partial class MainWindow
 
     private sealed record PlayerBarParts(
         Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
-        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate);
+        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine);
 
     private sealed partial class ClockConverter : IValueConverter
     {
@@ -377,6 +377,8 @@ public sealed partial class MainWindow
         volume.Flyout = volumeFlyout;
 
         var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var mine = BuildMyAudioButton(null, 34);
+        more.Children.Add(mine);
         more.Children.Add(rate);
         more.Children.Add(volume);
         var expand = RoundButton("\uE740", "Развернуть плеер", () =>
@@ -399,7 +401,7 @@ public sealed partial class MainWindow
             Padding = new Thickness(10, 8, 10, 8)
         };
         return new PlayerBarParts(root, row.ColumnDefinitions[1], [cover, text, shuffle, repeat, expand, close],
-            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate);
+            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine);
     }
 
     private void SeekTo(double seconds)
@@ -451,6 +453,7 @@ public sealed partial class MainWindow
 
         _bar.PlayIcon.Glyph = IsPlaying ? "\uE769" : "\uE768";
         Label(_bar.Play, IsPlaying ? "Пауза" : "Играть");
+        ShowMyAudioState(_bar.Mine, _queue.Current);
         _bar.Previous.IsEnabled = _queue.CurrentIndex >= 0;
         _bar.Next.IsEnabled = _queue.PeekNext() >= 0;
         Highlight(_bar.Shuffle, _queue.Shuffle);

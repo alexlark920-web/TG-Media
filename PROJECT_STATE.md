@@ -183,7 +183,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - YouTube tracks are fragmented MP4. While such a file is still downloading, Windows fails with `SourceNotSupported` if a read returns less than asked, so the stream waits for the whole range (`StreamWindow`).
 - So a stub is shown with its reason and is neither played nor downloaded. The order of the results: the song itself before other versions, then the chance to load, which the app learns per service and quality (`BotRecords` in the preferences, fading by half a day by day). `dev\BotProbe.cs` logs raw answers (`TEXPLORER_BOT_PROBE`, Debug only).
 
-Queue, agreed with the user: (1) player buttons (previous, play/pause, next) on the preview of the window in the taskbar, `ITaskbarList3::ThumbBarAddButtons`; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings; (4) the recommended newsfeed of Telegram, see below.
+Queue, agreed with the user: (1) more bots with priorities, results in one list; measure on the user's own list of tracks; (2) English and Ukrainian interface, chosen in the settings; (3) the recommended newsfeed of Telegram, see below.
 
 ### Feed and order of modes (31.12.2026)
 - Fourth mode of a chat, "Лента": posts with formatted text, links (web addresses only), albums in even rows, files, polls. `Feed.cs` (no WinUI) groups messages and arranges pictures, `TelegramFeed.cs` loads, `WorkspaceFeed.cs` shows. Newest first; older posts load while scrolling; Back returns to the same post. Service messages are left out. The feed needs a connection.
@@ -205,6 +205,12 @@ Queue, agreed with the user: (1) player buttons (previous, play/pause, next) on 
 - "По скриптам" is taken as a list of names in one go, 2 s between channels, with progress and stop. A request is never repeated by itself: that could create a second channel. After a refusal the reason and the names left stay in the window.
 - The mode is kept in the preferences of this PC, not in Telegram.
 - Verified: 333 tests, field contract with the real tdjson.dll; demo: one, a list, refusal in the middle, stop; the user's account: one trial channel was private with one member, opened as a playlist, kept the mode after a restart, and was deleted afterwards with the user's permission (`channels`, `drop` in the bot probe, Debug only). Not verified: a list in the real account.
+
+### Taskbar buttons, hidden archive, profile music (31.12.2026)
+- `TaskbarButtons.cs`: previous, play / pause, next under the preview of the window. Windows can only hide such buttons, not remove them; after a restart of Explorer they are added again. Icons are drawn from the icon font for the light or dark taskbar.
+- The item "Архив" can be hidden by its menu and brought back in the settings, card "Боковая панель" (`ShowsArchive`).
+- "Мои аудиозаписи": music of the user's Telegram profile (`getUserProfileAudios`), others may see it. The "+" in playlists and in the player adds a track, the tick removes it (`addProfileAudio`, `removeProfileAudio`). Nothing is uploaded: the file is already in Telegram. A track is recognised by its file or by performer, title and length. `MyAudio.cs` (no WinUI), `TelegramMyAudio.cs`, `WorkspaceMyAudio.cs`.
+- Verified: 340 tests, field contract; demo: all of it, the archive also after a restart; the real taskbar shows the buttons; the user's account: the one track of the profile is listed. Not verified: a real mouse click on the taskbar buttons (the preview did not open under automation; the same window messages work), a light taskbar, a restart of Explorer, adding and removing in the real profile, more than 100 tracks.
 
 ---
 

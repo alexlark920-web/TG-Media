@@ -440,7 +440,7 @@ public sealed partial class MainWindow
             });
             centerInfo.Children.Add(new TextBlock
             {
-                Text = $"{item.ChatTitle} · {item.Date.LocalDateTime:dd.MM.yyyy HH:mm}" +
+                Text = item.ChatTitle + (item.ChatId == 0 ? "" : $" · {item.Date.LocalDateTime:dd.MM.yyyy HH:mm}") + // Music of the profile has no date.
                        (item.DurationSeconds > 0 ? $" · {TimeSpan.FromSeconds(item.DurationSeconds):mm\\:ss}" : string.Empty),
                 FontSize = 12,
                 Foreground = ThemeBrush("MutedBrush"),

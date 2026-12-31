@@ -107,6 +107,7 @@ public sealed partial class MainWindow
         NavKind.Folder => FindFolder(location.FolderId)?.Title ?? "Папка",
         NavKind.Archive => "Архив",
         NavKind.Radio => "Радио",
+        NavKind.MyAudio => TelegramService.MyAudioTitle,
         NavKind.Topic => FindTopic(location)?.Name ?? "Топик",
         _ => FindChat(location.ChatId)?.Title ?? "Чат"
     };
@@ -119,6 +120,7 @@ public sealed partial class MainWindow
         NavKind.Folder => $"folder:{location.FolderId}",
         NavKind.Archive => "archive",
         NavKind.Radio => "radio",
+        NavKind.MyAudio => "my-audio",
         NavKind.Topic => $"topic:{location.ChatId}:{location.TopicId}",
         _ => location.ChatId == _telegramService?.SavedMessagesChatId ? "saved" : $"chat:{location.ChatId}"
     };
@@ -156,6 +158,9 @@ public sealed partial class MainWindow
         {
             case NavKind.Radio:
                 ShowRadio();
+                break;
+            case NavKind.MyAudio:
+                _ = ShowMyAudioAsync(_workspaceCts.Token);
                 break;
             case NavKind.GlobalSearch:
                 _ = RenderExplorerWorkspaceAsync(true, null, null, state, _workspaceCts.Token);

@@ -226,6 +226,9 @@ internal sealed class DemoTdClient : ITdClient
         "loadChats" => Error(404, "No more chats"),
         "getChats" => new() { ["@type"] = "chats", ["chat_ids"] = ChatIds((string?)r["chat_list"]?["@type"]) },
         "getChat" => Chat((long)r["chat_id"]!),
+        "getUserProfileAudios" => MyAudios((int)r["offset"]!),
+        "addProfileAudio" => ChangeMyAudio((int)r["audio"]!["audio"]!["id"]!, add: true),
+        "removeProfileAudio" => ChangeMyAudio((int)r["file_id"]!, add: false),
         "createNewSupergroupChat" => CreateChannel((string)r["title"]!),
         "getStorageStatisticsFast" => new() { ["@type"] = "storageStatisticsFast", ["files_size"] = _storage },
         "getStorageStatistics" => Storage(),
@@ -314,6 +317,23 @@ internal sealed class DemoTdClient : ITdClient
             .Take(60)
             .Select(m => (JsonNode)Message(chatId, m.Id, m.Name));
         return new() { ["@type"] = "foundChatMessages", ["messages"] = new JsonArray(messages.ToArray()), ["next_offset"] = "" };
+    }
+
+    private readonly List<int> _myAudio = [.. Enumerable.Range(1, 59).Select(i => i * 5 + 2)];
+
+    private JsonObject MyAudios(int offset) => new()
+    {
+        ["@type"] = "audios",
+        ["total_count"] = _myAudio.Count,
+        ["audios"] = new JsonArray(_myAudio.Skip(offset).Take(100).Select(id => Message(SavedId, id, NameOf(id))["content"]!["audio"]!.DeepClone()).ToArray())
+    };
+
+    private JsonObject ChangeMyAudio(int id, bool add)
+    {
+        _myAudio.Remove(id);
+        if (add)
+            _myAudio.Insert(0, id);
+        return new() { ["@type"] = "ok" };
     }
 
     private static readonly SortedDictionary<long, string> _created = [];

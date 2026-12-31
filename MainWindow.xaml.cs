@@ -308,6 +308,7 @@ public sealed partial class MainWindow : Window
         topNav.Children.Add(NavButton("global", "\uE721", "Поиск", () => Navigate(new NavLocation(NavKind.GlobalSearch))));
         topNav.Children.Add(NavButton("saved", "\uE734", "Избранное", () =>
             Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
+        topNav.Children.Add(NavButton("my-audio", "\uE8D6", TelegramService.MyAudioTitle, () => Navigate(new NavLocation(NavKind.MyAudio))));
         topNav.Children.Add(NavButton("radio", "\uEC05", "Радио", () => Navigate(new NavLocation(NavKind.Radio))));
         var archive = NavButton("archive", "\uE7B8", "Архив", () => Navigate(new NavLocation(NavKind.Archive)));
         archive.ContextFlyout = BuildArchiveMenu();
@@ -1427,7 +1428,7 @@ public sealed partial class MainWindow : Window
             var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
 
             var row = new Grid { ColumnSpacing = 12 };
-            foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(90), new GridLength(90), new GridLength(60) })
+            foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(90), new GridLength(90), new GridLength(60), new GridLength(32) })
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
             var name = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent) };
@@ -1478,7 +1479,8 @@ public sealed partial class MainWindow : Window
                 MakeDraggable(name, item),
                 Muted(item.Size > 0 && item.IsPlayable ? FormatSize(item.Size) : "—"),
                 Muted(item.Date.LocalDateTime.ToString("dd.MM.yyyy")),
-                Muted(item.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)) : "—")
+                Muted(item.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)) : "—"),
+                BuildMyAudioButton(item)
             };
             for (var i = 0; i < cells.Length; i++)
             {
