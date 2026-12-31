@@ -120,6 +120,8 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 9 not verified:** a signed-in account (real photos, real forwarding), "show where it came from" in the window, a list with hundreds of chats, the desktop shortcut by a click. The dialog colour has no unit test (it lives in WinUI resources).
 
+**After step 9 (2026-12-31, owner's request):** Home no longer repeats the Telegram folders, they are only in the sidebar. The archive is still in both places.
+
 **Desktop shortcut** `TG-Media.lnk` points to `artifacts\step9\TG-Media.exe`: move it when the build moves.
 
 **Next:** update `publish\win-x64` when the owner says so (the old `TExplorer.exe` would stay there beside the new one).

@@ -361,8 +361,7 @@ public sealed partial class MainWindow
         var entries = new List<SourceEntry>();
         if (_telegramService?.SavedMessagesChatId is long savedId && FindChat(savedId) is { } saved)
             entries.Add(Entry(saved));
-        entries.AddRange(_sourceTree.Folders.Select(f =>
-            new SourceEntry(new NavLocation(NavKind.Folder, f.Id), f.Title, $"Папка · {CountOf(f.IncludedChatIds.Count)}", FolderIcons.Glyph(f.IconName))));
+        // Telegram folders are only in the sidebar: their chats are all here already.
         if (_sourceTree.ArchiveChats.Count > 0)
             entries.Add(new SourceEntry(new NavLocation(NavKind.Archive), "Архив", $"Папка · {CountOf(_sourceTree.ArchiveChats.Count)}", "\uE7B8"));
         entries.AddRange(_sourceTree.MainChats
@@ -393,7 +392,7 @@ public sealed partial class MainWindow
         var toolbar = new Grid { ColumnSpacing = 8 };
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var (filterHost, filterBox, _) = BuildSearchField("Найти папку или чат по названию", 38);
+        var (filterHost, filterBox, _) = BuildSearchField("Найти чат по названию", 38);
         toolbar.Children.Add(filterHost);
         var viewModeBox = BuildViewModeBox();
         Grid.SetColumn(viewModeBox, 1);
@@ -401,7 +400,7 @@ public sealed partial class MainWindow
         AddRow(toolbar, GridLength.Auto);
 
         var list = new FileListView(ThemeBrush) { IsKeyboardSuspended = () => _quickLookOverlay is not null };
-        AutomationProperties.SetName(list, "Папки и чаты");
+        AutomationProperties.SetName(list, "Чаты");
         var emptyText = new TextBlock
         {
             Foreground = ThemeBrush("MutedBrush"),
