@@ -31,7 +31,7 @@ internal sealed partial class PillTabs : Grid
         var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled", "Checked", "CheckedPointerOver", "CheckedPressed", "CheckedDisabled" })
         {
-            Resources[$"ToggleButtonBackground{state}"] = state == "PointerOver" ? brush("HoverBrush") : state is "" or "Disabled" ? brush("HoverOffBrush") : state == "Pressed" ? brush("HoverBrush") : clear;
+            Resources[$"ToggleButtonBackground{state}"] = state == "PointerOver" ? brush("HoverBrush") : state is "" or "Disabled" ? brush("HoverOffBrush") : state == "Pressed" ? brush("PressBrush") : clear;
             Resources[$"ToggleButtonBorderBrush{state}"] = clear;
         }
 

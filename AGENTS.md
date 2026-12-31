@@ -64,3 +64,13 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `MainViewModel.cs` — Local storage paths (`%LOCALAPPDATA%\TExplorer`), theme persistence, and DPAPI-encrypted credentials & TDLib DB key management.
 - `MainWindow.xaml.cs` — Programmatic WinUI 3 shell, source navigation sidebar, workspace views, settings/auth UI, and file actions.
 - `README.md` — Build/publish instructions (`dotnet publish -c Release -r win-x64 --self-contained true -o .\publish\win-x64`) and API notes.
+
+## How the interface behaves
+Drawn from the guidelines of Microsoft (Windows motion, progress controls), Google (Material motion) and Apple (HIG: motion, feedback, loading, buttons).
+- Everything that can be clicked answers at once: hover is a veil (`HoverBrush`), press is a darker veil and a slight shrink (`SoftHover`, `Motion.Press`), a result changes the icon with `Motion.Swap`.
+- A choice that stays is a switch in the accent colour that can be taken back, never a disabled button. Disabled means "not possible now".
+- What comes gently leaves gently: 180-260 ms in, about 140 ms out. Motion never holds up input, and everything goes through `Motion`, which respects the Windows setting for animations.
+- Nothing jumps under the pointer: short answers go to `_status`, not between the controls.
+- A wait of more than 0.4 s shows an indeterminate line at the top of the list; known progress shows a real bar. No indicator on every row.
+- Motion explains something. Frequent actions get the smallest effect, no loops, no bounces of whole pages.
+- Never fade from `Colors.Transparent` (it is white): use `HoverOffBrush`.

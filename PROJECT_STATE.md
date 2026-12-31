@@ -235,6 +235,10 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 
 - After 1.1.1, not released yet: "Like" on the radio is a switch (`ToggleButton`, `_radioLikes`), not a button that goes grey. A second click takes the like back (`Radio.Learn` with a negative weight), "Dislike" takes it back too, and the mark stays when the page is opened again. Checked in the demo.
 
+### Lively, predictable interface (31.12.2026, not released yet)
+- The rules are in `AGENTS.md`, "How the interface behaves". New: press response on every button, icon swaps, a loading line over the file list, the player bar and the music viewer fade out, the answer to "Like" is in the status line so the list below does not jump, names for the viewer's minimise and close buttons.
+- Verified in the demo, dark and light: pressed frames of a button and a sidebar item, hover on eight controls, the loading line at 0.5 s, player opened, shrunk and closed. Not verified: animations switched off in Windows, high contrast, touch.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**

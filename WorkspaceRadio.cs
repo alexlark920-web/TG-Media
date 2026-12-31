@@ -361,9 +361,6 @@ public sealed partial class MainWindow
             head.Children.Add(mine);
             now.Children.Add(head);
 
-            var said = Note(string.Empty);
-            said.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => said.Visibility = said.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
-            said.Visibility = Visibility.Collapsed;
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             void SetLiked(bool isLiked)
             {
@@ -384,7 +381,9 @@ public sealed partial class MainWindow
             {
                 var isLiked = like.IsChecked == true;
                 SetLiked(isLiked);
-                said.Text = isLiked ? Tr("Такая музыка будет звучать чаще.") : string.Empty;
+                _status.Text = isLiked ? Tr("Такая музыка будет звучать чаще.") : string.Empty; // Not here: the list below would jump.
+                if (isLiked)
+                    Motion.Pop((FrameworkElement)((StackPanel)like.Content).Children[0]);
                 ExplainLike();
             };
             actions.Children.Add(like);
@@ -395,11 +394,10 @@ public sealed partial class MainWindow
                 SkipTrack(1);
             }));
             actions.Children.Add(Pill("\uE8DE", Tr("Отправить в чат…"), () =>
-                _ = ForwardFilesAsync(new FilePage(null, null, said, () => [item], _ => { }, () => { }, _ => { }, () => true, _ => { }), [item])));
+                _ = ForwardFilesAsync(new FilePage(null, null, _status, () => [item], _ => { }, () => { }, _ => { }, () => true, _ => { }), [item])));
             if (FindChat(item.ChatId) is { } chat)
                 actions.Children.Add(Pill("\uE8A7", Tr("Открыть канал"), () => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id))));
             now.Children.Add(actions);
-            now.Children.Add(said);
 
             var next = _queue.Items.Skip(_queue.CurrentIndex + 1).Take(4).ToList();
             if (next.Count == 0 || _queue.Shuffle)

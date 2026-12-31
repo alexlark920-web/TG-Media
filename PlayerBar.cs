@@ -219,6 +219,7 @@ public sealed partial class MainWindow
     {
         _isBarActive = false;
         _playerClock.Stop();
+        Motion.FadeOut(_playerHost); // It came gently, so it does not vanish with a jerk.
         _playerHost.Visibility = Visibility.Collapsed;
     }
 
@@ -452,7 +453,7 @@ public sealed partial class MainWindow
         void Highlight(Button button, bool active) =>
             button.Background = active ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
 
-        _bar.PlayIcon.Glyph = IsPlaying ? "\uE769" : "\uE768";
+        Motion.Swap(_bar.PlayIcon, IsPlaying ? "\uE769" : "\uE768");
         Label(_bar.Play, IsPlaying ? Tr("Пауза") : Tr("Играть"));
         ShowMyAudioState(_bar.Mine, _queue.Current);
         _bar.Previous.IsEnabled = _queue.CurrentIndex >= 0;
@@ -460,7 +461,7 @@ public sealed partial class MainWindow
         Highlight(_bar.Shuffle, _queue.Shuffle);
         Label(_bar.Shuffle, _queue.Shuffle ? Tr("Перемешивание включено") : Tr("Перемешать"));
         Highlight(_bar.Repeat, _queue.Repeat != RepeatMode.Off);
-        ((FontIcon)_bar.Repeat.Content).Glyph = _queue.Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE";
+        Motion.Swap((FontIcon)_bar.Repeat.Content, _queue.Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE");
         Label(_bar.Repeat, _queue.Repeat switch
         {
             RepeatMode.One => Tr("Повтор одного трека"),

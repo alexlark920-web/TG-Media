@@ -71,6 +71,7 @@ public sealed partial class MainWindow
             CornerRadius = new CornerRadius(size / 2),
             BorderThickness = new Thickness(0),
             Content = Icon("\uE710", 13),
+            OpacityTransition = Motion.HoverOpacity(),
             AllowFocusOnInteraction = false
         });
         button.Click += (_, _) =>
@@ -87,13 +88,17 @@ public sealed partial class MainWindow
 
     private void ShowMyAudioState(Button button, TelegramMediaItem? item)
     {
+        var shownBefore = button.Tag;
         button.Tag = item;
         button.Visibility = item is { Kind: "Аудио", IsPlayable: true } ? Visibility.Visible : Visibility.Collapsed;
         if (item is null)
             return;
         var isMine = _myAudio.Find(item.FileId, SongOf(item)) != 0;
         var icon = (FontIcon)button.Content;
-        icon.Glyph = isMine ? "\uE73E" : "\uE710";
+        if (ReferenceEquals(button.Tag, shownBefore))
+            Motion.Swap(icon, isMine ? "\uE73E" : "\uE710");
+        else
+            icon.Glyph = isMine ? "\uE73E" : "\uE710"; // Another track, not an answer to a click.
         icon.Foreground = ThemeBrush(isMine ? "AccentBrush" : "MutedBrush");
         button.Opacity = _myAudioBusy.Contains(item.FileId) ? 0.4 : 1; // Not disabled: the keyboard focus would run away.
         var name = isMine ? Tr("Убрать из моих аудиозаписей") : Tr("Добавить в мои аудиозаписи");

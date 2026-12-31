@@ -35,7 +35,10 @@ public sealed partial class MainWindow
     [
         ("ControlFillColorSecondaryBrush", ToColor(0xEEF2F8, 0xE6), ToColor(0xFFFFFF, 0x1F)),
         ("SubtleFillColorTransparentBrush", ToColor(0x000000, 0), ToColor(0xFFFFFF, 0)),
-        ("SubtleFillColorSecondaryBrush", ToColor(0x000000, 0x0D), ToColor(0xFFFFFF, 0x14))
+        ("SubtleFillColorSecondaryBrush", ToColor(0x000000, 0x0D), ToColor(0xFFFFFF, 0x14)),
+        // Pressed. In WinUI it is fainter than the hover, as if the button went out.
+        ("ControlFillColorTertiaryBrush", ToColor(0xE2E8F2, 0xF0), ToColor(0xFFFFFF, 0x2B)),
+        ("SubtleFillColorTertiaryBrush", ToColor(0x000000, 0x17), ToColor(0xFFFFFF, 0x20))
     ];
 
     private Storyboard? _recolor;

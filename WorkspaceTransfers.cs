@@ -53,6 +53,7 @@ public sealed partial class MainWindow
             if (_rowOf.TryGetValue(transfer, out var row))
                 UpdateTransferRow(transfer, row);
         };
+        Motion.FadeIn(_workBar);
         return _workBar;
     }
 

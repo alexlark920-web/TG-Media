@@ -350,7 +350,7 @@ public sealed partial class MainWindow
                     var isCurrent = window.IsCurrentTrack(item);
                     row.Background = window.ThemeBrush(isCurrent ? "AccentSubtleBrush" : "HoverOffBrush");
                     tile.Background = window.ThemeBrush(isCurrent ? "AccentBrush" : "AccentStrongBgBrush");
-                    icon.Glyph = isCurrent && window.IsPlaying ? "\uE769" : "\uE768";
+                    Motion.Swap(icon, isCurrent && window.IsPlaying ? "\uE769" : "\uE768");
                     icon.Foreground = window.ThemeBrush(isCurrent ? "CardBrush" : "AccentBrush");
                     name.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
                     if (isCurrent)

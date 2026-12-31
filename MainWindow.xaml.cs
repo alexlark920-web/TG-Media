@@ -800,12 +800,15 @@ public sealed partial class MainWindow : Window
     {
         button.Background = ThemeBrush("HoverOffBrush");
         button.Resources["ButtonBackgroundDisabled"] = ThemeBrush("HoverOffBrush");
-        SetHover(button, "HoverBrush");
+        SetHover(button, "HoverBrush", "PressBrush");
         return button;
     }
 
-    private void SetHover(Button button, string brush) =>
-        button.Resources["ButtonBackgroundPointerOver"] = button.Resources["ButtonBackgroundPressed"] = ThemeBrush(brush);
+    private void SetHover(Button button, string brush, string? pressed = null)
+    {
+        button.Resources["ButtonBackgroundPointerOver"] = ThemeBrush(brush);
+        button.Resources["ButtonBackgroundPressed"] = ThemeBrush(pressed ?? brush);
+    }
 
     private static Style AccentButtonStyle => (Style)Application.Current.Resources["AccentPillButtonStyle"];
 
@@ -832,6 +835,8 @@ public sealed partial class MainWindow : Window
         // The same colour, only transparent. Colors.Transparent is a transparent white: fading from it flashes.
         if (key == "HoverOffBrush")
             return ResolveColor("HoverBrush") with { A = 0 };
+        if (key == "PressBrush")
+            return _accessibility.HighContrast ? ResolveColor("HoverBrush") : ResolveColor("HoverBrush") with { A = _darkTheme ? (byte)0x2A : (byte)0x22 };
         // Under the pointer on something that is SubtleBrush itself.
         if (key == "SubtleHoverBrush")
         {
@@ -1114,7 +1119,20 @@ public sealed partial class MainWindow : Window
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed
         };
+        Motion.FadeIn(emptyText);
         listHost.Children.Add(emptyText);
+        // Only for a wait that is felt: a line that flashes for a moment is worse than none.
+        var loadingBar = new ProgressBar { VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetName(loadingBar, Tr("Загружаем…"));
+        Motion.FadeIn(loadingBar);
+        Motion.FadeOut(loadingBar);
+        var loadingDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        loadingDelay.Tick += (_, _) =>
+        {
+            loadingDelay.Stop();
+            if (!ct.IsCancellationRequested)
+                (loadingBar.IsIndeterminate, loadingBar.Visibility) = (true, Visibility.Visible);
+        };
         AddRow(listHost, new GridLength(1, GridUnitType.Star));
 
         // 3. Status bar. Its height is constant, so selecting a file never moves the list under the pointer.
@@ -1136,7 +1154,9 @@ public sealed partial class MainWindow : Window
         statusButtons.Children.Add(loadMoreBtn);
         var forwardBtn = new Button { Content = Tr("Отправить в чат…"), Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
         statusButtons.Children.Add(forwardBtn);
+        Motion.FadeIn(forwardBtn);
         statusButtons.Children.Add(exportBtn);
+        Motion.FadeIn(exportBtn);
         Grid.SetColumn(statusButtons, 2);
         statusBar.Children.Add(statusButtons);
         statusBar.SizeChanged += (_, e) =>
@@ -1164,6 +1184,7 @@ public sealed partial class MainWindow : Window
         var feed = chat is null ? null : new FeedView(this, OpenFromFeed, ShowFeedMenu, (element, item) => MakeDraggable(element, item), ct);
         if (feed is not null)
             listHost.Children.Insert(1, feed.View);
+        listHost.Children.Add(loadingBar);
 
         List<TelegramMediaItem> SelectedFiles() => chatMode == ChatMode.Feed ? picked is null ? [] : [picked] : fileList.SelectedItems.Cast<TelegramMediaItem>().ToList();
 
@@ -1602,6 +1623,13 @@ public sealed partial class MainWindow : Window
 
         void UpdateLoadButton()
         {
+            if (!isFetching)
+            {
+                loadingDelay.Stop();
+                (loadingBar.IsIndeterminate, loadingBar.Visibility) = (false, Visibility.Collapsed);
+            }
+            else if (loadingBar.Visibility == Visibility.Collapsed && !loadingDelay.IsEnabled)
+                loadingDelay.Start();
             var canStop = isFetching && LoadsWholeChat();
             loadMoreBtn.Content = canStop ? Tr("Остановить") : WantsWholeChat() ? Tr("Загрузить весь чат") : Tr("Загрузить ещё");
             loadMoreBtn.IsEnabled = canStop || !isFetching;
@@ -2524,7 +2552,7 @@ public sealed partial class MainWindow : Window
             Spacing = 8,
             Children =
             {
-                new ProgressRing { IsActive = true, Width = 16, Height = 16 },
+                new ProgressRing { IsActive = true, Width = 20, Height = 20 },
                 new TextBlock
                 {
                     Text = clean ? Tr("Удаляем скачанные файлы…") : Tr("Считаем размер…"),

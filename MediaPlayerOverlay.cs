@@ -1,5 +1,6 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -337,6 +338,7 @@ public sealed partial class MainWindow
                 Padding = new Thickness(0),
                 BorderThickness = new Thickness(0)
             });
+            AutomationProperties.SetName(minBtn, Tr("Свернуть в мини-плеер"));
             ToolTipService.SetToolTip(minBtn, Tr("Свернуть в мини-плеер"));
             minBtn.Click += (_, _) => MinimizeAudioToMiniPlayer();
             headerBtns.Children.Add(minBtn);
@@ -351,6 +353,7 @@ public sealed partial class MainWindow
             Padding = new Thickness(0),
             BorderThickness = new Thickness(0)
         });
+        AutomationProperties.SetName(closeBtn, Tr("Закрыть"));
         ToolTipService.SetToolTip(closeBtn, Tr("Закрыть (Esc)"));
         closeBtn.Click += (_, _) => CloseQuickLook();
         headerBtns.Children.Add(closeBtn);
@@ -778,6 +781,8 @@ public sealed partial class MainWindow
             Motion.FadeIn(overlay);
             Motion.Enter(modal, fromY: 18);
         }
+        if (!isVideo)
+            Motion.FadeOut(overlay);
         Root.Children.Add(overlay);
         closeBtn.Focus(FocusState.Programmatic);
         await Task.CompletedTask;

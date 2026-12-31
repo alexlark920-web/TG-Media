@@ -1,5 +1,6 @@
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using System.Numerics;
 using Windows.UI.ViewManagement;
@@ -44,7 +45,59 @@ internal static class Motion
         visual.StartAnimation("Translation", glide);
     }
 
-    /// <summary>Fades an element in when it is added to the window.</summary>
+    /// <summary>How much a pressed element shrinks: about three points on each side, whatever its size.</summary>
+    public static double PressedScale(double width, double height) => Math.Clamp(1 - 6 / Math.Max(1, Math.Max(width, height)), 0.92, 1);
+
+    /// <summary>An element gives way under the finger and comes back when it is let go. A quick click shows both.</summary>
+    /// <param name="wasQuick">The way down has had no time to be seen, so it is played together with the way back.</param>
+    public static void Press(FrameworkElement element, bool isDown, bool wasQuick = false)
+    {
+        if (element.ActualWidth <= 0)
+            return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!IsOn)
+        {
+            visual.StopAnimation("Scale");
+            visual.Scale = Vector3.One;
+            return;
+        }
+        visual.CenterPoint = new Vector3((float)element.ActualWidth / 2, (float)element.ActualHeight / 2, 0);
+        var small = (float)PressedScale(element.ActualWidth, element.ActualHeight);
+        var ease = Ease(visual.Compositor);
+        var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
+        if (!isDown && wasQuick)
+            scale.InsertKeyFrame(0.3f, new Vector3(small, small, 1), ease);
+        scale.InsertKeyFrame(1, isDown ? new Vector3(small, small, 1) : Vector3.One, ease);
+        scale.Duration = TimeSpan.FromMilliseconds(isDown ? 100 : wasQuick ? 280 : 200);
+        visual.StartAnimation("Scale", scale);
+    }
+
+    /// <summary>Changes the sign of an icon with a small jump, so that the eye catches the answer to a click.</summary>
+    public static void Swap(FontIcon icon, string glyph)
+    {
+        if (icon.Glyph == glyph)
+            return;
+        icon.Glyph = glyph;
+        if (icon.IsLoaded)
+            Pop(icon);
+    }
+
+    public static void Pop(FrameworkElement element)
+    {
+        if (!IsOn || element.ActualWidth <= 0)
+            return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.CenterPoint = new Vector3((float)element.ActualWidth / 2, (float)element.ActualHeight / 2, 0);
+        var ease = Ease(visual.Compositor);
+        var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0, new Vector3(0.7f, 0.7f, 1));
+        scale.InsertKeyFrame(0.55f, new Vector3(1.1f, 1.1f, 1), ease);
+        scale.InsertKeyFrame(1, Vector3.One, ease);
+        scale.Duration = TimeSpan.FromMilliseconds(260);
+        visual.StartAnimation("Scale", scale);
+    }
+
+    /// <summary>Fades an element in when it is added to the window or becomes visible.</summary>
     public static void FadeIn(UIElement element) => ElementCompositionPreview.SetImplicitShowAnimation(element, IsOn ? Fade(element, 0, 1, 180) : null);
 
     /// <summary>Fades an element out when it is removed. It gets no input meanwhile. Not for elements with a video.</summary>
