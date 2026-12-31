@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 5: transfers and full-chat sorting)**
+Last verified against project files: **2026-12-31 (Step 6: gallery, playlist and player)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -74,10 +74,22 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 5 not verified:** a signed-in account (speed on a chat with thousands of files, Telegram's request limits), saving to a folder and "Open folder", a finished Ctrl+C after this change (the clipboard code itself did not change), sorting in global search.
 
-**Next:** 6, after the owner's go-ahead.
+**Step 6 changes (2026-12-31)**
+- Every chat, channel and forum topic has three modes: Files, Gallery, Playlist. The choice is remembered per chat (`ChatModes` in `view.preferences`; old files still open).
+- Gallery: square tiles of photos and videos, month headers when sorted by date, three tile sizes with Ctrl+wheel. The viewer flips through photos and videos together. Photo previews use the first Telegram size of at least 300 px instead of the smallest.
+- Playlist: the whole chat's music is loaded in the background. Double click, Enter and "Listen" play in the bar at the bottom; Space plays and pauses.
+- `PlayerBar.cs`: the bar stays while the user walks through chats. Position, shuffle, repeat, speed, volume (remembered), big player, media keys. `PlayQueue.cs` (no WinUI): shuffle plays every track once. Music and the viewer no longer share one list, so a photo cannot become the "next track".
+- Fixed crashes inside the Windows App SDK: `MediaPlayerElement` keeps following a player that was taken from it. Music does not use that element, and players are disposed three seconds later (`DisposeLater`).
+- Fixed: a grid tile without a mini-thumbnail never loaded its preview. Tiles scrolled away give up their place in the download queue.
+- Demo: real (almost silent) WAV music, videos (a clip that comes with Windows; odd ones are broken on purpose). Debug builds write `crash.log` to the data folder for exceptions in event handlers.
+
+**Step 6 verified:** 104 tests; Release build starts and closes; with real mouse and keyboard on made-up chats: all three modes, a topic, the mode after a restart, arrows across months, tile size, viewer, play, pause, end of a track in the bar and in the big player, next, shuffle, seeking, volume, a photo while music plays, real and broken video, a 900 px wide window.
+
+**Step 6 not verified:** a signed-in account (real covers, MP3 and other codecs, streaming of long tracks), media keys and the Windows volume panel, choosing another speed (only the menu was opened), repeat of one track and "previous" (unit tests only), light theme.
+
+**Next:** 7, after the owner's go-ahead.
 
 **Queue (owner's request, 2026-12-31), proposed order:**
-- 6: three modes for a channel or chat: folder with files, photo album / gallery, playlist; a player for the playlist mode (extend the existing one).
 - 7: picture viewer with a basic editor, as in Telegram (the viewer exists, the editor does not). Sending an edited picture needs step 4.
 - 8: several colour themes to choose from; pill-shaped search boxes and buttons where it suits, as in Unigram. The owner's picture: search box and the folder tabs are full pills, small round counters, list rows and the window stay ordinary.
   - Also here (owner, 2026-12-31): smooth flowing animations and a finish of the look slightly in the macOS style.

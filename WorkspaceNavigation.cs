@@ -364,6 +364,8 @@ public sealed partial class MainWindow
     private void RenderSourceList(NavLocation location, NavLocation? from)
     {
         _filePage = null;
+        _onTrackChanged = null;
+        _onZoom = null;
         _workspaceHost.Children.Clear();
         _workspaceHost.RowDefinitions.Clear();
         ShowWorkspaceHost(true);
@@ -569,7 +571,7 @@ public sealed partial class MainWindow
         if (mode == _viewMode)
             return false;
         _viewMode = mode;
-        _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
+        SavePreferences();
         return true;
     }
 }

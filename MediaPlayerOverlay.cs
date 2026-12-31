@@ -11,13 +11,6 @@ namespace TExplorer;
 
 public sealed partial class MainWindow
 {
-    private enum RepeatMode
-    {
-        Off,
-        All,
-        One
-    }
-
     private MediaPlayer? _mediaPlayer;
     private MediaSource? _mediaSource;
     private TdlibStreamingRandomAccessStream? _mediaStream;
@@ -25,13 +18,8 @@ public sealed partial class MainWindow
     private TelegramMediaItem? _activeMediaItem;
     private IReadOnlyList<TelegramMediaItem> _activePlaylist = [];
     private int _activePlaylistIndex = -1;
-    private bool _playlistShuffle;
-    private RepeatMode _playlistRepeat = RepeatMode.All;
     private bool _playlistVisible = true;
-    private Border? _miniPlayerBar;
-    private TextBlock? _miniTrackTitle;
-    private Button? _miniPlayPauseBtn;
-    private bool _isAudioMinimized;
+    private TextBlock? _mediaErrorHint;
 
     private static bool IsPhotoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Photo;
     private static bool IsVideoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Video;
@@ -68,42 +56,28 @@ public sealed partial class MainWindow
         return filtered.Count > 0 ? (filtered, mapped) : (source, clickedIndex);
     }
 
-    private int GetNextPlaylistIndex(int direction)
+    /// <summary>Next or previous file in the viewer. Music follows its own queue.</summary>
+    private void StepViewer(int direction)
     {
-        if (_activePlaylist.Count == 0)
-            return -1;
-
-        if (_playlistShuffle && _activePlaylist.Count > 1 && direction > 0)
-        {
-            var next = Random.Shared.Next(_activePlaylist.Count - 1);
-            return next >= _activePlaylistIndex ? next + 1 : next;
-        }
-
-        var candidate = _activePlaylistIndex + direction;
-        if (candidate >= 0 && candidate < _activePlaylist.Count)
-            return candidate;
-
-        return _playlistRepeat == RepeatMode.All
-            ? (candidate < 0 ? _activePlaylist.Count - 1 : 0)
-            : -1;
-    }
-
-    private void HideMiniPlayerUi()
-    {
-        _isAudioMinimized = false;
-        if (_miniPlayerBar is not null)
-        {
-            Root.Children.Remove(_miniPlayerBar);
-            _miniPlayerBar = null;
-            _miniTrackTitle = null;
-            _miniPlayPauseBtn = null;
-        }
+        if (_quickLookItems is not { Count: > 0 } items || _quickLookIndex < 0)
+            return;
+        if (IsAudioItem(items[_quickLookIndex]))
+            SkipTrack(direction);
+        else if (items.Count > 1)
+            _ = ShowQuickLookAsync(items, (_quickLookIndex + direction + items.Count) % items.Count, keepTypedPlaylist: true);
     }
 
     private void DisposeActiveMedia()
     {
-        HideMiniPlayerUi();
+        HidePlayerBar();
+        StopMedia();
+        _queue.Clear();
+        _queueSource = null;
+        _onTrackChanged?.Invoke();
+    }
 
+    private void StopMedia()
+    {
         if (_activeMediaElement is not null)
         {
             _activeMediaElement.SetMediaPlayer(null);
@@ -117,7 +91,7 @@ public sealed partial class MainWindow
             _mediaPlayer.PlaybackSession.PlaybackStateChanged -= OnPlaybackStateChanged;
             try { _mediaPlayer.Pause(); } catch { }
             _mediaPlayer.Source = null;
-            _mediaPlayer.Dispose();
+            DisposeLater(_mediaPlayer);
             _mediaPlayer = null;
         }
 
@@ -136,26 +110,23 @@ public sealed partial class MainWindow
         _activeMediaItem = null;
     }
 
+    // The buttons of MediaPlayerElement handle the last events of a player after it has been taken away from them.
+    // A player that is already disposed by then crashes the process inside the Windows App SDK.
+    private static async void DisposeLater(MediaPlayer player)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        player.Dispose();
+    }
+
     private void OnMediaPlayerEnded(MediaPlayer sender, object args) => DispatcherQueue.TryEnqueue(() =>
     {
         if (_mediaPlayer != sender)
             return;
 
-        if (_playlistRepeat == RepeatMode.One)
-        {
-            sender.PlaybackSession.Position = TimeSpan.Zero;
-            sender.Play();
-            return;
-        }
-
-        var nextIdx = GetNextPlaylistIndex(1);
-        if (nextIdx < 0)
-            return;
-
-        if (_isAudioMinimized)
-            _ = SwitchMinimizedAudioAsync(nextIdx);
-        else
-            _ = ShowQuickLookAsync(_activePlaylist, nextIdx, keepTypedPlaylist: true);
+        if (_activeMediaItem is not null && IsAudioItem(_activeMediaItem))
+            SkipTrack(1, ended: true);
+        else if (_quickLookItems is { } items && _quickLookIndex + 1 < items.Count && IsVideoItem(items[_quickLookIndex + 1]))
+            StepViewer(1); // A video does not turn into a slide show of photos.
     });
 
     private void OnMediaPlayerFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args) => DispatcherQueue.TryEnqueue(() =>
@@ -163,36 +134,24 @@ public sealed partial class MainWindow
         if (_mediaPlayer != sender)
             return;
 
-        _status.Text = "Встроенный плеер не смог воспроизвести этот кодек. Попробуйте «Открыть в Windows».";
+        const string message = "Не удалось воспроизвести. Попробуйте открыть файл в программе Windows.";
+        if (_isBarActive && _bar is not null)
+        {
+            _bar.Performer.Text = message;
+            ToolTipService.SetToolTip(_bar.Performer, message);
+            UpdatePlayerButtons();
+        }
+        else if (_mediaErrorHint is not null)
+            _mediaErrorHint.Text = message;
     });
 
     private void OnPlaybackStateChanged(MediaPlaybackSession sender, object args) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (_miniPlayPauseBtn is not null)
-        {
-            var isPlaying = sender.PlaybackState == MediaPlaybackState.Playing;
-            _miniPlayPauseBtn.Content = Icon(isPlaying ? "\uE769" : "\uE768", 14);
-        }
-    });
-
-    private async Task SwitchMinimizedAudioAsync(int nextIndex)
-    {
-        if (_telegramService is null || nextIndex < 0 || nextIndex >= _activePlaylist.Count)
+        if (_mediaPlayer?.PlaybackSession != sender)
             return;
-
-        var item = _activePlaylist[nextIndex];
-        _activePlaylistIndex = nextIndex;
-        var prevMini = _miniPlayerBar;
-        _miniPlayerBar = null;
-        if (prevMini is not null)
-            Root.Children.Remove(prevMini);
-        DisposeActiveMedia();
-        _isAudioMinimized = true;
-        _activeMediaItem = item;
-        ShowMiniPlayerBar(item);
-
-        await AttachMediaStreamAsync(item, element: null, bufferText: null, bufferBar: null, errorHint: null, CancellationToken.None);
-    }
+        UpdatePlayerButtons();
+        _onTrackChanged?.Invoke();
+    });
 
     private void MinimizeAudioToMiniPlayer()
     {
@@ -203,18 +162,13 @@ public sealed partial class MainWindow
         }
 
         // Remove overlay without disposing the running audio MediaPlayer.
+        _returnToBar = false;
         var oldCts = _quickLookCts;
         _quickLookCts = null;
         if (oldCts is not null)
         {
             oldCts.Cancel();
             oldCts.Dispose();
-        }
-
-        if (_activeMediaElement is not null)
-        {
-            _activeMediaElement.SetMediaPlayer(null);
-            _activeMediaElement = null;
         }
 
         if (_quickLookOverlay is not null)
@@ -225,96 +179,8 @@ public sealed partial class MainWindow
             _quickLookIndex = -1;
         }
 
-        _isAudioMinimized = true;
-        ShowMiniPlayerBar(_activeMediaItem);
-    }
-
-    private void ShowMiniPlayerBar(TelegramMediaItem item)
-    {
-        HideMiniPlayerUi();
-        _isAudioMinimized = true;
-
-        var bar = new Border
-        {
-            Background = ThemeBrush("CardBrush"),
-            BorderBrush = ThemeBrush("AccentBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(14, 8, 12, 8),
-            Margin = new Thickness(20, 0, 20, 14),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            MaxWidth = 520
-        };
-
-        var row = new Grid { ColumnSpacing = 10 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        row.Children.Add(Icon(GetMediaGlyph(item.Kind), 18, ThemeBrush("AccentBrush")));
-
-        _miniTrackTitle = new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(item.PerformerOrTitle) ? item.Name : item.PerformerOrTitle,
-            FontSize = 13,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 240
-        };
-        Grid.SetColumn(_miniTrackTitle, 1);
-        row.Children.Add(_miniTrackTitle);
-
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        var prevBtn = new Button { Content = Icon("\uE892", 13), Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Padding = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0) };
-        prevBtn.Click += (_, _) =>
-        {
-            var prev = GetNextPlaylistIndex(-1);
-            if (prev >= 0) _ = SwitchMinimizedAudioAsync(prev);
-        };
-
-        _miniPlayPauseBtn = new Button { Content = Icon("\uE769", 14), Width = 32, Height = 32, CornerRadius = new CornerRadius(8), Padding = new Thickness(0), Background = ThemeBrush("AccentSubtleBrush"), BorderThickness = new Thickness(0) };
-        _miniPlayPauseBtn.Click += (_, _) =>
-        {
-            if (_mediaPlayer is null) return;
-            if (_mediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
-                _mediaPlayer.Pause();
-            else
-                _mediaPlayer.Play();
-        };
-
-        var nextBtn = new Button { Content = Icon("\uE893", 13), Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Padding = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0) };
-        nextBtn.Click += (_, _) =>
-        {
-            var next = GetNextPlaylistIndex(1);
-            if (next >= 0) _ = SwitchMinimizedAudioAsync(next);
-        };
-
-        var expandBtn = new Button { Content = Icon("\uE740", 13), Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Padding = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0) };
-        ToolTipService.SetToolTip(expandBtn, "Развернуть плеер");
-        expandBtn.Click += (_, _) =>
-        {
-            if (_activePlaylist.Count > 0 && _activePlaylistIndex >= 0)
-                _ = ShowQuickLookAsync(_activePlaylist, _activePlaylistIndex, keepTypedPlaylist: true, reuseExistingPlayer: true);
-        };
-
-        var closeBtn = new Button { Content = Icon("\uE711", 12), Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Padding = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0) };
-        ToolTipService.SetToolTip(closeBtn, "Остановить и закрыть");
-        closeBtn.Click += (_, _) => DisposeActiveMedia();
-
-        controls.Children.Add(prevBtn);
-        controls.Children.Add(_miniPlayPauseBtn);
-        controls.Children.Add(nextBtn);
-        controls.Children.Add(expandBtn);
-        controls.Children.Add(closeBtn);
-        Grid.SetColumn(controls, 2);
-        row.Children.Add(controls);
-
-        bar.Child = row;
-        Grid.SetRow(bar, 1);
-        _miniPlayerBar = bar;
-        Root.Children.Add(bar);
+        ShowPlayerBar(_activeMediaItem);
+        _fileList?.Focus(FocusState.Programmatic);
     }
 
     private async Task ShowQuickLookAsync(
@@ -327,9 +193,9 @@ public sealed partial class MainWindow
             return;
 
         if (!reuseExistingPlayer)
-            CloseQuickLook();
-        else
-            HideMiniPlayerUi();
+            RemoveQuickLook();
+        else if (_quickLookOverlay is not null)
+            Root.Children.Remove(_quickLookOverlay);
 
         var (playlist, mappedIndex) = keepTypedPlaylist
             ? (items, index)
@@ -346,7 +212,21 @@ public sealed partial class MainWindow
         var isPhoto = IsPhotoItem(item);
         var isVideo = IsVideoItem(item);
         var isAudio = IsAudioItem(item);
-        var showPlaylistPanel = _playlistVisible && playlist.Count > 1 && (isPhoto || isVideo || isAudio);
+        // A list of names is of no use next to a photo.
+        var hasPlaylist = playlist.Count > 1 && (isAudio || isVideo) && !playlist.Any(IsPhotoItem);
+        var showPlaylistPanel = _playlistVisible && hasPlaylist;
+        if (isAudio)
+        {
+            if (ReferenceEquals(_queue.Items, playlist))
+                _queue.MoveTo(mappedIndex);
+            else
+            {
+                _queue.Start(playlist, mappedIndex);
+                _queueSource = null;
+            }
+        }
+        if (isVideo || isAudio)
+            HidePlayerBar(); // Music goes on behind a photo or a document, but not behind a video or another player.
 
         var overlay = new Grid
         {
@@ -408,7 +288,7 @@ public sealed partial class MainWindow
         header.Children.Add(titleStack);
 
         var headerBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (playlist.Count > 1 && (isPhoto || isVideo || isAudio))
+        if (hasPlaylist)
         {
             var plToggle = new Button
             {
@@ -624,21 +504,21 @@ public sealed partial class MainWindow
             var modeBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
             var shuffleBtn = new Button
             {
-                Content = IconLabel("\uE8B1", _playlistShuffle ? "Перемеш. вкл" : "Перемешать"),
+                Content = IconLabel("\uE8B1", _queue.Shuffle ? "Перемеш. вкл" : "Перемешать"),
                 Height = 32,
                 CornerRadius = new CornerRadius(8),
-                Background = _playlistShuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+                Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1)
             };
             shuffleBtn.Click += (_, _) =>
             {
-                _playlistShuffle = !_playlistShuffle;
-                shuffleBtn.Background = _playlistShuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
-                shuffleBtn.Content = IconLabel("\uE8B1", _playlistShuffle ? "Перемеш. вкл" : "Перемешать");
+                _queue.SetShuffle(!_queue.Shuffle);
+                shuffleBtn.Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+                shuffleBtn.Content = IconLabel("\uE8B1", _queue.Shuffle ? "Перемеш. вкл" : "Перемешать");
             };
 
-            var repeatLabel = _playlistRepeat switch
+            var repeatLabel = _queue.Repeat switch
             {
                 RepeatMode.One => "Повтор: 1",
                 RepeatMode.All => "Повтор: все",
@@ -649,20 +529,20 @@ public sealed partial class MainWindow
                 Content = IconLabel("\uE8EE", repeatLabel),
                 Height = 32,
                 CornerRadius = new CornerRadius(8),
-                Background = _playlistRepeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+                Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1)
             };
             repeatBtn.Click += (_, _) =>
             {
-                _playlistRepeat = _playlistRepeat switch
+                _queue.Repeat = _queue.Repeat switch
                 {
                     RepeatMode.Off => RepeatMode.All,
                     RepeatMode.All => RepeatMode.One,
                     _ => RepeatMode.Off
                 };
-                repeatBtn.Background = _playlistRepeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
-                repeatBtn.Content = IconLabel("\uE8EE", _playlistRepeat switch
+                repeatBtn.Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+                repeatBtn.Content = IconLabel("\uE8EE", _queue.Repeat switch
                 {
                     RepeatMode.One => "Повтор: 1",
                     RepeatMode.All => "Повтор: все",
@@ -695,24 +575,15 @@ public sealed partial class MainWindow
             Grid.SetRow(audioBufferBar, 1);
             audioStage.Children.Add(audioBufferBar);
 
-            var mpe = new MediaPlayerElement
-            {
-                AreTransportControlsEnabled = true,
-                AutoPlay = true,
-                Height = 56
-            };
-            mpe.TransportControls.IsCompact = true;
-            mpe.TransportControls.IsZoomButtonVisible = false;
-            _activeMediaElement = mpe;
-            Grid.SetRow(mpe, 2);
-            audioStage.Children.Add(mpe);
+            var controls = new Grid();
+            Grid.SetRow(controls, 2);
+            audioStage.Children.Add(controls);
+            ShowPlayerBar(item, controls);
 
             stageHost.Children.Add(audioStage);
 
-            if (reuseExistingPlayer && _mediaPlayer is not null && ReferenceEquals(_activeMediaItem, item))
-                mpe.SetMediaPlayer(_mediaPlayer);
-            else
-                _ = AttachMediaStreamAsync(item, mpe, streamBadgeText, audioBufferBar, streamErrorHint, localCts.Token);
+            if (!reuseExistingPlayer || _mediaPlayer is null || !ReferenceEquals(_activeMediaItem, item))
+                _ = AttachMediaStreamAsync(item, element: null, streamBadgeText, audioBufferBar, streamErrorHint, localCts.Token);
         }
         else
         {
@@ -911,18 +782,10 @@ public sealed partial class MainWindow
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var navBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var prevBtn = new Button { Content = IconLabel("\uE76B", "Предыдущий"), Height = 34, CornerRadius = new CornerRadius(9), IsEnabled = mappedIndex > 0 || _playlistRepeat == RepeatMode.All && playlist.Count > 1 };
-        prevBtn.Click += (_, _) =>
-        {
-            var prev = GetNextPlaylistIndex(-1);
-            if (prev >= 0) _ = ShowQuickLookAsync(playlist, prev, keepTypedPlaylist: true);
-        };
-        var nextBtn = new Button { Content = IconLabel("\uE76C", "Следующий"), Height = 34, CornerRadius = new CornerRadius(9), IsEnabled = mappedIndex < playlist.Count - 1 || _playlistRepeat == RepeatMode.All && playlist.Count > 1 };
-        nextBtn.Click += (_, _) =>
-        {
-            var next = GetNextPlaylistIndex(1);
-            if (next >= 0) _ = ShowQuickLookAsync(playlist, next, keepTypedPlaylist: true);
-        };
+        var prevBtn = new Button { Content = IconLabel("\uE76B", "Предыдущий"), Height = 34, CornerRadius = new CornerRadius(9), IsEnabled = playlist.Count > 1 };
+        prevBtn.Click += (_, _) => StepViewer(-1);
+        var nextBtn = new Button { Content = IconLabel("\uE76C", "Следующий"), Height = 34, CornerRadius = new CornerRadius(9), IsEnabled = playlist.Count > 1 };
+        nextBtn.Click += (_, _) => StepViewer(1);
         navBtns.Children.Add(prevBtn);
         navBtns.Children.Add(nextBtn);
         footer.Children.Add(navBtns);
@@ -983,12 +846,20 @@ public sealed partial class MainWindow
         if (_telegramService is null)
             return;
 
-        DisposeActiveMedia();
+        StopMedia();
         _activeMediaItem = item;
+        _mediaErrorHint = errorHint;
+        var isAudio = IsAudioItem(item);
 
         try
         {
             var player = new MediaPlayer { AutoPlay = true };
+            if (isAudio)
+            {
+                player.Volume = _volume;
+                player.MediaOpened += (sender, _) => sender.PlaybackSession.PlaybackRate = _playbackRate;
+                AttachMediaKeys(player);
+            }
             player.MediaEnded += OnMediaPlayerEnded;
             player.MediaFailed += OnMediaPlayerFailed;
             player.PlaybackSession.PlaybackStateChanged += OnPlaybackStateChanged;
@@ -999,7 +870,7 @@ public sealed partial class MainWindow
             if (item.IsDownloaded && !string.IsNullOrEmpty(item.LocalPath) && File.Exists(item.LocalPath))
             {
                 _mediaSource = MediaSource.CreateFromUri(new Uri(item.LocalPath));
-                player.Source = _mediaSource;
+                player.Source = isAudio ? DescribedForWindows(_mediaSource, item) : _mediaSource;
                 if (bufferText is not null)
                     bufferText.Text = $"Локальный кэш · {FormatSize(item.Size)}";
                 if (bufferBar is not null)
@@ -1044,7 +915,7 @@ public sealed partial class MainWindow
                 ? (IsAudioItem(item) ? "audio/mpeg" : "video/mp4")
                 : item.MimeType;
             _mediaSource = MediaSource.CreateFromStream(stream, mime);
-            player.Source = _mediaSource;
+            player.Source = isAudio ? DescribedForWindows(_mediaSource, item) : _mediaSource;
         }
         catch (OperationCanceledException)
         {
@@ -1056,7 +927,55 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>Lets the media keys and the Windows volume panel switch tracks.</summary>
+    private void AttachMediaKeys(MediaPlayer player)
+    {
+        var commands = player.CommandManager;
+        commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+        commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+        void Skip(int direction) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_mediaPlayer == player)
+                SkipTrack(direction);
+        });
+        commands.NextReceived += (_, e) =>
+        {
+            e.Handled = true;
+            Skip(1);
+        };
+        commands.PreviousReceived += (_, e) =>
+        {
+            e.Handled = true;
+            Skip(-1);
+        };
+    }
+
+    private static MediaPlaybackItem DescribedForWindows(MediaSource source, TelegramMediaItem item)
+    {
+        var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+        var described = new MediaPlaybackItem(source);
+        var properties = described.GetDisplayProperties();
+        properties.Type = Windows.Media.MediaPlaybackType.Music;
+        properties.MusicProperties.Title = title;
+        properties.MusicProperties.Artist = performer;
+        described.ApplyDisplayProperties(properties);
+        return described;
+    }
+
     private void CloseQuickLook()
+    {
+        if (_returnToBar && _activeMediaItem is not null && IsAudioItem(_activeMediaItem))
+        {
+            MinimizeAudioToMiniPlayer();
+            return;
+        }
+        RemoveQuickLook();
+        if (!_isBarActive)
+            DisposeActiveMedia();
+    }
+
+    // The music of the player at the bottom is left alone.
+    private void RemoveQuickLook()
     {
         var oldCts = _quickLookCts;
         _quickLookCts = null;
@@ -1066,8 +985,8 @@ public sealed partial class MainWindow
             oldCts.Dispose();
         }
 
-        if (!_isAudioMinimized)
-            DisposeActiveMedia();
+        if (!_isBarActive)
+            StopMedia();
 
         if (_quickLookOverlay is not null)
         {

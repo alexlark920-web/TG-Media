@@ -27,7 +27,8 @@ internal sealed record FileListAppearance(
     double ItemHeight,
     double Gap,
     VerticalAlignment CheckBoxPosition,
-    Func<IFileListEntry, UIElement> BuildContent);
+    Func<IFileListEntry, UIElement> BuildContent,
+    double HeaderHeight = 0);
 
 /// <summary>
 /// The file list of every view mode: virtualized items, mouse and keyboard selection, rubber band.
@@ -46,8 +47,10 @@ internal sealed class FileListView : ContentControl
     private readonly Rectangle _band;
     private readonly DispatcherTimer _autoScroll = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private readonly Dictionary<int, FileListItem> _realized = [];
+    private readonly Canvas _headers = new() { IsHitTestVisible = false };
 
     private IReadOnlyList<IFileListEntry> _items = [];
+    private IReadOnlyList<FileSection> _sections = [];
     private FileListAppearance? _appearance;
     private bool _showCurrent;
     private int _hoverIndex = -1;
@@ -89,7 +92,9 @@ internal sealed class FileListView : ContentControl
         bandLayer.Children.Add(_band);
 
         _surface = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        _surface.Children.Add(_headers);
         _surface.Children.Add(_repeater);
+        _repeater.SizeChanged += (_, _) => PlaceHeaders();
         _surface.Children.Add(bandLayer);
         _surface.PointerPressed += OnPressed;
         _surface.PointerMoved += OnMoved;
@@ -141,22 +146,58 @@ internal sealed class FileListView : ContentControl
     public void SetAppearance(FileListAppearance appearance)
     {
         _appearance = appearance;
-        _layout.Configure(appearance);
+        _layout.Configure(appearance, _sections);
         _repeater.ItemsSource = null;
         _realized.Clear();
         _repeater.ItemsSource = _items;
         UpdateLayout();
+        PlaceHeaders();
         ScrollToCurrent();
     }
 
-    public void SetItems(IReadOnlyList<IFileListEntry> items)
+    public void SetItems(IReadOnlyList<IFileListEntry> items, IReadOnlyList<FileSection>? sections = null)
     {
         CancelGesture();
         _items = items;
+        _sections = sections ?? [];
+        if (_appearance is not null)
+            _layout.Configure(_appearance, _sections);
         _selection.SetItems(items.Select(i => i.Key).ToList());
         _realized.Clear();
         _repeater.ItemsSource = items;
+        PlaceHeaders();
         OnSelectionChanged();
+    }
+
+    /// <summary>Builds the visible items again, for a state that is not part of the items themselves.</summary>
+    public void RefreshItems()
+    {
+        foreach (var (index, item) in _realized)
+        {
+            if (index < _items.Count && _appearance is not null)
+                item.Bind(_items[index], _appearance);
+        }
+    }
+
+    private void PlaceHeaders()
+    {
+        if (_appearance is not { HeaderHeight: > 0 } appearance || _repeater.ActualWidth <= 0)
+        {
+            _headers.Children.Clear();
+            return;
+        }
+        while (_headers.Children.Count > _sections.Count)
+            _headers.Children.RemoveAt(_headers.Children.Count - 1);
+        while (_headers.Children.Count < _sections.Count)
+            _headers.Children.Add(new TextBlock { FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+
+        foreach (var (top, i) in Geometry.HeaderTops.Select((top, i) => (top, i)))
+        {
+            var header = (TextBlock)_headers.Children[i];
+            header.Text = _sections[i].Title;
+            Canvas.SetLeft(header, 4);
+            Canvas.SetTop(header, top + appearance.HeaderHeight - 30);
+        }
     }
 
     /// <summary>Selects an item before the list is on screen; it is scrolled into view once it is.</summary>
@@ -715,16 +756,27 @@ internal sealed partial class FileGridLayout : VirtualizingLayout
     private double _minItemWidth;
     private double _itemHeight = 40;
     private double _gap;
+    private double _headerHeight;
+    private IReadOnlyList<int> _sections = [];
+    private FileGridGeometry? _geometry;
 
-    public void Configure(FileListAppearance appearance)
+    public void Configure(FileListAppearance appearance, IReadOnlyList<FileSection> sections)
     {
+        _headerHeight = appearance.HeaderHeight;
+        _sections = _headerHeight > 0 ? sections.Select(s => s.Start).ToList() : [];
+        _geometry = null;
         _minItemWidth = appearance.MinItemWidth;
         _itemHeight = appearance.ItemHeight;
         _gap = appearance.Gap;
         InvalidateMeasure();
     }
 
-    public FileGridGeometry GeometryFor(int count, double width) => new(count, width, _minItemWidth, _itemHeight, _gap);
+    public FileGridGeometry GeometryFor(int count, double width)
+    {
+        if (_geometry?.Count != count || _geometry.Width != width)
+            _geometry = new FileGridGeometry(count, width, _minItemWidth, _itemHeight, _gap, _sections, _headerHeight);
+        return _geometry;
+    }
 
     protected override Size MeasureOverride(VirtualizingLayoutContext context, Size availableSize)
     {
@@ -765,8 +817,8 @@ internal sealed partial class FileGridLayout : VirtualizingLayout
         var view = context.RealizationRect;
         if (view.Height <= 0)
             yield break;
-        var (first, last) = geometry.RowsIn(view.Top, view.Bottom);
-        for (var i = first * geometry.Columns; i < Math.Min(geometry.Count, (last + 1) * geometry.Columns); i++)
+        var (first, last) = geometry.ItemsIn(view.Top, view.Bottom);
+        for (var i = first; i <= last; i++)
             yield return i;
     }
 }

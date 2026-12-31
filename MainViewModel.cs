@@ -80,13 +80,13 @@ public sealed class MainViewModel
         catch (JsonException) { return new ViewPreferences(0, 0); }
     }
 
-    internal void SaveViewPreferences(int sortIndex, int viewModeIndex)
+    internal void SaveViewPreferences(ViewPreferences preferences)
     {
         try
         {
             Directory.CreateDirectory(_dataDirectory);
             var tempPath = _viewPrefsPath + ".tmp";
-            var json = JsonSerializer.Serialize(new ViewPreferences(sortIndex, viewModeIndex), TExplorerJsonContext.Default.ViewPreferences);
+            var json = JsonSerializer.Serialize(preferences, TExplorerJsonContext.Default.ViewPreferences);
             try
             {
                 File.WriteAllText(tempPath, json);
@@ -203,7 +203,14 @@ public enum AppTheme
 
 internal sealed record StoredCredentials(int ApiId, string ApiHash);
 internal sealed record TelegramCredentials(int ApiId, string ApiHash);
-internal sealed record ViewPreferences(int SortIndex, int ViewModeIndex);
+
+/// <param name="ChatModes">Chats and topics that are not opened as a plain folder.</param>
+internal sealed record ViewPreferences(
+    int SortIndex,
+    int ViewModeIndex,
+    Dictionary<string, int>? ChatModes = null,
+    int GallerySize = 1,
+    double Volume = 1);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

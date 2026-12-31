@@ -122,7 +122,7 @@ internal sealed class DemoTdClient : ITdClient
             (string)r["input_message_content"]!["document"]!["document"]!["path"]!),
         "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
         "getMessageProperties" => Properties((long)r["chat_id"]!, (long)r["message_id"]!),
-        "downloadFile" when (int)r["file_id"]! is > 300 and < 100_000 && !_downloaded.Contains((int)r["file_id"]!) => DownloadSlowly((int)r["file_id"]!),
+        "downloadFile" when (int)r["file_id"]! is > 300 and < 50_000 && !_downloaded.Contains((int)r["file_id"]!) => DownloadSlowly((int)r["file_id"]!),
         "cancelDownloadFile" => CancelDownload((int)r["file_id"]!),
         "downloadFile" or "getFile" => Download((int)r["file_id"]!),
         _ => Error(400, "Not available in the demo")
@@ -169,7 +169,7 @@ internal sealed class DemoTdClient : ITdClient
             .Where(m => filter switch
             {
                 "searchMessagesFilterDocument" => TypeOf(m.Id) == "messageDocument",
-                "searchMessagesFilterPhotoAndVideo" => TypeOf(m.Id) == "messagePhoto",
+                "searchMessagesFilterPhotoAndVideo" => TypeOf(m.Id) is "messagePhoto" or "messageVideo",
                 "searchMessagesFilterAudio" => TypeOf(m.Id) == "messageAudio",
                 _ => true
             })
@@ -180,13 +180,14 @@ internal sealed class DemoTdClient : ITdClient
 
     private int TopicOf(long id) => _sent.TryGetValue(id, out var sent) ? sent.Topic : (int)(id % 3) + 1;
 
-    private static string TypeOf(long id) => id > 100_000 ? "messageDocument" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
+    // Previews of photos, videos and tracks have ids from 50000.
+    private static string TypeOf(long id) => id > 100_000 ? "messageDocument" : id > 50_000 ? "messagePhoto" : id % 25 == 1 ? "messageVideo" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
 
     private string NameOf(long id) => _sent.TryGetValue(id, out var sent) ? Path.GetFileName(sent.Path) : (id % 5) switch
     {
         0 => id == UnavailableFileId ? "Недоступный файл.zip" : $"Договор № {id} с очень длинным названием приложения и подписями сторон.pdf",
-        1 or 3 => $"photo_{id}.jpg",
-        2 => $"Запись {id}.mp3",
+        1 or 3 => id < 50_000 && TypeOf(id) == "messageVideo" ? $"video_{id}.mp4" : $"photo_{id}.jpg",
+        2 => $"Запись {id}.wav",
         _ => $"Смета {id}.xlsx"
     };
 
@@ -200,12 +201,27 @@ internal sealed class DemoTdClient : ITdClient
             {
                 ["photo"] = new JsonObject
                 {
-                    ["sizes"] = new JsonArray(new JsonObject { ["photo"] = file, ["width"] = 320, ["height"] = 200 })
+                    ["sizes"] = new JsonArray(
+                        new JsonObject { ["photo"] = File(50_000 + fileId), ["width"] = 320, ["height"] = 200 },
+                        new JsonObject { ["photo"] = file, ["width"] = 1280, ["height"] = 800 })
                 }
             },
             "messageAudio" => new()
             {
-                ["audio"] = new JsonObject { ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/mpeg", ["duration"] = 90 }
+                ["audio"] = new JsonObject
+                {
+                    ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/wav", ["duration"] = TrackSeconds,
+                    ["title"] = id % 4 == 0 ? "" : $"Композиция {id}", ["performer"] = id % 4 == 0 ? "" : $"Исполнитель {id % 3 + 1}",
+                    ["album_cover_thumbnail"] = id % 2 == 0 ? new JsonObject { ["file"] = File(50_000 + fileId) } : null
+                }
+            },
+            "messageVideo" => new()
+            {
+                ["video"] = new JsonObject
+                {
+                    ["video"] = file, ["file_name"] = name, ["mime_type"] = "video/mp4", ["duration"] = 75, ["width"] = 1280, ["height"] = 800,
+                    ["thumbnail"] = new JsonObject { ["file"] = File(50_000 + fileId) }
+                }
             },
             _ => new()
             {
@@ -232,7 +248,11 @@ internal sealed class DemoTdClient : ITdClient
         {
             ["@type"] = "file",
             ["id"] = id,
-            ["size"] = _sent.TryGetValue(id, out var sent) ? new FileInfo(sent.Path).Length : 1000 + (long)id * id * 997,
+            ["size"] = _sent.TryGetValue(id, out var sent) ? new FileInfo(sent.Path).Length
+                : HasVideo(id) ? new FileInfo(SampleVideo).Length
+                : TypeOf(id) == "messageVideo" ? 4
+                : TypeOf(id) == "messageAudio" ? 44 + TrackSeconds * 16_000
+                : 1000 + (long)id * id * 997,
             ["local"] = new JsonObject
             {
                 ["path"] = done ? PathOf(id) : "",
@@ -247,7 +267,13 @@ internal sealed class DemoTdClient : ITdClient
         if (id == UnavailableFileId)
             return Error(400, "File is unavailable");
         if (!System.IO.File.Exists(PathOf(id)))
-            System.IO.File.WriteAllBytes(PathOf(id), TypeOf(id) == "messagePhoto" ? Picture(id) : "demo"u8.ToArray());
+            System.IO.File.WriteAllBytes(PathOf(id), TypeOf(id) switch
+            {
+                "messagePhoto" => Picture(id),
+                "messageAudio" => Tone(id),
+                "messageVideo" when HasVideo(id) => System.IO.File.ReadAllBytes(SampleVideo),
+                _ => "demo"u8.ToArray()
+            });
         _downloaded.Add(id);
         return File(id);
     }
@@ -287,6 +313,36 @@ internal sealed class DemoTdClient : ITdClient
     }
 
     private string PathOf(int id) => Path.Combine(_files, $"{id}{(TypeOf(id) == "messagePhoto" ? ".bmp" : Path.GetExtension(NameOf(id)))}");
+
+    private const int TrackSeconds = 12;
+
+    // A clip that comes with Windows. Odd videos stay broken files on purpose.
+    private static readonly string SampleVideo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+        @"SystemApps\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy\media\oobe-intro.mp4");
+
+    private static bool HasVideo(long id) => TypeOf(id) == "messageVideo" && id % 2 == 0 && System.IO.File.Exists(SampleVideo);
+
+    // An almost silent tone, 8 kHz mono 16 bit.
+    private static byte[] Tone(int id)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + TrackSeconds * 16_000);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(8_000);
+        writer.Write(16_000);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(TrackSeconds * 16_000);
+        for (var i = 0; i < TrackSeconds * 8_000; i++)
+            writer.Write((short)(20 * Math.Sin(i * (200 + id % 7 * 40) * Math.PI / 4_000)));
+        return stream.ToArray();
+    }
 
     // A 160x100 gradient as an uncompressed BMP; the hue depends on the file.
     private static byte[] Picture(int id)

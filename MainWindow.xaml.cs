@@ -4,6 +4,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -72,6 +73,9 @@ public sealed partial class MainWindow : Window
     private bool _showingSettings;
     private int _sortIndex;
     private ExplorerViewMode _viewMode;
+    private Dictionary<string, int> _chatModes = [];
+    private int _gallerySize = 1;
+    private Action<int>? _onZoom;
 
     // Active workspace state
     private CancellationTokenSource? _workspaceCts;
@@ -115,6 +119,9 @@ public sealed partial class MainWindow : Window
         _viewMode = Enum.IsDefined(typeof(ExplorerViewMode), viewPrefs.ViewModeIndex)
             ? (ExplorerViewMode)viewPrefs.ViewModeIndex
             : ExplorerViewMode.Table;
+        _chatModes = viewPrefs.ChatModes ?? [];
+        _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
+        _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
@@ -326,6 +333,9 @@ public sealed partial class MainWindow : Window
         };
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(_playerHost, 2);
+        main.Children.Add(_playerHost);
 
         var top = new StackPanel { Margin = new Thickness(24, 12, 32, 6), Spacing = 10 };
 
@@ -933,6 +943,46 @@ public sealed partial class MainWindow : Window
             _workspaceHost.Children.Add(element);
         }
 
+        // 0. What the chat is used as: files, photos or music
+        var modeKey = chat is null ? null : ModeKey(chat, topic);
+        var chatMode = modeKey is not null && _chatModes.TryGetValue(modeKey, out var savedMode) && Enum.IsDefined((ChatMode)savedMode)
+            ? (ChatMode)savedMode
+            : ChatMode.Files;
+        var modeButtons = new Dictionary<ChatMode, ToggleButton>();
+        var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        if (chat is not null)
+        {
+            var modes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            foreach (var (mode, glyph, label) in new[]
+            {
+                (ChatMode.Files, "\uE8B7", "Файлы"),
+                (ChatMode.Gallery, "\uE91B", "Галерея"),
+                (ChatMode.Playlist, "\uE8D6", "Плейлист")
+            })
+            {
+                var button = new ToggleButton
+                {
+                    Content = IconLabel(glyph, label),
+                    Height = 34,
+                    CornerRadius = new CornerRadius(17),
+                    Padding = new Thickness(14, 0, 16, 0),
+                    IsChecked = mode == chatMode
+                };
+                AutomationProperties.SetName(button, $"Режим: {label}");
+                modeButtons[mode] = button;
+                modes.Children.Add(button);
+            }
+            var modeRow = new Grid();
+            modeRow.Children.Add(modes);
+            modeRow.Children.Add(listenButtons);
+            modeRow.SizeChanged += (_, e) =>
+            {
+                foreach (var label in listenButtons.Children.OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
+                    label.Visibility = e.NewSize.Width < 640 ? Visibility.Collapsed : Visibility.Visible;
+            };
+            AddRow(modeRow, GridLength.Auto);
+        }
+
         // 1. Toolbar (Search, Type Filter, Sort, View Mode) — unified height & rounded corners
         const double toolbarHeight = 38;
         var toolbarCorner = new CornerRadius(4);
@@ -1105,14 +1155,27 @@ public sealed partial class MainWindow : Window
 
         SortOption CurrentSort() => (SortOption)Math.Max(0, sortBox.SelectedIndex);
 
+        bool ShowsTable() => chatMode == ChatMode.Files && _viewMode == ExplorerViewMode.Table;
+
         void RenderItems()
         {
             var sorted = FileSorting.Sort(_loadedItems, CurrentSort());
             RenderHeader();
             shown = sorted;
-            fileList.SetItems(sorted);
+            fileList.SetItems(sorted, chatMode == ChatMode.Gallery && CurrentSort() is SortOption.DateDesc or SortOption.DateAsc
+                ? ChatModes.Months(sorted.Select(i => i.Date.LocalDateTime).ToList())
+                : null);
+            foreach (var button in listenButtons.Children.OfType<Button>())
+                button.IsEnabled = sorted.Count > 0;
+            // The queue grows with the page it came from, but never shrinks because a page is still loading or is filtered.
+            if (chatMode == ChatMode.Playlist && modeKey == _queueSource && string.IsNullOrWhiteSpace(searchBox.Text) &&
+                (!hasMore || sorted.Count >= _queue.Items.Count) && _queue.Update(sorted))
+                UpdatePlayerButtons();
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
                 ? "Введите запрос выше или выберите тип файла для поиска вложений по всем чатам."
+                : !string.IsNullOrWhiteSpace(searchBox.Text) ? "Ничего не найдено."
+                : chatMode == ChatMode.Gallery ? "Здесь нет фото и видео."
+                : chatMode == ChatMode.Playlist ? "Здесь нет музыки."
                 : "По выбранным параметрам вложений не найдено.";
             emptyText.Visibility = sorted.Count == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -1121,8 +1184,8 @@ public sealed partial class MainWindow : Window
         {
             headerCheck = null;
             headerHost.Child = null;
-            headerHost.Visibility = _viewMode == ExplorerViewMode.Table ? Visibility.Visible : Visibility.Collapsed;
-            if (_viewMode != ExplorerViewMode.Table)
+            headerHost.Visibility = ShowsTable() ? Visibility.Visible : Visibility.Collapsed;
+            if (!ShowsTable())
                 return;
 
             var currentSort = CurrentSort();
@@ -1157,6 +1220,13 @@ public sealed partial class MainWindow : Window
             AddColumn(4, "Дата", SortOption.DateAsc, SortOption.DateDesc, () => ToggleSort(SortOption.DateAsc, SortOption.DateDesc));
             headerHost.Child = header;
         }
+
+        FileListAppearance CurrentAppearance() => chatMode switch
+        {
+            ChatMode.Gallery => new(GalleryTileSizes[_gallerySize], 0, 2, VerticalAlignment.Top, e => BuildPhotoTile((TelegramMediaItem)e), HeaderHeight: 44),
+            ChatMode.Playlist => new(0, 54, 2, VerticalAlignment.Center, e => BuildTrackRow((TelegramMediaItem)e)),
+            _ => AppearanceOf(_viewMode)
+        };
 
         FileListAppearance AppearanceOf(ExplorerViewMode mode) => mode switch
         {
@@ -1303,24 +1373,117 @@ public sealed partial class MainWindow : Window
             return MakeDraggable(card, item);
         }
 
-        UIElement BuildGridThumbnail(TelegramMediaItem item, CancellationToken thumbCt, double iconSize = 34)
+        // The frame around the picture shows that it is selected.
+        UIElement BuildPhotoTile(TelegramMediaItem item)
         {
-            var key = (item.ChatId, item.MessageId, item.FileId);
-            if (_miniThumbCache.TryGetValue(key, out var cachedBitmap) ||
-                item.ThumbnailFileId > 0 && _thumbFilePathCache.ContainsKey(item.ThumbnailFileId) ||
-                !string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
+            var tile = new Grid { Padding = new Thickness(3), Background = new SolidColorBrush(Colors.Transparent) };
+            tile.Children.Add(new Border
             {
-                var img = new Image { Stretch = Stretch.UniformToFill };
-                if (cachedBitmap is not null)
-                    img.Source = cachedBitmap;
-                _ = LoadThumbnailIntoImageAsync(item, img, thumbCt);
-                return img;
+                CornerRadius = new CornerRadius(4),
+                Background = ThemeBrush("SubtleBrush"),
+                Child = BuildGridThumbnail(item, ct)
+            });
+            if (IsVideoItem(item))
+            {
+                var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+                label.Children.Add(Icon("\uE768", 9, new SolidColorBrush(Colors.White)));
+                label.Children.Add(new TextBlock { Text = ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)), FontSize = 11, Foreground = new SolidColorBrush(Colors.White) });
+                tile.Children.Add(new Border
+                {
+                    Child = label,
+                    Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(150, 0, 0, 0)),
+                    CornerRadius = new CornerRadius(9),
+                    Padding = new Thickness(7, 1, 8, 2),
+                    Margin = new Thickness(6),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom
+                });
             }
-
-            return Icon(GetMediaGlyph(item.Kind), iconSize, ThemeBrush("SubtleTextBrush"));
+            ToolTipService.SetToolTip(tile, (string.IsNullOrWhiteSpace(item.Caption) ? item.Name : item.Caption) + $"\n{item.Date.LocalDateTime:dd.MM.yyyy HH:mm}");
+            return MakeDraggable(tile, item);
         }
 
-        MediaFilterKind GetSelectedFilter() => typeFilter.SelectedIndex switch
+        UIElement BuildTrackRow(TelegramMediaItem item)
+        {
+            var isCurrent = _mediaPlayer is not null && _queue.Current?.Key == item.Key;
+            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+
+            var row = new Grid { ColumnSpacing = 12 };
+            foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(90), new GridLength(90), new GridLength(60) })
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+
+            var name = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent) };
+            name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var cover = new Grid { Width = 40, Height = 40, CornerRadius = new CornerRadius(6), Background = ThemeBrush("AccentSubtleBrush") };
+            cover.Children.Add(BuildTrackCover(item, 18));
+            if (isCurrent)
+            {
+                cover.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(150, 0, 0, 0)),
+                    Child = Icon(IsPlaying ? "\uE767" : "\uE769", 16, new SolidColorBrush(Colors.White))
+                });
+            }
+            name.Children.Add(cover);
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var titleText = new TextBlock { Text = title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+            if (isCurrent)
+            {
+                titleText.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+                titleText.Foreground = ThemeBrush("AccentBrush");
+            }
+            text.Children.Add(titleText);
+            if (performer.Length > 0)
+                text.Children.Add(Muted(performer));
+            Grid.SetColumn(text, 1);
+            name.Children.Add(text);
+
+            var cells = new FrameworkElement[]
+            {
+                MakeDraggable(name, item),
+                Muted(item.Size > 0 ? FormatSize(item.Size) : "—"),
+                Muted(item.Date.LocalDateTime.ToString("dd.MM.yyyy")),
+                Muted(item.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)) : "—")
+            };
+            for (var i = 0; i < cells.Length; i++)
+            {
+                Grid.SetColumn(cells[i], i + 1);
+                row.Children.Add(cells[i]);
+            }
+            return row;
+        }
+
+        UIElement BuildGridThumbnail(TelegramMediaItem item, CancellationToken thumbCt, double iconSize = 34)
+        {
+            var icon = Icon(GetMediaGlyph(item.Kind), iconSize, ThemeBrush("SubtleTextBrush"));
+            if (item.ThumbnailFileId <= 0 && string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
+                return icon;
+
+            // The icon stays visible until the picture arrives.
+            var img = new Image
+            {
+                Stretch = Stretch.UniformToFill,
+                Source = _miniThumbCache.GetValueOrDefault((item.ChatId, item.MessageId, item.FileId))
+            };
+            // A tile that has been scrolled away gives its place in the download queue to visible ones.
+            var visibleCts = CancellationTokenSource.CreateLinkedTokenSource(thumbCt);
+            img.Unloaded += (_, _) => visibleCts.Cancel();
+            _ = LoadThumbnailIntoImageAsync(item, img, visibleCts.Token);
+            var picture = new Grid();
+            picture.Children.Add(icon);
+            picture.Children.Add(img);
+            return picture;
+        }
+
+        MediaFilterKind GetSelectedFilter() => chatMode switch
+        {
+            ChatMode.Gallery => MediaFilterKind.PhotosAndVideos,
+            ChatMode.Playlist => MediaFilterKind.Audio,
+            _ => SelectedType()
+        };
+
+        MediaFilterKind SelectedType() => typeFilter.SelectedIndex switch
         {
             1 => MediaFilterKind.Documents,
             2 => MediaFilterKind.PhotosAndVideos,
@@ -1328,11 +1491,14 @@ public sealed partial class MainWindow : Window
             _ => MediaFilterKind.All
         };
 
-        bool SortNeedsWholeChat() => chat is not null && FileSorting.NeedsWholeChat(CurrentSort());
+        // A playlist is loaded whole too: shuffling and the total time make no sense for a part of it.
+        bool WantsWholeChat() => chat is not null && (chatMode == ChatMode.Playlist || FileSorting.NeedsWholeChat(CurrentSort()));
 
-        bool LoadsWholeChat() => SortNeedsWholeChat() && !stoppedLoading;
+        bool LoadsWholeChat() => WantsWholeChat() && !stoppedLoading;
 
-        void ShowTotals() => infoLine.Text = _loadedItems.Count == 0
+        void ShowTotals() => infoLine.Text = chatMode == ChatMode.Playlist && _loadedItems.Count > 0
+            ? $"Треков: {_loadedItems.Count} · {ChatModes.TotalTime(_loadedItems.Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · загружены не все" : "")}"
+            : _loadedItems.Count == 0
             ? (hasMore
                 ? "На текущих страницах вложений не найдено. Нажмите «Загрузить ещё» или уточните фильтр."
                 : "Вложений по заданным условиям не найдено.")
@@ -1343,7 +1509,7 @@ public sealed partial class MainWindow : Window
         void UpdateLoadButton()
         {
             var canStop = isFetching && LoadsWholeChat();
-            loadMoreBtn.Content = canStop ? "Остановить" : SortNeedsWholeChat() ? "Загрузить весь чат" : "Загрузить ещё";
+            loadMoreBtn.Content = canStop ? "Остановить" : WantsWholeChat() ? "Загрузить весь чат" : "Загрузить ещё";
             loadMoreBtn.IsEnabled = canStop || !isFetching;
             if (canStop || !isFetching)
                 loadMoreBtn.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
@@ -1422,9 +1588,9 @@ public sealed partial class MainWindow : Window
                         break;
 
                     // The list is not sorted again on every page: files would jump under the pointer.
-                    if (fileList.Items.Count == 0 && _loadedItems.Count > 0)
+                    if (_loadedItems.Count > 0 && (fileList.Items.Count == 0 || !FileSorting.NeedsWholeChat(CurrentSort())))
                         RenderItems();
-                    infoLine.Text = $"Для сортировки загружаем весь чат: {_loadedItems.Count} файлов" +
+                    infoLine.Text = (chatMode == ChatMode.Playlist ? "Собираем плейлист, треков: " : "Для сортировки загружаем весь чат, файлов: ") + _loadedItems.Count +
                                     (page.Items.Count > 0 ? $", дошли до {page.Items[^1].Date.LocalDateTime:dd.MM.yyyy}…" : "…");
                     UpdateLoadButton();
                 }
@@ -1455,7 +1621,7 @@ public sealed partial class MainWindow : Window
         sortBox.SelectionChanged += (_, _) =>
         {
             _sortIndex = Math.Max(0, sortBox.SelectedIndex);
-            _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
+            SavePreferences();
             stoppedLoading = false;
             RenderItems();
             if (_loadedItems.Count == 0 && isGlobalSearch)
@@ -1472,8 +1638,83 @@ public sealed partial class MainWindow : Window
                 return;
             RenderHeader();
             UpdateSelection();
-            fileList.SetAppearance(AppearanceOf(_viewMode));
+            fileList.SetAppearance(CurrentAppearance());
         };
+
+        void Open(int index)
+        {
+            if (chatMode == ChatMode.Playlist)
+                PlayFrom(shown, index, modeKey);
+            else if (chatMode == ChatMode.Gallery)
+                _ = ShowQuickLookAsync(shown, index, keepTypedPlaylist: true); // Photos and videos in one row, as they are shown.
+            else
+                OpenItem(shown, index, infoLine);
+        }
+
+        // Space: a look at the file, or play and pause in a playlist.
+        void Preview(int index)
+        {
+            if (chatMode == ChatMode.Files)
+                _ = ShowQuickLookAsync(shown, index);
+            else if (chatMode == ChatMode.Playlist && _isBarActive && _queue.Current?.Key == shown[index].Key)
+                TogglePlay();
+            else
+                Open(index);
+        }
+
+        void SetChatMode(ChatMode mode)
+        {
+            foreach (var (key, button) in modeButtons)
+                button.IsChecked = key == mode; // A click on the active button must not switch it off.
+            if (mode == chatMode || modeKey is null)
+                return;
+            chatMode = mode;
+            if (mode == ChatMode.Files)
+                _chatModes.Remove(modeKey);
+            else
+                _chatModes[modeKey] = (int)mode;
+            SavePreferences();
+            ApplyChatMode();
+            _ = FetchNextPageAsync(reset: true);
+            fileList.Focus(FocusState.Programmatic);
+        }
+
+        void ApplyChatMode()
+        {
+            var filesOnly = chatMode == ChatMode.Files ? Visibility.Visible : Visibility.Collapsed;
+            typeFilter.Visibility = filesOnly;
+            viewModeBox.Visibility = filesOnly;
+            listenButtons.Visibility = chatMode == ChatMode.Playlist ? Visibility.Visible : Visibility.Collapsed;
+            _onViewModeChanged = chatMode == ChatMode.Files ? nextMode => viewModeBox.SelectedIndex = (int)nextMode : null;
+            _onTrackChanged = chatMode == ChatMode.Playlist ? fileList.RefreshItems : null;
+            _onZoom = chatMode == ChatMode.Gallery ? Zoom : null;
+            RenderHeader();
+            fileList.SetItems([]);
+            fileList.SetAppearance(CurrentAppearance());
+        }
+
+        void Zoom(int direction)
+        {
+            var size = Math.Clamp(_gallerySize + direction, 0, GalleryTileSizes.Length - 1);
+            if (size == _gallerySize)
+                return;
+            _gallerySize = size;
+            SavePreferences();
+            fileList.SetAppearance(CurrentAppearance());
+        }
+
+        foreach (var (glyph, label, shuffle) in new[] { ("\uE768", "Слушать", false), ("\uE8B1", "Перемешать", true) })
+        {
+            var button = new Button { Content = IconLabel(glyph, label), Height = 34, CornerRadius = new CornerRadius(17), Padding = new Thickness(14, 0, 14, 0), IsEnabled = false };
+            AutomationProperties.SetName(button, label);
+            ToolTipService.SetToolTip(button, label);
+            button.Click += (_, _) =>
+            {
+                _queue.SetShuffle(shuffle);
+                PlayFrom(shown, shuffle ? Random.Shared.Next(shown.Count) : 0, modeKey);
+            };
+            listenButtons.Children.Add(button);
+        }
 
         var page = new FilePage(chat, topic, infoLine, SelectedFiles, removed =>
         {
@@ -1483,7 +1724,7 @@ public sealed partial class MainWindow : Window
             RenderItems();
             if (!isFetching)
                 ShowTotals();
-        }, () => _ = FetchNextPageAsync(reset: true));
+        }, () => _ = FetchNextPageAsync(reset: true), Open, () => chatMode == ChatMode.Playlist);
         _filePage = page;
         if (chat is not null)
         {
@@ -1492,11 +1733,13 @@ public sealed partial class MainWindow : Window
         }
 
         fileList.SelectionChanged += UpdateSelection;
-        fileList.PreviewRequested += index => _ = ShowQuickLookAsync(shown, index);
-        fileList.OpenRequested += index => OpenItem(shown, index, infoLine);
+        fileList.PreviewRequested += Preview;
+        fileList.OpenRequested += Open;
         fileList.MenuRequested += (index, target, position) =>
             BuildFileMenu(page, shown, index).ShowAt(target, position);
-        fileList.SetAppearance(AppearanceOf(_viewMode));
+        foreach (var (mode, button) in modeButtons)
+            button.Click += (_, _) => SetChatMode(mode);
+        ApplyChatMode();
 
         exportBtn.Click += (_, _) => _ = ExportFilesAsync(SelectedFiles());
         loadMoreBtn.Click += (_, _) =>
@@ -1512,10 +1755,9 @@ public sealed partial class MainWindow : Window
 
         fileList.NearBottom += () =>
         {
-            if (!isFetching && hasMore && !SortNeedsWholeChat())
+            if (!isFetching && hasMore && !WantsWholeChat())
                 _ = FetchNextPageAsync(reset: false);
         };
-        _onViewModeChanged = nextMode => viewModeBox.SelectedIndex = (int)nextMode;
         _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
 
         if (!isGlobalSearch)
@@ -1552,6 +1794,8 @@ public sealed partial class MainWindow : Window
             return;
         _workspaceHost.Children.Clear();
         _onViewModeChanged = null;
+        _onTrackChanged = null;
+        _onZoom = null;
         _refreshWorkspace = null;
         _filePage = null;
         _fileList = null;
@@ -1572,6 +1816,8 @@ public sealed partial class MainWindow : Window
         VerticalAlignment = VerticalAlignment.Center
     };
 
+    private static readonly double[] GalleryTileSizes = [110, 170, 260];
+
     private static readonly ExplorerViewMode[] ViewModeZoomOrder =
     [
         ExplorerViewMode.List,
@@ -1582,12 +1828,10 @@ public sealed partial class MainWindow : Window
 
     private void OnWorkspacePointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (_showingSettings || _quickLookOverlay is not null || _onViewModeChanged is null)
+        if (_showingSettings || _quickLookOverlay is not null || _onViewModeChanged is null && _onZoom is null)
             return;
 
-        var ctrlDown = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
-            .HasFlag(CoreVirtualKeyStates.Down);
-        if (!ctrlDown)
+        if (!e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control))
             return;
 
         var delta = e.GetCurrentPoint(_workspaceHost).Properties.MouseWheelDelta;
@@ -1595,6 +1839,11 @@ public sealed partial class MainWindow : Window
             return;
 
         e.Handled = true;
+        if (_onZoom is not null)
+        {
+            _onZoom(Math.Sign(delta));
+            return;
+        }
         var currentIdx = Array.IndexOf(ViewModeZoomOrder, _viewMode);
         if (currentIdx < 0)
             currentIdx = 1;
@@ -1603,7 +1852,7 @@ public sealed partial class MainWindow : Window
         if (nextIdx == currentIdx)
             return;
 
-        _onViewModeChanged.Invoke(ViewModeZoomOrder[nextIdx]);
+        _onViewModeChanged?.Invoke(ViewModeZoomOrder[nextIdx]);
     }
 
     private static StackPanel IconLabel(string glyph, string label) => new()
@@ -1826,21 +2075,13 @@ public sealed partial class MainWindow : Window
         }
         else if (e.Key == VirtualKey.Left)
         {
-            var prev = GetNextPlaylistIndex(-1);
-            if (prev >= 0 && _activePlaylist.Count > 0)
-            {
-                _ = ShowQuickLookAsync(_activePlaylist, prev, keepTypedPlaylist: true);
-                e.Handled = true;
-            }
+            StepViewer(-1);
+            e.Handled = true;
         }
         else if (e.Key == VirtualKey.Right)
         {
-            var next = GetNextPlaylistIndex(1);
-            if (next >= 0 && _activePlaylist.Count > 0)
-            {
-                _ = ShowQuickLookAsync(_activePlaylist, next, keepTypedPlaylist: true);
-                e.Handled = true;
-            }
+            StepViewer(1);
+            e.Handled = true;
         }
     }
 

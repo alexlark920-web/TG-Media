@@ -24,7 +24,9 @@ public sealed partial class MainWindow
         TextBlock Info,
         Func<List<TelegramMediaItem>> Selected,
         Action<IReadOnlySet<(long, long)>> RemoveMessages,
-        Action Refresh)
+        Action Refresh,
+        Action<int> Open,
+        Func<bool> IsPlaylist)
     {
         public string Target => Topic is null ? $"«{Chat?.Title}»" : $"«{Chat?.Title}», топик «{Topic.Name}»";
     }
@@ -91,8 +93,9 @@ public sealed partial class MainWindow
         var single = items.Count == 1 ? items[0] : null;
         if (single is not null)
         {
-            Add("Открыть", () => OpenItem(shown, index, page.Info), "Enter");
-            Add("Быстрый просмотр", () => _ = ShowQuickLookAsync(shown, index), "Пробел");
+            Add(page.IsPlaylist() ? "Слушать" : "Открыть", () => page.Open(index), "Enter");
+            if (!page.IsPlaylist())
+                Add("Быстрый просмотр", () => _ = ShowQuickLookAsync(shown, index), "Пробел");
             Add("Открыть в программе Windows", () => _ = DownloadAndOpenAsync(single, page.Info));
             menu.Items.Add(new MenuFlyoutSeparator());
         }

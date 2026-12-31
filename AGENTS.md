@@ -40,6 +40,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `MediaPlayerOverlay.cs`, `TdlibStreamingStream.cs` — Quick Look overlay, audio/video player and streaming from TDLib.
 - `tests/TExplorer.Tests` — xUnit tests; app sources are linked, WinUI is not started.
 - `FileListView.cs`, `FileSelection.cs`, `FileGridGeometry.cs`, `MediaTypeRules.cs` — File list of every view mode, its selection and layout logic.
+- `ChatModes.cs`, `PlayQueue.cs`, `PlayerBar.cs` — Files / Gallery / Playlist modes, order of tracks, the player at the bottom. Never give music to `MediaPlayerElement` and never dispose a `MediaPlayer` at once (`DisposeLater`): both crash the process.
 - `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, lists of folders and chats. Open pages only through `Navigate`.
 - `TransferList.cs`, `WorkspaceTransfers.cs` — every download, send or delete the user starts goes through `_transfers.Add`, so it can be cancelled and is stopped on closing. `FileSorting.cs` — sort orders and which of them need the whole chat.
 - `WorkspaceFileActions.cs`, `FileActionRules.cs`, `FileClipboard.cs` — actions on selected files. `TelegramMessages.cs`, `TdlibMessageApi.cs` — sending and deleting; call them only after the user confirmed in a dialog.

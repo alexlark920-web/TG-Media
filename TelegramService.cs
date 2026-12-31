@@ -879,8 +879,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
                     sizes.GetArrayLength() == 0)
                     return false;
 
-                var smallest = sizes[0];
-                if (smallest.TryGetProperty("photo", out var smallFile) &&
+                var preview = sizes[ChatModes.PreviewSize(sizes.EnumerateArray().Select(s => (ReadInt(s, "width"), ReadInt(s, "height"))).ToList())];
+                if (preview.TryGetProperty("photo", out var smallFile) &&
                     smallFile.TryGetProperty("id", out var smallIdEl) &&
                     smallIdEl.TryGetInt32(out var parsedSmallId))
                 {
@@ -935,7 +935,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var performer = ReadString(audio, "performer");
                 var trackTitle = ReadString(audio, "title");
                 performerOrTitle = string.Join(" — ", new[] { performer, trackTitle }.Where(s => !string.IsNullOrWhiteSpace(s)));
-                thumbFileId = ReadThumbnailFileId(audio);
+                miniThumbBase64 = ReadMiniThumbnail(audio, "album_cover_minithumbnail");
+                thumbFileId = ReadThumbnailFileId(audio, "album_cover_thumbnail");
                 break;
 
             case "messageDocument":
@@ -1028,9 +1029,9 @@ internal sealed partial class TelegramService : IAsyncDisposable
         return true;
     }
 
-    private static string? ReadMiniThumbnail(JsonElement container)
+    private static string? ReadMiniThumbnail(JsonElement container, string field = "minithumbnail")
     {
-        if (container.TryGetProperty("minithumbnail", out var mini) &&
+        if (container.TryGetProperty(field, out var mini) &&
             mini.ValueKind == JsonValueKind.Object &&
             mini.TryGetProperty("data", out var dataEl) &&
             dataEl.ValueKind == JsonValueKind.String)
@@ -1040,9 +1041,9 @@ internal sealed partial class TelegramService : IAsyncDisposable
         return null;
     }
 
-    private static int ReadThumbnailFileId(JsonElement container)
+    private static int ReadThumbnailFileId(JsonElement container, string field = "thumbnail")
     {
-        if (container.TryGetProperty("thumbnail", out var thumb) &&
+        if (container.TryGetProperty(field, out var thumb) &&
             thumb.ValueKind == JsonValueKind.Object &&
             thumb.TryGetProperty("file", out var fileEl) &&
             fileEl.TryGetProperty("id", out var idEl) &&
