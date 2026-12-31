@@ -58,8 +58,8 @@ public sealed partial class MainWindow
             row.Children.Add(chevron);
         }
         button.Content = row;
-        button.PointerEntered += (_, _) => row.Background = ThemeBrush("SubtleBrush");
-        button.PointerExited += (_, _) => row.Background = new SolidColorBrush(Colors.Transparent);
+        button.PointerEntered += (_, _) => row.Background = ThemeBrush("HoverBrush");
+        button.PointerExited += (_, _) => row.Background = ThemeBrush("HoverOffBrush");
         AutomationProperties.SetName(button, isSearching ? title : $"{(isFolded ? "Развернуть" : "Свернуть")} раздел «{title}»");
         button.Click += (_, _) => ToggleSection(id, button.FocusState);
         return button;

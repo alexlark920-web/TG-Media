@@ -14,6 +14,13 @@ internal static class Motion
     /// <summary>False when the user has turned animations off in Windows.</summary>
     public static bool IsOn => Settings.AnimationsEnabled;
 
+    private static readonly TimeSpan HoverTime = TimeSpan.FromMilliseconds(260);
+
+    /// <summary>For the background of what lights up under the pointer. The brushes are HoverBrush and HoverOffBrush.</summary>
+    public static BrushTransition? Hover() => IsOn ? new BrushTransition { Duration = HoverTime } : null;
+
+    public static ScalarTransition? HoverOpacity() => IsOn ? new ScalarTransition { Duration = HoverTime } : null;
+
     /// <summary>Lets an element appear while it glides to its place.</summary>
     public static void Enter(UIElement element, double fromX = 0, double fromY = 0, int milliseconds = 240)
     {

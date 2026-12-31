@@ -568,17 +568,19 @@ public sealed partial class MainWindow : Window
         }
 
         b.Content = grid;
-        b.PointerEntered += (_, _) =>
+        void Highlight(object sender, PointerRoutedEventArgs e)
         {
             if (!string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal))
-                grid.Background = ThemeBrush("SubtleBrush");
-        };
-        b.PointerExited += (_, _) =>
+                grid.Background = ThemeBrush("HoverBrush");
+        }
+        void Calm(object sender, PointerRoutedEventArgs e)
         {
             grid.Background = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal)
                 ? ThemeBrush("AccentSubtleBrush")
-                : new SolidColorBrush(Colors.Transparent);
-        };
+                : ThemeBrush("HoverOffBrush");
+        }
+        b.PointerEntered += Highlight;
+        b.PointerExited += Calm;
         AutomationProperties.SetName(b, label);
         b.Click += (_, _) => action();
         // What has just been unfolded comes out from under its folder.
@@ -604,6 +606,9 @@ public sealed partial class MainWindow : Window
         };
         AutomationProperties.SetName(chevron, $"Раскрыть или свернуть «{label}»");
         chevron.Click += (_, _) => toggle();
+        // It lies on the row: the row must not go dark when the pointer gets to it.
+        chevron.PointerEntered += Highlight;
+        chevron.PointerExited += Calm;
         var host = new Grid();
         host.Children.Add(b);
         host.Children.Add(chevron);
@@ -622,8 +627,8 @@ public sealed partial class MainWindow : Window
         {
             Padding = padding,
             CornerRadius = button.CornerRadius,
-            Background = isActive ? ThemeBrush("AccentSubtleBrush") : clear,
-            BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(120) }
+            Background = ThemeBrush(isActive ? "AccentSubtleBrush" : "HoverOffBrush"),
+            BackgroundTransition = Motion.Hover()
         };
     }
 
@@ -676,13 +681,13 @@ public sealed partial class MainWindow : Window
         b.PointerEntered += (_, _) =>
         {
             if (!IsActiveNav(navKey))
-                grid.Background = ThemeBrush("SubtleBrush");
+                grid.Background = ThemeBrush("HoverBrush");
         };
         b.PointerExited += (_, _) =>
         {
             grid.Background = IsActiveNav(navKey)
                 ? ThemeBrush("AccentSubtleBrush")
-                : new SolidColorBrush(Colors.Transparent);
+                : ThemeBrush("HoverOffBrush");
         };
         AutomationProperties.SetName(b, label);
         b.Click += (_, _) => action();
@@ -769,6 +774,13 @@ public sealed partial class MainWindow : Window
     {
         if (key[0] == '#')
             return ResolveHexColor(key);
+        if (key == "HoverBrush" && !_accessibility.HighContrast)
+            return ResolveColor("SubtleBrush") with { A = _darkTheme ? (byte)0x90 : (byte)0xC8 };
+        // Colors.Transparent is a transparent white: fading from it flashes on a dark background.
+        if (key == "HoverOffBrush")
+            return ResolveColor("SubtleBrush") with { A = 0 };
+        if (key == "HoverBrush")
+            return ResolveColor("SubtleBrush");
 
         if (!_accessibility.HighContrast)
         {

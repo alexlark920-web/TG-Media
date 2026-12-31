@@ -420,7 +420,7 @@ public sealed partial class MainWindow
         toolbar.Children.Add(viewModeBox);
         AddRow(toolbar, GridLength.Auto);
 
-        var list = new FileListView(ThemeBrush) { IsKeyboardSuspended = () => _quickLookOverlay is not null };
+        var list = new FileListView(ThemeBrush) { OpensOnClick = true, IsKeyboardSuspended = () => _quickLookOverlay is not null };
         AutomationProperties.SetName(list, "Чаты");
         var emptyText = new TextBlock
         {
@@ -445,9 +445,7 @@ public sealed partial class MainWindow
             Child = info
         }, GridLength.Auto);
 
-        void UpdateInfo() => info.Text = list.SelectedCount > 0
-            ? $"Чатов: {list.Items.Count} · Выбрано: {list.SelectedCount}"
-            : $"Чатов: {list.Items.Count}";
+        void UpdateInfo() => info.Text = $"Чатов: {list.Items.Count}";
 
         void Fill()
         {

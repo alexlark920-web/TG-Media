@@ -59,6 +59,7 @@ internal sealed class FileListView : ContentControl
     private bool _bandActive;
     private Point _bandPointer;
     private IReadOnlySet<(long, long, int)> _bandBase = new HashSet<(long, long, int)>();
+    private long _shownAt;
     private string _typed = string.Empty;
     private DateTime _typedAt;
 
@@ -121,6 +122,7 @@ internal sealed class FileListView : ContentControl
         LostFocus += (_, _) => UpdateVisuals();
         Unloaded += (_, _) => _autoScroll.Stop();
         // A page that has just opened is ready for the keyboard.
+        Loaded += (_, _) => _shownAt = Environment.TickCount64;
         Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             Focus(FocusState.Programmatic);
@@ -136,6 +138,9 @@ internal sealed class FileListView : ContentControl
 
     /// <summary>True while something above the list, such as the viewer, owns the keyboard.</summary>
     public Func<bool> IsKeyboardSuspended { get; set; } = () => false;
+
+    /// <summary>For places to go to, such as chats: one click opens, and there is nothing to mark.</summary>
+    public bool OpensOnClick { get; init; }
 
     public IReadOnlyList<IFileListEntry> Items => _items;
     public int SelectedCount => _selection.Count;
@@ -457,7 +462,7 @@ internal sealed class FileListView : ContentControl
             _selection.Click(index, ctrl, shift);
         }
 
-        if (!StartsItemDrag(e.OriginalSource as DependencyObject))
+        if (!OpensOnClick && !StartsItemDrag(e.OriginalSource as DependencyObject))
         {
             _bandStart = position;
             _bandBase = ctrl ? _selection.Snapshot() : new HashSet<(long, long, int)>();
@@ -546,6 +551,14 @@ internal sealed class FileListView : ContentControl
 
     private void OnTapped(object sender, TappedRoutedEventArgs e)
     {
+        if (OpensOnClick)
+        {
+            var tapped = e.GetPosition(_surface);
+            // The second half of a habitual double click must not open something on the page that has just appeared.
+            if (Geometry.IndexAt(tapped.X, tapped.Y) is >= 0 and var place && Environment.TickCount64 - _shownAt > 500)
+                OpenRequested?.Invoke(place);
+            return;
+        }
         if (e.PointerDeviceType != PointerDeviceType.Touch)
         {
             // Not on PointerReleased: draggable elements keep that event to themselves.
@@ -569,7 +582,7 @@ internal sealed class FileListView : ContentControl
 
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift))
+        if (OpensOnClick || IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift))
             return;
         var position = e.GetPosition(_surface);
         var index = Geometry.IndexAt(position.X, position.Y);
@@ -738,6 +751,8 @@ internal sealed class FileListItem : ContentControl
     public void Bind(IFileListEntry item, FileListAppearance appearance)
     {
         _item = item;
+        _check.Visibility = _owner.OpensOnClick ? Visibility.Collapsed : Visibility.Visible;
+        _check.OpacityTransition = null;
         _frame.BackgroundTransition = null; // A reused row must not fade from the state of another file.
         _check.VerticalAlignment = appearance.CheckBoxPosition;
         _slot.Child = appearance.BuildContent(item);
@@ -754,7 +769,10 @@ internal sealed class FileListItem : ContentControl
     public void Update(bool selected, bool current, bool hover)
     {
         if (_hover != hover)
-            _frame.BackgroundTransition ??= new BrushTransition { Duration = TimeSpan.FromMilliseconds(120) };
+        {
+            _frame.BackgroundTransition ??= Motion.Hover();
+            _check.OpacityTransition ??= Motion.HoverOpacity();
+        }
         _hover = hover;
         _selected = selected;
         _current = current;
@@ -767,7 +785,7 @@ internal sealed class FileListItem : ContentControl
     {
         _frame.Background = _selected
             ? _brush(_hover ? "AccentStrongBgBrush" : "AccentSubtleBrush")
-            : _hover ? _brush("CardHoverBrush") : Transparent;
+            : _brush(_hover ? "HoverBrush" : "HoverOffBrush");
         _frame.BorderBrush = _current ? _brush("AccentBrush") : Transparent;
         _check.IsChecked = _selected;
         _check.Opacity = _selected || _hover ? 1 : 0;

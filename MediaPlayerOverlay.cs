@@ -616,13 +616,16 @@ public sealed partial class MainWindow
                         row.PointerEntered += (_, _) =>
                         {
                             if (holder.Index != _activePlaylistIndex)
-                                row.Background = ThemeBrush("CardHoverBrush");
+                            {
+                                row.BackgroundTransition ??= Motion.Hover();
+                                row.Background = ThemeBrush("HoverBrush");
+                            }
                         };
                         row.PointerExited += (_, _) =>
                         {
                             row.Background = holder.Index == _activePlaylistIndex
                                 ? ThemeBrush("AccentSubtleBrush")
-                                : new SolidColorBrush(Colors.Transparent);
+                                : ThemeBrush("HoverOffBrush");
                         };
                         return row;
                     },
