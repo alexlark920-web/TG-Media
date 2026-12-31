@@ -106,6 +106,7 @@ public sealed partial class MainWindow
         NavKind.GlobalSearch => "Поиск",
         NavKind.Folder => FindFolder(location.FolderId)?.Title ?? "Папка",
         NavKind.Archive => "Архив",
+        NavKind.Radio => "Радио",
         NavKind.Topic => FindTopic(location)?.Name ?? "Топик",
         _ => FindChat(location.ChatId)?.Title ?? "Чат"
     };
@@ -117,6 +118,7 @@ public sealed partial class MainWindow
         NavKind.GlobalSearch => "global",
         NavKind.Folder => $"folder:{location.FolderId}",
         NavKind.Archive => "archive",
+        NavKind.Radio => "radio",
         NavKind.Topic => $"topic:{location.ChatId}:{location.TopicId}",
         _ => location.ChatId == _telegramService?.SavedMessagesChatId ? "saved" : $"chat:{location.ChatId}"
     };
@@ -128,6 +130,7 @@ public sealed partial class MainWindow
         if (_quickLookOverlay is not null)
             CloseQuickLook();
         _onSourcesChanged = null;
+        _onRadioChanged = null;
         _capturePage = null;
         UpdateNavigationBar();
 
@@ -151,6 +154,9 @@ public sealed partial class MainWindow
 
         switch (location.Kind)
         {
+            case NavKind.Radio:
+                ShowRadio();
+                break;
             case NavKind.GlobalSearch:
                 _ = RenderExplorerWorkspaceAsync(true, null, null, state, _workspaceCts.Token);
                 break;

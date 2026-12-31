@@ -1,0 +1,163 @@
+using System.Text.Json;
+using Xunit;
+
+namespace TExplorer.Tests;
+
+public class RadioTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+
+    private static RadioTrack<string> Track(long channel, string performer, string title, int seconds = 200) => new($"{channel}/{title}", channel, performer, title, seconds);
+
+    [Theory]
+    [InlineData(10, 200, false, nameof(RadioReaction.Skipped))]
+    [InlineData(80, 200, false, nameof(RadioReaction.None))]
+    [InlineData(150, 200, false, nameof(RadioReaction.Liked))]
+    [InlineData(0, 0, true, nameof(RadioReaction.Liked))]
+    [InlineData(5, 0, false, nameof(RadioReaction.None))]
+    [InlineData(100, 600, false, nameof(RadioReaction.None))]
+    public void AReactionIsReadFromTheTimePlayed(int played, int length, bool ended, string expected) =>
+        Assert.Equal(expected, Radio.React(TimeSpan.FromSeconds(played), TimeSpan.FromSeconds(length), ended).ToString());
+
+    [Fact]
+    public void TasteGrowsFallsAndFades()
+    {
+        var memory = new RadioMemory();
+        for (var i = 0; i < 5; i++)
+        {
+            Radio.Learn(memory, 1, "Queen", RadioReaction.Liked, Now);
+            Radio.Learn(memory, 2, "ABBA", RadioReaction.Skipped, Now);
+        }
+        Radio.Learn(memory, 0, "", RadioReaction.Liked, Now);
+
+        Assert.InRange(Radio.Taste(memory.Channels[1], Now), 1.6, 2);
+        Assert.InRange(Radio.Taste(memory.Performers["abba"], Now), 0, 0.4);
+        Assert.InRange(Radio.Taste(memory.Performers["abba"], Now.AddDays(600)), 0.95, 1);
+        Assert.Equal(1, Radio.Taste(null, Now));
+        Assert.Equal(2, memory.Performers.Count);
+        Assert.DoesNotContain(0L, memory.Channels.Keys);
+    }
+
+    [Theory]
+    [InlineData("Queen", "Bohemian Rhapsody (Remastered 2011)", "QUEEN", "Bohemian  Rhapsody [HQ]", true)]
+    [InlineData("Кино", "Звезда", "Кино", "Звёзда", true)]
+    [InlineData("Queen", "One", "Queen", "Two", false)]
+    [InlineData("", "(1)", "", "(2)", false)]
+    public void TheSameSongIsRecognised(string p1, string t1, string p2, string t2, bool same) =>
+        Assert.Equal(same, Radio.SongKey(p1, t1) == Radio.SongKey(p2, t2));
+
+    [Fact]
+    public void TracksAreNotRepeated()
+    {
+        var memory = new RadioMemory { Muted = [9] };
+        Radio.Remember(memory, Radio.SongKey("A", "old"));
+        var picked = Radio.PickTracks([Track(1, "A", "old"), Track(1, "A", "new"), Track(2, "a", "New (live)"), Track(9, "B", "muted"), Track(1, "C", "podcast", 4000), Track(1, "C", "jingle", 10)],
+            memory, 10, Now, new Random(1));
+
+        Assert.Equal("new", Assert.Single(picked).Title);
+    }
+
+    [Fact]
+    public void ASmallCollectionStartsAgainFromWhatPlayedLongAgo()
+    {
+        var memory = new RadioMemory();
+        var pool = Enumerable.Range(0, 30).Select(i => Track(1, "A", $"t{i}")).ToList();
+        foreach (var track in pool)
+            Radio.Remember(memory, track.Song);
+
+        Assert.Empty(Radio.PickTracks(pool, memory, 5, Now, new Random(1)));
+        var again = Radio.PickTracks(pool, memory, 30, Now, new Random(1), rest: 20);
+        Assert.Equal(pool.Take(10).Select(t => t.Title).Order(), again.Select(t => t.Title).Order());
+    }
+
+    [Fact]
+    public void LikedMusicComesMoreOftenAndPerformersTakeTurns()
+    {
+        var memory = new RadioMemory();
+        for (var i = 0; i < 10; i++)
+        {
+            Radio.Learn(memory, 1, "Good", RadioReaction.Liked, Now);
+            Radio.Learn(memory, 2, "Bad", RadioReaction.Skipped, Now);
+        }
+        var pool = Enumerable.Range(0, 50).SelectMany(i => new[] { Track(1, "Good", $"g{i}"), Track(2, "Bad", $"b{i}") }).ToList();
+        var first = Enumerable.Range(0, 200).Count(seed => Radio.PickTracks(pool, memory, 1, Now, new Random(seed))[0].Performer == "Good");
+        Assert.InRange(first, 190, 200);
+
+        var even = Radio.PickTracks(Enumerable.Range(0, 40).Select(i => Track(i % 4 + 1, $"P{i % 4}", $"t{i}")).ToList(), new RadioMemory(), 20, Now, new Random(5));
+        Assert.InRange(even.Zip(even.Skip(1)).Count(p => p.First.Performer == p.Second.Performer), 0, 2);
+    }
+
+    [Fact]
+    public void TheModeChoosesChannels()
+    {
+        RadioChannel Own(long id) => new(id, "own", true, 50);
+        RadioChannel Other(long id) => new(id, "new", false, 1);
+        var memory = new RadioMemory { Known = [Own(1), Own(2), .. Enumerable.Range(10, 40).Select(i => Other(i)), new(99, "empty", false, 9, HasNoMusic: true)], Muted = [2] };
+        List<RadioChannel> Pick(RadioMode mode, int seed)
+        {
+            memory.Mode = mode;
+            return Radio.PickChannels(memory, 1, Now, new Random(seed));
+        }
+
+        Assert.All(Enumerable.Range(0, 30), seed => Assert.Equal(1, Pick(RadioMode.Own, seed)[0].Id));
+        Assert.All(Enumerable.Range(0, 30), seed => Assert.False(Pick(RadioMode.New, seed)[0].IsOwn));
+        Assert.InRange(Enumerable.Range(0, 400).Count(seed => Pick(RadioMode.Mixed, seed)[0].IsOwn), 150, 250);
+        Assert.DoesNotContain(99L, Enumerable.Range(0, 100).Select(seed => Pick(RadioMode.New, seed)[0].Id));
+        memory.Failed.Add(1);
+        Assert.Empty(Pick(RadioMode.Own, 1));
+        memory.Failed.Clear();
+        memory.Muted.Add(1);
+        Assert.Empty(Pick(RadioMode.Own, 1));
+    }
+
+    [Fact]
+    public void ARandomStartIsAServerMessage()
+    {
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var start = Radio.RandomStart(500L << 20, new Random(seed));
+            Assert.InRange(start, 0, 500L << 20);
+            Assert.Equal(0, start % (1 << 20));
+        }
+        Assert.Equal(0, Radio.RandomStart(0, new Random(1)));
+    }
+
+    [Fact]
+    public void SongsAreCountedByChannel()
+    {
+        var (channels, next) = Radio.ReadMusic(JsonDocument.Parse("""
+            {"next_offset":"n","messages":[
+              {"id":5,"chat_id":-1,"content":{"@type":"messageAudio","audio":{"duration":200}}},
+              {"id":9,"chat_id":-1,"content":{"@type":"messageAudio","audio":{"duration":100}}},
+              {"id":3,"chat_id":-2,"content":{"@type":"messageAudio","audio":{"duration":5000}}},
+              {"id":3,"chat_id":-2,"content":{"@type":"messageText"}}]}
+            """).RootElement);
+        Assert.Equal([(-1L, 2, 9L)], channels);
+        Assert.Equal("n", next);
+    }
+
+    [Fact]
+    public void MemorySurvivesARestartAndADamagedFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            var memory = new RadioMemory { Mode = RadioMode.New, Muted = [-5], Known = [new(-1, "Музыка", true, 3, 7)], FoundAt = Now };
+            Radio.Learn(memory, -1, "Queen", RadioReaction.Liked, Now);
+            Radio.Remember(memory, "queen|x");
+            memory.Failed.Add(-1);
+            memory.Save(path);
+
+            var loaded = RadioMemory.Load(path);
+            Assert.Equal((RadioMode.New, 1.0, "queen|x", memory.Known[0]), (loaded.Mode, loaded.Channels[-1].Liked, loaded.Recent[0], loaded.Known[0]));
+            Assert.Contains(-5L, loaded.Muted);
+            Assert.Empty(loaded.Failed);
+            File.WriteAllText(path, "{");
+            Assert.Empty(RadioMemory.Load(path).Known);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -68,6 +68,11 @@ public sealed partial class MainWindow
     /// Shuffling chooses from everything, so it loads the list (not the files) to its end while the music plays.</summary>
     private async Task GrowQueueAsync()
     {
+        if (_queueSource == RadioSource)
+        {
+            await GrowRadioAsync();
+            return;
+        }
         if (_isQueueGrowing)
             return;
         _isQueueGrowing = true;
@@ -118,6 +123,8 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (direction > 0)
+            LearnFromListening(ended);
         var previous = _queue.CurrentIndex;
         var index = direction < 0 ? _queue.Previous() : _queue.Next(ended);
         if (index < 0)

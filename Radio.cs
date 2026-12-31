@@ -1,0 +1,251 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace TExplorer;
+
+internal enum RadioMode
+{
+    Mixed,
+    Own,
+    New
+}
+
+internal enum RadioReaction
+{
+    None,
+    Liked,
+    Skipped
+}
+
+/// <summary>How a channel or a performer is listened to. Old reactions fade by half in two months.</summary>
+internal sealed record RadioScore(double Liked, double Skipped, DateTimeOffset At)
+{
+    public RadioScore Fade(DateTimeOffset now)
+    {
+        var part = Math.Pow(0.5, Math.Max(0, (now - At).TotalDays) / 60);
+        return new(Liked * part, Skipped * part, now);
+    }
+}
+
+/// <param name="IsOwn">The user is subscribed to it; otherwise Telegram calls it similar to one of the user's channels.</param>
+/// <param name="Votes">How many tracks were found in an own channel, or how many own channels a new one is similar to.</param>
+/// <param name="NewestId">The newest message with music, 0 when not known yet.</param>
+/// <param name="LikeTitle">For a new channel: the own channel it is similar to.</param>
+internal sealed record RadioChannel(long Id, string Title, bool IsOwn, int Votes, long NewestId = 0, bool HasNoMusic = false, string LikeTitle = "");
+
+/// <summary>Everything the radio remembers. It stays on this PC.</summary>
+internal sealed class RadioMemory
+{
+    public RadioMode Mode { get; set; }
+    public Dictionary<long, RadioScore> Channels { get; set; } = [];
+    public Dictionary<string, RadioScore> Performers { get; set; } = [];
+    public List<string> Recent { get; set; } = [];
+    public HashSet<long> Muted { get; set; } = [];
+    public List<RadioChannel> Known { get; set; } = [];
+    public DateTimeOffset FoundAt { get; set; }
+
+    /// <summary>Channels that did not answer. They get another chance after a restart.</summary>
+    [JsonIgnore] public HashSet<long> Failed { get; } = [];
+
+    public static RadioMemory Load(string path)
+    {
+        try
+        {
+            return File.Exists(path) && JsonSerializer.Deserialize(File.ReadAllText(path), RadioJsonContext.Default.RadioMemory) is { } memory ? memory : new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new();
+        }
+    }
+
+    public void Save(string path)
+    {
+        try
+        {
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(this, RadioJsonContext.Default.RadioMemory));
+            File.Move(path + ".tmp", path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The radio goes on; only this step is forgotten.
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(RadioMemory))]
+internal sealed partial class RadioJsonContext : JsonSerializerContext;
+
+internal sealed record RadioTrack<TFile>(TFile File, long ChannelId, string Performer, string Title, int Seconds)
+{
+    public string Song => Radio.SongKey(Performer, Title);
+}
+
+/// <summary>Chooses music for the radio by what the user listens to.</summary>
+internal static partial class Radio
+{
+    private const int RecentLimit = 400;
+
+    /// <summary>How many of the last songs must not come again. Shorter ones are for when there is little music.</summary>
+    public static readonly int[] RestAfter = [RecentLimit, 100, 20, 3];
+
+    /// <summary>Shorter ones are jingles, longer ones are podcasts and mixes.</summary>
+    public static bool IsSong(int seconds) => seconds is >= 60 and <= 900;
+
+    public static JsonObject BuildFindMusic(string offset) => new()
+    {
+        ["chat_list"] = null,
+        ["query"] = string.Empty,
+        ["offset"] = offset,
+        ["limit"] = 100,
+        ["filter"] = new JsonObject { ["@type"] = "searchMessagesFilterAudio" },
+        ["chat_type_filter"] = new JsonObject { ["@type"] = "searchMessagesChatTypeFilterChannel" },
+        ["min_date"] = 0,
+        ["max_date"] = 0
+    };
+
+    public static JsonObject BuildSimilar(long chatId) => new() { ["chat_id"] = chatId };
+
+    /// <summary>Counts songs by channel.</summary>
+    /// <returns>Channels with the number of songs and the newest message, and the offset of the next page.</returns>
+    public static (List<(long ChatId, int Songs, long Newest)> Channels, string Next) ReadMusic(JsonElement found)
+    {
+        var channels = new List<(long, int, long)>();
+        if (found.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Array)
+        {
+            channels = messages.EnumerateArray()
+                .Where(m => m.TryGetProperty("content", out var content) && content.TryGetProperty("audio", out var audio) &&
+                            audio.TryGetProperty("duration", out var duration) && duration.TryGetInt32(out var seconds) && IsSong(seconds))
+                .GroupBy(m => m.GetProperty("chat_id").GetInt64())
+                .Select(g => (g.Key, g.Count(), g.Max(m => m.GetProperty("id").GetInt64())))
+                .ToList();
+        }
+        return (channels, found.TryGetProperty("next_offset", out var next) && next.ValueKind == JsonValueKind.String ? next.GetString()! : string.Empty);
+    }
+
+    public static List<long> ReadChats(JsonElement chats) =>
+        chats.TryGetProperty("chat_ids", out var ids) && ids.ValueKind == JsonValueKind.Array ? ids.EnumerateArray().Select(i => i.GetInt64()).ToList() : [];
+
+    /// <summary>A random place in the history of a channel, so that the radio does not play only what is new.</summary>
+    public static long RandomStart(long newestId, Random random)
+    {
+        const long step = 1 << 20; // Ids of messages on the server are multiples of it.
+        var count = newestId / step;
+        // A quarter of the time from the newest one: fresh music matters too.
+        return count < 2 || random.Next(4) == 0 ? 0 : random.NextInt64(1, count + 1) * step;
+    }
+
+    /// <summary>The same song comes from several channels, with other marks around its name.</summary>
+    public static string SongKey(string performer, string title)
+    {
+        static string Clean(string text) => string.Concat(NotLetters().Split(Brackets().Replace(text.ToLowerInvariant().Replace('ё', 'е'), " ")));
+        return Clean(performer) + "|" + (Clean(title) is { Length: > 0 } clean ? clean : title.ToLowerInvariant());
+    }
+
+    public static string PerformerKey(string performer) => SongKey(performer, "-").Split('|')[0];
+
+    /// <summary>What a change of the track says about it.</summary>
+    public static RadioReaction React(TimeSpan played, TimeSpan length, bool ended)
+    {
+        if (ended)
+            return RadioReaction.Liked;
+        if (length <= TimeSpan.Zero)
+            return RadioReaction.None;
+        var part = played / length;
+        return part >= 0.6 ? RadioReaction.Liked : part < 0.3 && played < TimeSpan.FromMinutes(1) ? RadioReaction.Skipped : RadioReaction.None;
+    }
+
+    /// <param name="channelId">0 for music that did not come from the radio: it tells about the performer only.</param>
+    public static void Learn(RadioMemory memory, long channelId, string performer, RadioReaction reaction, DateTimeOffset now, double weight = 1)
+    {
+        if (reaction == RadioReaction.None)
+            return;
+        RadioScore Add(RadioScore? score)
+        {
+            var faded = score?.Fade(now) ?? new RadioScore(0, 0, now);
+            return reaction == RadioReaction.Liked ? faded with { Liked = faded.Liked + weight } : faded with { Skipped = faded.Skipped + weight };
+        }
+        if (channelId != 0)
+            memory.Channels[channelId] = Add(memory.Channels.GetValueOrDefault(channelId));
+        if (PerformerKey(performer) is { Length: > 0 } key)
+            memory.Performers[key] = Add(memory.Performers.GetValueOrDefault(key));
+    }
+
+    public static void Remember(RadioMemory memory, string song)
+    {
+        memory.Recent.Remove(song);
+        memory.Recent.Add(song);
+        if (memory.Recent.Count > RecentLimit)
+            memory.Recent.RemoveRange(0, memory.Recent.Count - RecentLimit);
+    }
+
+    /// <summary>1 for something unknown, up to 2 for what is always listened to the end, close to 0 for what is always skipped.</summary>
+    public static double Taste(RadioScore? score, DateTimeOffset now)
+    {
+        if (score is null)
+            return 1;
+        var faded = score.Fade(now);
+        return 2 * (1 + faded.Liked) / (2 + faded.Liked + faded.Skipped);
+    }
+
+    /// <summary>Channels to take the next tracks from, different ones, by taste and mode.</summary>
+    public static List<RadioChannel> PickChannels(RadioMemory memory, int count, DateTimeOffset now, Random random)
+    {
+        double Weight(RadioChannel channel)
+        {
+            if (channel.HasNoMusic || memory.Failed.Contains(channel.Id) || memory.Muted.Contains(channel.Id) || memory.Mode == RadioMode.Own && !channel.IsOwn || memory.Mode == RadioMode.New && channel.IsOwn)
+                return 0;
+            var taste = Taste(memory.Channels.GetValueOrDefault(channel.Id), now);
+            return taste * taste * Math.Sqrt(Math.Max(1, channel.Votes));
+        }
+        // In a mix both kinds get the same share, however many channels of each kind there are.
+        var weights = memory.Known.Select(c => (Channel: c, Weight: Weight(c))).ToList();
+        var own = weights.Where(w => w.Channel.IsOwn).Sum(w => w.Weight);
+        var other = weights.Where(w => !w.Channel.IsOwn).Sum(w => w.Weight);
+        return Draw(weights.Select(w => (w.Channel, w.Channel.IsOwn || other == 0 || own == 0 ? w.Weight : w.Weight * own / other)).ToList(), count, random);
+    }
+
+    /// <summary>Chooses tracks from the pool: no song twice, nothing played lately, no performer or channel twice in a row if there is a choice.</summary>
+    public static List<RadioTrack<TFile>> PickTracks<TFile>(IReadOnlyList<RadioTrack<TFile>> pool, RadioMemory memory, int count, DateTimeOffset now, Random random, int rest = RecentLimit)
+    {
+        var used = memory.Recent.TakeLast(rest).ToHashSet();
+        var left = pool.Where(t => IsSong(t.Seconds) && !used.Contains(t.Song) && !memory.Muted.Contains(t.ChannelId)).DistinctBy(t => t.Song).ToList();
+        var picked = new List<RadioTrack<TFile>>();
+        while (picked.Count < count && left.Count > 0)
+        {
+            var last = picked.LastOrDefault();
+            var next = Draw(left.Select(t =>
+            {
+                var performer = PerformerKey(t.Performer);
+                var taste = Taste(memory.Performers.GetValueOrDefault(performer), now) * Taste(memory.Channels.GetValueOrDefault(t.ChannelId), now);
+                var again = last is null ? 1 : (last.ChannelId == t.ChannelId ? 0.15 : 1) * (performer.Length > 0 && PerformerKey(last.Performer) == performer ? 0.05 : 1);
+                return (t, taste * taste * again);
+            }).ToList(), 1, random)[0];
+            picked.Add(next);
+            left.Remove(next);
+        }
+        return picked;
+    }
+
+    private static List<T> Draw<T>(List<(T Item, double Weight)> items, int count, Random random)
+    {
+        var left = items.Where(i => i.Weight > 0).ToList();
+        var drawn = new List<T>();
+        while (drawn.Count < count && left.Count > 0)
+        {
+            var point = random.NextDouble() * left.Sum(i => i.Weight);
+            var index = 0;
+            while (index < left.Count - 1 && (point -= left[index].Weight) > 0)
+                index++;
+            drawn.Add(left[index].Item);
+            left.RemoveAt(index);
+        }
+        return drawn;
+    }
+
+    [GeneratedRegex(@"[^\p{L}\p{N}]+")] private static partial Regex NotLetters();
+    [GeneratedRegex(@"\(.*?\)|\[.*?\]")] private static partial Regex Brackets();
+}

@@ -8,7 +8,8 @@ internal enum NavKind
     Folder,
     Archive,
     Chat,
-    Topic
+    Topic,
+    Radio
 }
 
 /// <summary>

@@ -241,6 +241,8 @@ internal sealed class DemoTdClient : ITdClient
         "searchChatMessages" => Search(
             (long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string?)r["query"] ?? "",
             (string?)r["filter"]?["@type"] ?? "", (long)r["from_message_id"]!),
+        "searchMessages" when (string?)r["chat_type_filter"]?["@type"] == "searchMessagesChatTypeFilterChannel" => FindMusicInChannels(),
+        "getChatSimilarChats" => new() { ["@type"] = "chats", ["chat_ids"] = new JsonArray(-1010, -1011, -1012) },
         "searchMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? "", 0),
         "sendMessage" => Send((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0,
             (string?)r["input_message_content"]!["document"]?["document"]!["path"] ?? (string)r["input_message_content"]!["photo"]!["photo"]!["path"]!,
@@ -276,7 +278,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         ["@type"] = "chat",
         ["id"] = id,
-        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", _ => "Demo" },
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", -1010 => "Тихая музыка", -1011 => "Новинки недели", -1012 => "Канал без музыки", _ => "Demo" },
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
             : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id },
@@ -293,7 +295,7 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
     {
-        var count = chatId switch { SavedId => 230, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
+        var count = chatId switch { SavedId => 230, -1012 => 0, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
         var messages = _sent.Where(s => s.Value.Chat == chatId).Select(s => s.Key).OrderDescending()
             .Concat(Enumerable.Range(1, count).Select(n => (long)(count - n + 1)))
             .Where(id => !_deleted.Contains((chatId, id)))
@@ -312,6 +314,13 @@ internal sealed class DemoTdClient : ITdClient
             .Select(m => (JsonNode)Message(chatId, m.Id, m.Name));
         return new() { ["@type"] = "foundChatMessages", ["messages"] = new JsonArray(messages.ToArray()), ["next_offset"] = "" };
     }
+
+    private JsonObject FindMusicInChannels() => new()
+    {
+        ["@type"] = "foundMessages",
+        ["messages"] = new JsonArray(new[] { ChannelId, NewsId }.SelectMany(chat => Search(chat, 0, "", "searchMessagesFilterAudio", 0)["messages"]!.AsArray().Select(m => m!.DeepClone())).ToArray()),
+        ["next_offset"] = ""
+    };
 
     private int TopicOf(long id) => _sent.TryGetValue(id, out var sent) ? sent.Topic : (int)(id % 3) + 1;
 
@@ -345,7 +354,7 @@ internal sealed class DemoTdClient : ITdClient
             {
                 ["audio"] = new JsonObject
                 {
-                    ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/wav", ["duration"] = TrackSeconds,
+                    ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/wav", ["duration"] = chatId < -1001 ? 200 : TrackSeconds, // Files are short, but the radio wants songs.
                     ["title"] = id % 4 == 0 ? "" : $"Композиция {id}", ["performer"] = id % 4 == 0 ? "" : $"Исполнитель {id % 3 + 1}",
                     ["album_cover_thumbnail"] = id % 2 == 0 ? new JsonObject { ["file"] = File(50_000 + fileId) } : null
                 }

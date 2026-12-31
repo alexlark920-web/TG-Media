@@ -132,6 +132,7 @@ public sealed partial class MainWindow : Window
         StartOffline();
         StartUpdates(viewPrefs);
         _botRecords = viewPrefs.BotRecords ?? [];
+        _radio = RadioMemory.Load(RadioPath);
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
@@ -302,6 +303,7 @@ public sealed partial class MainWindow : Window
         topNav.Children.Add(NavButton("global", "\uE721", "Поиск", () => Navigate(new NavLocation(NavKind.GlobalSearch))));
         topNav.Children.Add(NavButton("saved", "\uE734", "Избранное", () =>
             Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
+        topNav.Children.Add(NavButton("radio", "\uEC05", "Радио", () => Navigate(new NavLocation(NavKind.Radio))));
         topNav.Children.Add(NavButton("archive", "\uE7B8", "Архив", () => Navigate(new NavLocation(NavKind.Archive))));
 
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });

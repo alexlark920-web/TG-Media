@@ -48,6 +48,7 @@ public sealed partial class MainWindow
             }
 
             await ForgetSessionAsync();
+            ForgetRadio();
             var message = "Вы вышли из аккаунта.";
             if (outcome == SignOutResult.Done)
             {
