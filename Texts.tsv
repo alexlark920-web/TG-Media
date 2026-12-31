@@ -757,3 +757,7 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Очередь	Queue	Черга
 Вернуть обычную скорость	Back to normal speed	Повернути звичайну швидкість
 Ещё	More	Ще
+Музыка	Music	Музика
+Играть при закрытом окне	Play when the window is closed	Грати, коли вікно закрите
+Если закрыть окно, пока играет музыка, программа останется значком у часов. Без музыки она закроется как обычно.	If you close the window while music is playing, the program stays as an icon next to the clock. Without music it closes as usual.	Якщо закрити вікно, поки грає музика, програма залишиться значком біля годинника. Без музики вона закриється як зазвичай.
+Закрыть программу	Quit	Закрити програму

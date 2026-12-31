@@ -257,6 +257,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Radio: a performer rests for 15 songs; re-releases of a song ("Remastered", "feat.") count as the same song.
 - The player goes on after a restart: `playback.json` keeps the queue as message ids (`PlaybackMemory.cs`), because file ids of TDLib live for one session. Shown paused, nothing is downloaded until "Играть". "Остановить и закрыть" and signing out delete it. Seen in the demo with a restart; not seen on the user's account.
 - Queue: "Играть следующим" and "Добавить в очередь" in the menus of tracks, the list behind a button in the player (`WorkspaceQueue.cs`). `PlayQueue` plays asked-for tracks as guests and then goes on from the same place. The speed moved into the menu "…" and shows in the bar only when it is not 1×.
+- Music with the window closed: a switch in the settings, off at first (`WorkspaceBackground.cs`, `TrayIcon.cs`). Only while music plays the window hides to an icon next to the clock. `SingleInstance.cs`: a second start shows the first window. Icon, menu and return checked in the demo through messages, not with a real mouse.
 
 ## 1. Verified Codebase Snapshot
 

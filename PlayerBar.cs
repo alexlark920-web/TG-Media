@@ -449,6 +449,8 @@ public sealed partial class MainWindow
 
     private void UpdateTaskbarButtons()
     {
+        if (_tray is not null)
+            _tray.Tip = TrayTip();
         var isMusic = IsMusicOn;
         if (isMusic)
             _taskbarButtons ??= new TaskbarButtons(WinRT.Interop.WindowNative.GetWindowHandle(this), direction => SkipTrack(direction), TogglePlay);
@@ -491,5 +493,5 @@ public sealed partial class MainWindow
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language, _playsInBackground));
 }

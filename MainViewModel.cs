@@ -242,7 +242,8 @@ internal sealed record ViewPreferences(
     Dictionary<string, BotRecord>? BotRecords = null,
     List<int>? ModeOrder = null,
     bool ShowsArchive = true,
-    string? Language = null);
+    string? Language = null,
+    bool PlaysInBackground = false);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

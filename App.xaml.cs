@@ -22,7 +22,11 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow();
+        MainWindow? window = null;
+        var instance = SingleInstance.TryStart(new MainViewModel().DataDirectory, () => window?.DispatcherQueue.TryEnqueue(window.ShowFromAnywhere));
+        if (instance is null)
+            Environment.Exit(0);
+        _window = window = new MainWindow { Instance = instance };
         _window.Activate();
     }
 }

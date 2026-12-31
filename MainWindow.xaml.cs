@@ -128,6 +128,7 @@ public sealed partial class MainWindow : Window
         _chatModes = viewPrefs.ChatModes ?? [];
         _modeOrder = ChatModes.Order(viewPrefs.ModeOrder);
         _showsArchive = viewPrefs.ShowsArchive;
+        _playsInBackground = viewPrefs.PlaysInBackground;
         _foldedSections = [.. viewPrefs.FoldedSections ?? []];
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
@@ -170,6 +171,8 @@ public sealed partial class MainWindow : Window
             return;
 
         args.Cancel = true;
+        if (HideToTray())
+            return;
         _setupToRun = null; // Closed by hand: the update waits until it is asked for.
         RequestClose();
     }
@@ -180,6 +183,8 @@ public sealed partial class MainWindow : Window
             return;
         SavePlayback();
         _isClosing = true;
+        RemoveTray();
+        Instance?.Dispose();
         _workspaceLifetime.Cancel();
         _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;
         _workspaceCts?.Cancel();
@@ -2406,6 +2411,7 @@ public sealed partial class MainWindow : Window
         _content.Children.Add(BuildLanguageCard());
         _content.Children.Add(BuildModeOrderCard());
         _content.Children.Add(BuildSidebarCard());
+        _content.Children.Add(BuildMusicCard());
 
         StackPanel AddCard(string title)
         {
