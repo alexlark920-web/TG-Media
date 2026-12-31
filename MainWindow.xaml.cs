@@ -75,6 +75,7 @@ public sealed partial class MainWindow : Window
     private int _sortIndex;
     private ExplorerViewMode _viewMode;
     private Dictionary<string, int> _chatModes = [];
+    private Button? _createChannel;
     private List<ChatMode> _modeOrder = ChatModes.Order(null);
     private int _gallerySize = 1;
     private Action<int>? _onZoom;
@@ -309,10 +310,19 @@ public sealed partial class MainWindow : Window
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });
 
         var filter = BuildSearchField("Найти папку или чат", 34);
-        filter.Host.Margin = new Thickness(2, 0, 2, 2);
+        var filterRow = new Grid { ColumnSpacing = 6, Margin = new Thickness(2, 0, 2, 2) };
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _sourceFilterBox = filter.Box;
         _sourceFilterBox.TextChanged += (_, _) => RenderSourceTree();
-        topNav.Children.Add(filter.Host);
+        filterRow.Children.Add(filter.Host);
+        _createChannel = new Button { Content = Icon("\uE710", 13), Width = 34, Height = 34, Padding = new Thickness(0), CornerRadius = new CornerRadius(17) };
+        AutomationProperties.SetName(_createChannel, "Создать канал");
+        ToolTipService.SetToolTip(_createChannel, "Создать закрытый канал: плейлист, галерею, папку с файлами или ленту");
+        _createChannel.Click += (_, _) => _ = CreateChannelsAsync();
+        Grid.SetColumn(_createChannel, 1);
+        filterRow.Children.Add(_createChannel);
+        topNav.Children.Add(filterRow);
 
         Grid.SetRow(topNav, 1);
         sidebar.Children.Add(topNav);
@@ -392,6 +402,8 @@ public sealed partial class MainWindow : Window
             return;
 
         _topNavButtons["archive"].Button.Visibility = _sourceTree?.ArchiveChats.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_createChannel is not null)
+            _createChannel.Visibility = _sourceTree is null ? Visibility.Collapsed : Visibility.Visible;
         _sourceTreeHost.Children.Clear();
         var before = _treeKeys;
         _treeKeys = [];

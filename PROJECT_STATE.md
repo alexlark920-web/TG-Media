@@ -183,7 +183,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - YouTube tracks are fragmented MP4. While such a file is still downloading, Windows fails with `SourceNotSupported` if a read returns less than asked, so the stream waits for the whole range (`StreamWindow`).
 - So a stub is shown with its reason and is neither played nor downloaded. The order of the results: the song itself before other versions, then the chance to load, which the app learns per service and quality (`BotRecords` in the preferences, fading by half a day by day). `dev\BotProbe.cs` logs raw answers (`TEXPLORER_BOT_PROBE`, Debug only).
 
-Queue, agreed with the user: (1) creating private channels from the app, each with its mode (playlist, album, cloud folder), only after a confirmation; ask whether "по скриптам" means a batch from a list; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings; (4) the recommended newsfeed of Telegram, see below.
+Queue, agreed with the user: (1) player buttons (previous, play/pause, next) on the preview of the window in the taskbar, `ITaskbarList3::ThumbBarAddButtons`; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings; (4) the recommended newsfeed of Telegram, see below.
 
 ### Feed and order of modes (31.12.2026)
 - Fourth mode of a chat, "Лента": posts with formatted text, links (web addresses only), albums in even rows, files, polls. `Feed.cs` (no WinUI) groups messages and arranges pictures, `TelegramFeed.cs` loads, `WorkspaceFeed.cs` shows. Newest first; older posts load while scrolling; Back returns to the same post. Service messages are left out. The feed needs a connection.
@@ -199,6 +199,12 @@ Queue, agreed with the user: (1) creating private channels from the app, each wi
 - Taste: played for 60 % or to the end counts for the channel and the performer, skipped in the first 30 % and first minute counts against, buttons count three times. Halves in 60 days. In an ordinary playlist only listening counts, a skip does not. The last 400 songs do not repeat; with little music the limit gets shorter.
 - `radio.json` in the data folder, only on this PC; deleted on sign-out.
 - Verified: 325 tests; demo: modes, likes, switching a channel off, a collection smaller than the memory; the user's account: 2 own music channels, 20 similar ones, tracks of all three modes play. Not verified: an hour of continuous listening, how well taste works over days, light theme and a narrow window of this page.
+
+### Creating private channels (31.12.2026)
+- The round "+" next to the chat filter in the sidebar opens "Новый канал": one name in a line (up to 20), the mode they open in. Nothing is created before "Создать". `NewChannels.cs` (no WinUI), `TelegramChannels.cs` (request), `WorkspaceChannels.cs` (window).
+- "По скриптам" is taken as a list of names in one go, 2 s between channels, with progress and stop. A request is never repeated by itself: that could create a second channel. After a refusal the reason and the names left stay in the window.
+- The mode is kept in the preferences of this PC, not in Telegram.
+- Verified: 333 tests, field contract with the real tdjson.dll; demo: one, a list, refusal in the middle, stop. Not verified: creating a channel in the real account.
 
 ---
 

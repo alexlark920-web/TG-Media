@@ -226,6 +226,7 @@ internal sealed class DemoTdClient : ITdClient
         "loadChats" => Error(404, "No more chats"),
         "getChats" => new() { ["@type"] = "chats", ["chat_ids"] = ChatIds((string?)r["chat_list"]?["@type"]) },
         "getChat" => Chat((long)r["chat_id"]!),
+        "createNewSupergroupChat" => CreateChannel((string)r["title"]!),
         "getStorageStatisticsFast" => new() { ["@type"] = "storageStatisticsFast", ["files_size"] = _storage },
         "getStorageStatistics" => Storage(),
         "optimizeStorage" => Storage(_storage = 40L << 20),
@@ -233,7 +234,7 @@ internal sealed class DemoTdClient : ITdClient
         "getSupergroup" => new()
         {
             ["@type"] = "supergroup",
-            ["is_channel"] = (long)r["supergroup_id"]! is -ChannelId or -NewsId or -ArchivedChannelId,
+            ["is_channel"] = (long)r["supergroup_id"]! is -ChannelId or -NewsId or -ArchivedChannelId or >= 2000,
             ["status"] = new JsonObject { ["@type"] = (long)r["supergroup_id"]! == -NewsId ? "chatMemberStatusMember" : "chatMemberStatusCreator" },
             ["is_forum"] = (long)r["supergroup_id"]! == -ForumId
         },
@@ -268,7 +269,7 @@ internal sealed class DemoTdClient : ITdClient
 
     private static JsonArray ChatIds(string? list) => list switch
     {
-        "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId, PersonId, NewsId, BotId],
+        "chatListMain" => new(_created.Keys.Concat([SavedId, ForumId, ChannelId, EmptyId, PersonId, NewsId, BotId]).Select(id => (JsonNode)id).ToArray()),
         "chatListFolder" => [ForumId, ChannelId],
         "chatListArchive" => [ArchivedId, ArchivedChannelId],
         _ => []
@@ -278,7 +279,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         ["@type"] = "chat",
         ["id"] = id,
-        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", -1010 => "Тихая музыка", -1011 => "Новинки недели", -1012 => "Канал без музыки", _ => "Demo" },
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", -1010 => "Тихая музыка", -1011 => "Новинки недели", -1012 => "Канал без музыки", _ => _created.GetValueOrDefault(id, "Demo") },
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
             : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id },
@@ -295,7 +296,7 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
     {
-        var count = chatId switch { SavedId => 230, -1012 => 0, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
+        var count = chatId switch { SavedId => 230, <= -2000 => 0, -1012 => 0, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
         var messages = _sent.Where(s => s.Value.Chat == chatId).Select(s => s.Key).OrderDescending()
             .Concat(Enumerable.Range(1, count).Select(n => (long)(count - n + 1)))
             .Where(id => !_deleted.Contains((chatId, id)))
@@ -313,6 +314,18 @@ internal sealed class DemoTdClient : ITdClient
             .Take(60)
             .Select(m => (JsonNode)Message(chatId, m.Id, m.Name));
         return new() { ["@type"] = "foundChatMessages", ["messages"] = new JsonArray(messages.ToArray()), ["next_offset"] = "" };
+    }
+
+    private static readonly SortedDictionary<long, string> _created = [];
+
+    // A channel with "отказ" in its name is refused.
+    private static JsonObject CreateChannel(string title)
+    {
+        if (title.Contains("отказ"))
+            return Error(400, "CHANNELS_TOO_MUCH");
+        var id = -2000L - _created.Count;
+        _created[id] = title;
+        return Chat(id);
     }
 
     private JsonObject FindMusicInChannels() => new()

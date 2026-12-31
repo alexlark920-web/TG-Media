@@ -84,6 +84,7 @@ public sealed class FileActionTests
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendPhoto(-100, 7, "C:\\a.jpg", 640, 480));
         var track = new BotTrack(5, "a", "", "", 0, "");
         await AssertEveryFieldKnown(client, "searchMessages", Radio.BuildFindMusic(""));
+        await AssertEveryFieldKnown(client, "createNewSupergroupChat", NewChannels.BuildCreate("Name"));
         await AssertEveryFieldKnown(client, "getChatSimilarChats", Radio.BuildSimilar(-100));
         await AssertEveryFieldKnown(client, "searchPublicChat", MusicBots.BuildFind("some_bot"));
         await AssertEveryFieldKnown(client, "getInlineQueryResults", MusicBots.BuildSearch(7, -100, "queen", ""));
