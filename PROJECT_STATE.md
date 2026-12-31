@@ -171,7 +171,10 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 - Installer: `%LOCALAPPDATA%\Programs\TG-Media` by default, no administrator rights, Start menu and desktop shortcuts, entry in "Installed apps". The new version is unpacked next to the old one and swapped at the end, so a failure keeps the old one. Foreign files in the folder stay.
 - Updates: looked for 8 s after the start and every 12 h (can be turned off), downloaded and installed only after a click.
-- Checked: silent install, update over a running copy, removal in a test folder; finding, downloading and starting an update in the demo with a local feed (`TEXPLORER_UPDATE_FEED`, Debug only). Not checked: a clean Windows, the real GitHub release until it is published.
+- Published 2026-12-31: https://github.com/alexlark920-web/TG-Media, version 1.0.0. `main` is what is public; the author address in the history was replaced with the GitHub noreply address, so older commit ids no longer exist.
+- Checked: silent install, update over a running copy, removal in a test folder; a build numbered 0.9.0 found 1.0.0 on GitHub, downloaded it, restarted as 1.0.0. Not checked: a clean Windows, a real account in the installed copy, the update window by eye.
+- Next release: raise `<Version>`, run `tools\release.ps1`, push `main`, `gh release create vX.Y.Z artifacts\release\TG-Media-Setup.exe`. Pushing and publishing only when the user asks.
+- Look review (unslop): fixed colours replaced by theme colours. Left: compare corner radii and gaps of elements with the same role.
 
 Queue, agreed with the user: (1) searching tracks through @murglar_bot from a playlist (inline queries), Zvuk first if the source can be told; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings.
 
