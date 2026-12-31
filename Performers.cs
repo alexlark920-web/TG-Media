@@ -54,6 +54,9 @@ internal static partial class Performers
             .ToList();
     }
 
+    /// <summary>Who the song is by, without the guests.</summary>
+    public static string LeadOf(string performer) => Lead(Guests().Split(performer)[0].Trim()) is { Length: > 0 } lead ? lead : performer;
+
     /// <summary>A list of names with commas is a list, unless it is a known name: "Earth, Wind &amp; Fire".</summary>
     private static string Lead(string name) =>
         name.Split(';', ',')[0].Trim() is { Length: >= 3 } lead && Artists.Find(Radio.PlainKey(name)) is null ? lead : name;

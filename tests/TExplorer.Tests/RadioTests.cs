@@ -42,6 +42,10 @@ public class RadioTests
     [InlineData("Queen", "Bohemian Rhapsody (Remastered 2011)", "QUEEN", "Bohemian  Rhapsody [HQ]", true)]
     [InlineData("Кино", "Звезда", "Кино", "Звёзда", true)]
     [InlineData("Queen", "One", "Queen", "Two", false)]
+    [InlineData("Queen", "One - Remastered 2011", "Queen", "One", true)]
+    [InlineData("Queen feat. David Bowie", "Under Pressure", "Queen", "Under Pressure ft. David Bowie", true)]
+    [InlineData("Kino", "Звезда", "Кино", "Звезда", true)]
+    [InlineData("Queen", "Live Forever", "Queen", "Forever", false)]
     [InlineData("", "(1)", "", "(2)", false)]
     public void TheSameSongIsRecognised(string p1, string t1, string p2, string t2, bool same) =>
         Assert.Equal(same, Radio.SongKey(p1, t1) == Radio.SongKey(p2, t2));
@@ -68,6 +72,40 @@ public class RadioTests
         Assert.Empty(Radio.PickTracks(pool, memory, 5, Now, new Random(1)));
         var again = Radio.PickTracks(pool, memory, 30, Now, new Random(1), rest: 20);
         Assert.Equal(pool.Take(10).Select(t => t.Title).Order(), again.Select(t => t.Title).Order());
+    }
+
+    [Fact]
+    public void APerformerRestsBetweenTwoSongs()
+    {
+        var memory = new RadioMemory();
+        Radio.SetFavorite(memory, "P0", true);
+        var pool = Enumerable.Range(0, 400).Select(i => Track(i % 7, $"P{i % 20}", $"t{i}")).ToList();
+        var heard = new List<string>();
+        while (heard.Count < 100)
+        {
+            foreach (var track in Radio.PickTracks(pool, memory, 6, Now, new Random(heard.Count), strict: true))
+            {
+                Radio.Remember(memory, track.Song);
+                heard.Add(track.Performer);
+            }
+        }
+        for (var i = 0; i < heard.Count; i++)
+            Assert.DoesNotContain(heard[i], heard.Skip(i + 1).Take(15));
+        Assert.Contains("P0", heard);
+    }
+
+    [Fact]
+    public void WithOnePerformerTheRadioWaitsForMoreMusicFirst()
+    {
+        var memory = new RadioMemory();
+        Radio.SetFavorite(memory, "A", true);
+        Radio.Remember(memory, Radio.SongKey("A", "first"));
+        List<RadioTrack<string>> pool = [Track(1, "A", "second"), Track(1, "A", "third")];
+
+        Assert.Empty(Radio.PickTracks(pool, memory, 2, Now, new Random(1), strict: true));
+        Assert.Equal(2, Radio.PickTracks(pool, memory, 2, Now, new Random(1)).Count);
+        Assert.All(Enumerable.Range(0, 20), seed => Assert.Null(Radio.PickFavorite(memory, Now, new Random(seed))));
+        Assert.Equal("A", Radio.PickFavorite(memory, Now, new Random(1), always: true));
     }
 
     [Fact]

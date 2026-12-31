@@ -60,11 +60,11 @@ public sealed partial class MainWindow
     private async Task<List<TelegramMediaItem>> NextRadioTracksAsync(TelegramService service, int count, bool isStart = false)
     {
         var picked = new List<TelegramMediaItem>();
-        void Take(int rest)
+        void Take(int rest, bool strict = false)
         {
             if (isStart && picked.Count == 0)
-                Add(Radio.PickTracks(_radioPool.Where(t => Radio.IsByFavorite(_radio, t.Performer)).ToList(), _radio, 1, DateTimeOffset.Now, Random.Shared, rest));
-            Add(Radio.PickTracks(_radioPool, _radio, count - picked.Count, DateTimeOffset.Now, Random.Shared, rest));
+                Add(Radio.PickTracks(_radioPool.Where(t => Radio.IsByFavorite(_radio, t.Performer)).ToList(), _radio, 1, DateTimeOffset.Now, Random.Shared, rest, strict));
+            Add(Radio.PickTracks(_radioPool, _radio, count - picked.Count, DateTimeOffset.Now, Random.Shared, rest, strict));
         }
         void Add(List<RadioTrack<TelegramMediaItem>> tracks)
         {
@@ -101,7 +101,7 @@ public sealed partial class MainWindow
                 if (at >= 0)
                     _radio.Known[at] = learned;
             }
-            Take(Radio.RestAfter[0]);
+            Take(Radio.RestAfter[0], strict: round < 2); // First more channels, only then the same performers again.
         }
         // Little music: what played long ago may come again.
         foreach (var rest in Radio.RestAfter.Skip(1).TakeWhile(_ => picked.Count == 0))

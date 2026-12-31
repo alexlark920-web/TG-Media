@@ -97,13 +97,15 @@ internal sealed record RadioTrack<TFile>(TFile File, long ChannelId, string Perf
 /// <summary>Chooses music for the radio by what the user listens to.</summary>
 internal static partial class Radio
 {
-    private const int RecentLimit = 400;
+    private const int RecentLimit = 3000;
+    private const int PerformerRest = 15; // So many songs by others come between two of one performer, if there is a choice.
+    private const double Tired = 1e-6; // Only when there is nobody else.
     private static readonly TimeSpan SearchAgainAfter = TimeSpan.FromDays(14);
     private const double FavoriteLikes = 4; // A chosen performer starts as if liked so many times. It does not fade.
     private const long IdStep = 1 << 20; // Ids of messages on the server are multiples of it.
 
     /// <summary>How many of the last songs must not come again. Shorter ones are for when there is little music.</summary>
-    public static readonly int[] RestAfter = [RecentLimit, 100, 20, 3];
+    public static readonly int[] RestAfter = [RecentLimit, 1000, 300, 100, 20, 3];
 
     /// <summary>Shorter ones are jingles, longer ones are podcasts and mixes.</summary>
     public static bool IsSong(int seconds) => seconds is >= 60 and <= 900;
@@ -167,14 +169,30 @@ internal static partial class Radio
     /// <summary>The same song comes from several channels, with other marks around its name.</summary>
     public static string SongKey(string performer, string title)
     {
-        static string Clean(string text) => string.Concat(NotLetters().Split(Brackets().Replace(text.ToLowerInvariant().Replace('ё', 'е'), " ")));
-        return Clean(performer) + "|" + (Clean(title) is { Length: > 0 } clean ? clean : title.ToLowerInvariant());
+        return PerformerKey(TExplorer.Performers.LeadOf(performer)) + "|" + (Clean(TitleTail().Replace(title, "")) is { Length: > 0 } clean ? clean : title.ToLowerInvariant());
     }
 
     /// <summary>The same for every spelling of a known artist: "Kino" and "Кино".</summary>
     public static string PerformerKey(string performer) => PlainKey(performer) is var key && Artists.Find(key) is { } artist ? artist.Key : key;
 
-    public static string PlainKey(string performer) => SongKey(performer, "-").Split('|')[0];
+    public static string PlainKey(string performer) => Clean(performer);
+
+    private static string Clean(string text) => string.Concat(NotLetters().Split(Brackets().Replace(text.ToLowerInvariant().Replace('ё', 'е'), " ")));
+
+    /// <summary>How ready a performer is to be heard again: the lately played ones wait, then come back little by little.</summary>
+    /// <param name="heard">Keys of songs, the last one is the newest.</param>
+    private static double Rested(IReadOnlyList<string> heard, string performer)
+    {
+        var key = PerformerKey(TExplorer.Performers.LeadOf(performer));
+        if (key.Length == 0)
+            return 1;
+        for (var ago = 1; ago <= Math.Min(heard.Count, PerformerRest * 3); ago++)
+        {
+            if (heard[^ago].AsSpan(0, heard[^ago].IndexOf('|')).SequenceEqual(key))
+                return ago <= PerformerRest ? Tired : (double)(ago - PerformerRest) / (PerformerRest * 2);
+        }
+        return 1;
+    }
 
     /// <summary>What a change of the track says about it.</summary>
     public static RadioReaction React(TimeSpan played, TimeSpan length, bool ended)
@@ -288,7 +306,8 @@ internal static partial class Radio
     /// <param name="always">For the start: the first thing the user hears should be a chosen one.</param>
     /// <param name="chance">0 for those who cannot be played now, more for those who surely can.</param>
     public static string? PickFavorite(RadioMemory memory, DateTimeOffset now, Random random, bool always = false, Func<string, double>? chance = null) =>
-        !always && random.Next(2) == 0 ? null : Draw(memory.Favorites.Select(f => (f, Math.Pow(PerformerTaste(memory, f, now), 2) * (chance?.Invoke(f) ?? 1))).ToList(), 1, random).FirstOrDefault();
+        !always && random.Next(2) == 0 ? null : Draw(memory.Favorites.Select(f => (f, Rested: Rested(memory.Recent, f))).Where(f => always || f.Rested > Tired)
+            .Select(f => (f.f, Math.Pow(PerformerTaste(memory, f.f, now), 2) * (chance?.Invoke(f.f) ?? 1) * f.Rested)).ToList(), 1, random).FirstOrDefault();
 
     /// <summary>Channels to take the next tracks from, different ones, by taste and mode.</summary>
     public static List<RadioChannel> PickChannels(RadioMemory memory, int count, DateTimeOffset now, Random random)
@@ -307,9 +326,11 @@ internal static partial class Radio
         return Draw(weights.Select(w => (w.Channel, w.Channel.IsOwn || other == 0 || own == 0 ? w.Weight : w.Weight * own / other)).ToList(), count, random);
     }
 
-    /// <summary>Chooses tracks from the pool: no song twice, nothing played lately, no performer or channel twice in a row if there is a choice.</summary>
-    public static List<RadioTrack<TFile>> PickTracks<TFile>(IReadOnlyList<RadioTrack<TFile>> pool, RadioMemory memory, int count, DateTimeOffset now, Random random, int rest = RecentLimit)
+    /// <summary>Chooses tracks from the pool: no song twice, nothing played lately, a performer rests between two songs, no channel twice in a row if there is a choice.</summary>
+    /// <param name="strict">Rather fewer tracks than a performer who was heard a moment ago.</param>
+    public static List<RadioTrack<TFile>> PickTracks<TFile>(IReadOnlyList<RadioTrack<TFile>> pool, RadioMemory memory, int count, DateTimeOffset now, Random random, int rest = RecentLimit, bool strict = false)
     {
+        var heard = memory.Recent.TakeLast(PerformerRest * 3).ToList();
         var used = memory.Recent.TakeLast(rest).ToHashSet();
         var left = pool.Where(t => IsSong(t.Seconds) && !used.Contains(t.Song) && !memory.Muted.Contains(t.ChannelId)).DistinctBy(t => t.Song).ToList();
         var picked = new List<RadioTrack<TFile>>();
@@ -318,12 +339,14 @@ internal static partial class Radio
             var last = picked.LastOrDefault();
             var next = Draw(left.Select(t =>
             {
-                var performer = PerformerKey(t.Performer);
                 var taste = PerformerTaste(memory, t.Performer, now) * Taste(memory.Channels.GetValueOrDefault(t.ChannelId), now);
-                var again = last is null ? 1 : (last.ChannelId == t.ChannelId ? 0.15 : 1) * (performer.Length > 0 && PerformerKey(last.Performer) == performer ? 0.05 : 1);
-                return (t, taste * taste * again);
-            }).ToList(), 1, random)[0];
+                var rested = Rested(heard, t.Performer);
+                return (t, strict && rested <= Tired ? 0 : taste * taste * rested * (last?.ChannelId == t.ChannelId ? 0.15 : 1));
+            }).ToList(), 1, random).FirstOrDefault();
+            if (next is null)
+                break;
             picked.Add(next);
+            heard.Add(next.Song);
             left.Remove(next);
         }
         return picked;
@@ -345,6 +368,8 @@ internal static partial class Radio
         return drawn;
     }
 
+    // "Song - Remastered 2011", "Song feat. B": the same song.
+    [GeneratedRegex(@"\s+[-–—]\s+(\d{4}\s+)?(remaster|radio edit|single version|album version|live\b|official|explicit).*$|\s+(feat|ft|featuring)\b\.?\s.*$", RegexOptions.IgnoreCase)] private static partial Regex TitleTail();
     [GeneratedRegex(@"[^\p{L}\p{N}]+")] private static partial Regex NotLetters();
     [GeneratedRegex(@"\(.*?\)|\[.*?\]")] private static partial Regex Brackets();
 }
