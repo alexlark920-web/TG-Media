@@ -7,7 +7,7 @@ namespace TExplorer.Tests;
 
 public sealed class AppUpdatesTests : IDisposable
 {
-    private const string Good = "https://github.com/AlexLark920/TG-Media/releases/download/v1.2.0/TG-Media-Setup.exe";
+    private const string Good = "https://github.com/alexlark920-web/TG-Media/releases/download/v1.2.0/TG-Media-Setup.exe";
     private static readonly string Hash = new('a', 64);
     private readonly string _dir = Directory.CreateTempSubdirectory("texplorer-tests-").FullName;
     private readonly HttpListener _server = new();
@@ -51,8 +51,8 @@ public sealed class AppUpdatesTests : IDisposable
 
     [Theory]
     [InlineData("v1.2.0", "https://example.com/TG-Media-Setup.exe", "sha256:", "TG-Media-Setup.exe")]
-    [InlineData("v1.2.0", "https://github.com/AlexLark920/TG-Media/releases/download/../../../../evil/x.exe", "sha256:", "TG-Media-Setup.exe")]
-    [InlineData("v1.2.0", "http://github.com/AlexLark920/TG-Media/releases/download/v1/x.exe", "sha256:", "TG-Media-Setup.exe")]
+    [InlineData("v1.2.0", "https://github.com/alexlark920-web/TG-Media/releases/download/../../../../evil/x.exe", "sha256:", "TG-Media-Setup.exe")]
+    [InlineData("v1.2.0", "http://github.com/alexlark920-web/TG-Media/releases/download/v1/x.exe", "sha256:", "TG-Media-Setup.exe")]
     [InlineData("v1.2.0", Good, "md5:", "TG-Media-Setup.exe")]
     [InlineData("v1.2.0", Good, "sha256:", "Other.exe")]
     [InlineData("latest", Good, "sha256:", "TG-Media-Setup.exe")]

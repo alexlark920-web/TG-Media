@@ -12,7 +12,7 @@ internal sealed record AppRelease(Version Version, string Notes, Uri Setup, long
 /// </summary>
 internal sealed class AppUpdates(string folder, string feed = AppUpdates.GitHubFeed, string source = AppUpdates.GitHubSource)
 {
-    public const string Repository = "AlexLark920/TG-Media";
+    public const string Repository = "alexlark920-web/TG-Media";
     public const string SetupName = "TG-Media-Setup.exe";
     public const string GitHubFeed = $"https://api.github.com/repos/{Repository}/releases/latest";
     public const string GitHubSource = $"https://github.com/{Repository}/releases/download/";
