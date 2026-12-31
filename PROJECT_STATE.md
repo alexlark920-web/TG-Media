@@ -210,7 +210,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - `TaskbarButtons.cs`: previous, play / pause, next under the preview of the window. Windows can only hide such buttons, not remove them; after a restart of Explorer they are added again. Icons are drawn from the icon font for the light or dark taskbar.
 - The item "Архив" can be hidden by its menu and brought back in the settings, card "Боковая панель" (`ShowsArchive`).
 - "Мои аудиозаписи": music of the user's Telegram profile (`getUserProfileAudios`), others may see it. The "+" in playlists and in the player adds a track, the tick removes it (`addProfileAudio`, `removeProfileAudio`). Nothing is uploaded: the file is already in Telegram. A track is recognised by its file or by performer, title and length. `MyAudio.cs` (no WinUI), `TelegramMyAudio.cs`, `WorkspaceMyAudio.cs`.
-- Verified: 340 tests, field contract; demo: all of it, the archive also after a restart; the real taskbar shows the buttons; the user's account: the one track of the profile is listed. Not verified: a real mouse click on the taskbar buttons (the preview did not open under automation; the same window messages work), a light taskbar, a restart of Explorer, adding and removing in the real profile, more than 100 tracks.
+- Verified: 340 tests, field contract; demo: all of it, the archive also after a restart; the real taskbar shows the buttons; the user's account: the one track of the profile is listed, another one was added with "+" and removed again. Not verified: a real mouse click on the taskbar buttons (the preview did not open under automation; the same window messages work), a light taskbar, a restart of Explorer, more than 100 tracks.
 
 ---
 
