@@ -36,6 +36,15 @@ internal sealed partial class TelegramService : IAsyncDisposable
     public event Action<string>? QrCodeLinkUpdated;
     public event Action<TelegramSourceTree>? SourcesUpdated;
     public event Action<TelegramFileState>? FileStateUpdated;
+
+    /// <summary>A chat got, changed or lost a message. True: lost.</summary>
+    public event Action<long, bool>? ChatChanged;
+    public event Action? ConnectionRestored;
+
+    /// <summary>Files kept outside TDLib, by file id. They are used first, so they work without a connection.</summary>
+    public ConcurrentDictionary<int, string> LocalCopies { get; } = new();
+
+    private bool _isPreloadSkipped;
     public event Action<string>? ErrorOccurred;
 
     public TelegramService(MainViewModel storage, TelegramCredentials credentials, ITdClient? client = null)
@@ -71,7 +80,14 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 case "updateConnectionState" when root.TryGetProperty("state", out var connection):
                     if (connection.TryGetProperty("@type", out var connType))
                     {
+                        var wasOffline = IsOffline;
                         IsOffline = connType.GetString() is "connectionStateWaitingForNetwork" or "connectionStateConnectingToProxy" or "connectionStateConnecting";
+                        if (wasOffline && !IsOffline)
+                        {
+                            if (_isPreloadSkipped)
+                                _ = SafeRefreshSourcesAsync();
+                            ConnectionRestored?.Invoke();
+                        }
                         var label = connType.GetString() switch
                         {
                             "connectionStateWaitingForNetwork" => "Ожидание сети…",
@@ -83,6 +99,19 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         };
                         StatusChanged?.Invoke(label);
                     }
+                    break;
+
+                case "updateNewMessage" when root.TryGetProperty("message", out var newMessage) && newMessage.TryGetProperty("chat_id", out var inChat):
+                    ChatChanged?.Invoke(inChat.GetInt64(), false);
+                    break;
+
+                case "updateMessageContent" when root.TryGetProperty("chat_id", out var changedChat): // Bots often send a stub first and put the track in later.
+                    ChatChanged?.Invoke(changedChat.GetInt64(), false);
+                    break;
+
+                case "updateDeleteMessages" when root.TryGetProperty("chat_id", out var fromChat) &&
+                                                 root.TryGetProperty("is_permanent", out var isPermanent) && isPermanent.GetBoolean():
+                    ChatChanged?.Invoke(fromChat.GetInt64(), true);
                     break;
 
                 case "updateFile" when root.TryGetProperty("file", out var file):
@@ -447,6 +476,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var ct = linked.Token;
 
         await _refreshLock.WaitAsync(ct).ConfigureAwait(false);
+        _isPreloadSkipped = false;
         try
         {
             var meResponse = await SendTdlibAsync("getMe", null, ct).ConfigureAwait(false);
@@ -533,15 +563,49 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
     }
 
+    /// <summary>Without a connection TDLib does not refuse a request but holds it back. False: do not wait for this one.</summary>
+    public async Task<bool> AnswersAsync(Task request, CancellationToken ct)
+    {
+        var offline = 0;
+        while (await Task.WhenAny(request, Task.Delay(500, ct)).ConfigureAwait(false) != request)
+        {
+            ct.ThrowIfCancellationRequested();
+            offline = IsOffline ? offline + 1 : 0;
+            if (offline >= 6)
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>False only when Telegram says so; without an answer a message is taken as existing.</summary>
+    public async Task<bool> MessageExistsAsync(long chatId, long messageId, CancellationToken ct)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+        using var doc = JsonDocument.Parse(await SendTdlibAsync("getMessage", TdlibMessageApi.BuildGetMessage(chatId, messageId), linked.Token).ConfigureAwait(false));
+        return !(doc.RootElement.TryGetProperty("code", out var code) && code.TryGetInt32(out var number) && number == 404);
+    }
+
+    private TelegramFileState? LocalCopy(int fileId) =>
+        LocalCopies.TryGetValue(fileId, out var path) && new FileInfo(path) is { Exists: true } file
+            ? new TelegramFileState(fileId, path, file.Length, 0, file.Length, file.Length, false, true, true)
+            : null;
+
     private async Task PreloadChatListAsync(JsonObject chatList, CancellationToken ct)
     {
-        for (var i = 0; i < 10; i++)
+        // Once one list has gone without an answer, the others would only add their own wait.
+        for (var i = 0; i < 10 && !_isPreloadSkipped; i++)
         {
-            var resp = await SendTdlibAsync("loadChats", new JsonObject
+            var request = SendTdlibAsync("loadChats", new JsonObject
             {
                 ["chat_list"] = chatList.DeepClone(),
                 ["limit"] = 100
-            }, ct).ConfigureAwait(false);
+            }, ct);
+            if (!await AnswersAsync(request, ct).ConfigureAwait(false))
+            {
+                _isPreloadSkipped = true; // The chats known from last time are enough until the connection is back.
+                break;
+            }
+            var resp = await request.ConfigureAwait(false);
 
             using var doc = JsonDocument.Parse(resp);
             var root = doc.RootElement;
@@ -1108,6 +1172,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
         CancellationToken cancellationToken,
         int priority = 16)
     {
+        if (LocalCopy(fileId) is { } kept)
+            return kept.LocalPath;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var ct = linked.Token;
 
@@ -1244,6 +1310,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
     public async Task<TelegramFileState?> GetFileAsync(int fileId, CancellationToken cancellationToken = default)
     {
+        if (LocalCopy(fileId) is { } kept)
+            return kept;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var resp = await SendTdlibAsync("getFile", new JsonObject { ["file_id"] = fileId }, linked.Token).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(resp);
@@ -1257,6 +1325,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
         int priority = 32,
         CancellationToken cancellationToken = default)
     {
+        if (LocalCopy(fileId) is { } kept)
+            return kept;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var resp = await SendTdlibAsync("downloadFile", new JsonObject
         {

@@ -24,6 +24,10 @@ internal sealed class DemoTdClient : ITdClient
 
     private readonly bool _signedOut;
 
+    // TEXPLORER_DEMO_OFFLINE=1: nothing from the server answers. TEXPLORER_DEMO_TRACK=20: a bot adds a track to the channel after 20 seconds.
+    private static readonly bool IsOffline = Environment.GetEnvironmentVariable("TEXPLORER_DEMO_OFFLINE") == "1";
+    private int _channelCount = 420;
+
     public DemoTdClient(string dataDirectory, bool signedOut = false)
     {
         _signedOut = signedOut;
@@ -55,6 +59,15 @@ internal sealed class DemoTdClient : ITdClient
 
     public void Start() => Task.Run(() =>
     {
+        if (IsOffline)
+            UpdateReceived?.Invoke("""{"@type":"updateConnectionState","state":{"@type":"connectionStateWaitingForNetwork"}}""");
+        if (int.TryParse(Environment.GetEnvironmentVariable("TEXPLORER_DEMO_TRACK"), out var seconds))
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(seconds));
+                _channelCount = 422;
+                UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateNewMessage", ["message"] = new JsonObject { ["id"] = 422, ["chat_id"] = ChannelId } }.ToJsonString());
+            });
         UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"icon":{"name":"Work"},"name":{"text":{"text":"Работа"}}},{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}}]}""");
         Authorize(_signedOut ? "authorizationStateWaitPhoneNumber" : "authorizationStateReady");
     });
@@ -63,6 +76,8 @@ internal sealed class DemoTdClient : ITdClient
     {
         var request = parameters as JsonObject ?? JsonSerializer.SerializeToNode(parameters)?.AsObject() ?? [];
         // Never synchronous, like TDLib. Topics and the channel are slow on purpose, to leave a page while it loads.
+        if (IsOffline && method is ("loadChats" or "searchChatMessages" or "searchMessages" or "getForumTopics" or "downloadFile" or "getMessage"))
+            await Task.Delay(Timeout.Infinite, cancellationToken);
         var slow = method == "getForumTopics" || method == "searchChatMessages" && (long?)request["chat_id"] == ChannelId;
         await Task.Delay(slow ? 1500 : 40, cancellationToken);
         lock (_lock)
@@ -146,6 +161,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         "logOut" => Later("authorizationStateLoggingOut", "authorizationStateClosed"),
         "setAuthenticationPhoneNumber" => Later("authorizationStateReady"),
+        "getMessage" => _deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) ? Error(404, "Not Found") : new() { ["@type"] = "message" },
         "getMe" => new() { ["@type"] = "user", ["id"] = SavedId },
         "createPrivateChat" => Chat(SavedId),
         "loadChats" => Error(404, "No more chats"),
@@ -218,7 +234,7 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
     {
-        var count = chatId switch { SavedId => 230, EmptyId => 0, ChannelId => 420, _ => 60 };
+        var count = chatId switch { SavedId => 230, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
         var messages = _sent.Where(s => s.Value.Chat == chatId).Select(s => s.Key).OrderDescending()
             .Concat(Enumerable.Range(1, count).Select(n => (long)(count - n + 1)))
             .Where(id => !_deleted.Contains((chatId, id)))

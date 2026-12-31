@@ -160,10 +160,15 @@ internal sealed class TransferList
             ListChanged?.Invoke();
     }
 
+    /// <summary>Everything is being stopped because the app closes or signs out, not because the user cancelled one action.</summary>
+    public bool IsCancellingAll { get; private set; }
+
     public async Task CancelAllAsync(TimeSpan patience)
     {
+        IsCancellingAll = true;
         foreach (var transfer in _items.ToList())
             transfer.Cancel();
         await Task.WhenAny(_all, Task.Delay(patience));
+        IsCancellingAll = false;
     }
 }

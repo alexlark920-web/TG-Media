@@ -208,6 +208,49 @@ internal sealed class FileListView : ContentControl
         OnSelectionChanged();
     }
 
+    /// <summary>The first visible item and how far it is scrolled past the edge. Null when nothing is scrolled.</summary>
+    public ((long, long, int) Key, double Past)? TopItem
+    {
+        get
+        {
+            if (_scroller.VerticalOffset <= 0 || _items.Count == 0)
+                return null;
+            var geometry = Geometry;
+            var first = Math.Clamp(geometry.ItemsIn(_scroller.VerticalOffset, _scroller.VerticalOffset + _scroller.ViewportHeight).First, 0, _items.Count - 1);
+            return (_items[first].Key, _scroller.VerticalOffset - geometry.PositionOf(first).Y);
+        }
+    }
+
+    public (long, long, int)? CurrentKey => _selection.SelectedIndexes.Contains(_selection.CurrentIndex) ? _items[_selection.CurrentIndex].Key : null;
+
+    /// <summary>Back to a remembered view. Items are found by key: new ones may have come above them.</summary>
+    public void RestoreView(((long, long, int) Key, double Past)? top, (long, long, int)? selected)
+    {
+        int Find((long, long, int) key)
+        {
+            for (var i = 0; i < _items.Count; i++)
+                if (_items[i].Key == key)
+                    return i;
+            return -1;
+        }
+
+        if (selected is { } key && Find(key) is >= 0 and var index)
+        {
+            _selection.Click(index);
+            OnSelectionChanged();
+        }
+        if (top is not { } place)
+            return;
+        // The height of the list is known only after it has been laid out.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (_scroller.VerticalOffset > 0 || Find(place.Key) is not (>= 0 and var first))
+                return; // Already scrolled by the user, or the item is gone.
+            UpdateLayout();
+            _scroller.ChangeView(null, Math.Max(0, Geometry.PositionOf(first).Y + place.Past), null, disableAnimation: true);
+        });
+    }
+
     public void SelectAll()
     {
         _selection.SelectAll();

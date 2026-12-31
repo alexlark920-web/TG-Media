@@ -26,7 +26,8 @@ public sealed partial class MainWindow
         Action<IReadOnlySet<(long, long)>> RemoveMessages,
         Action Refresh,
         Action<int> Open,
-        Func<bool> IsPlaylist)
+        Func<bool> IsPlaylist,
+        Action<IReadOnlyList<TelegramMediaItem>> AddItems)
     {
         public string Target => Topic is null ? $"«{Chat?.Title}»" : $"«{Chat?.Title}», топик «{Topic.Name}»";
     }
@@ -204,8 +205,7 @@ public sealed partial class MainWindow
                 await Task.Run(() =>
                 {
                     Directory.CreateDirectory(folder);
-                    if (!CreateHardLink(named, path, 0))
-                        File.Copy(path, named);
+                    HardLink.CreateOrCopy(path, named);
                 }, ct);
                 path = named;
             }
@@ -214,10 +214,6 @@ public sealed partial class MainWindow
 
         return (paths.OfType<string>().ToList(), failed);
     }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateHardLink(string newName, string existingFile, nint securityAttributes);
 
     /// <summary>Names handed out a day ago are no longer on the clipboard or in a drag.</summary>
     private void CleanOutbox()

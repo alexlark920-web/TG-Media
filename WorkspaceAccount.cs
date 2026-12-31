@@ -25,7 +25,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var text = "Сеанс исчезнет из списка устройств Telegram, скачанные файлы удалятся с этого компьютера. " +
+        var text = "Сеанс исчезнет из списка устройств Telegram, скачанные файлы, в том числе для доступа без интернета, удалятся с этого компьютера. " +
                    "Чаты и файлы в Telegram останутся. Чтобы войти снова, понадобится номер телефона или QR-код." +
                    (_transfers.ActiveCount > 0 ? $" Незавершённые передачи остановятся: {_transfers.ActiveCount}." : "");
         if (!await AskAsync("Выйти из аккаунта?", new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, "Выйти", dangerous: true) ||
@@ -60,6 +60,7 @@ public sealed partial class MainWindow
                 // The database stays: with it TDLib can finish signing out after a restart.
                 message = "Telegram не подтвердил выход. Проверьте список устройств в Telegram и завершите сеанс там, если он остался.";
             }
+            _offline.Load();
             _isSigningOut = false;
             ReconnectAfterSignOut();
             ShowSettings();
@@ -116,5 +117,6 @@ public sealed partial class MainWindow
         _authActions?.Children.Clear();
         if (_authErrorText is not null) _authErrorText.Text = string.Empty;
         ResetQrUiState();
+        ForgetOffline();
     }
 }

@@ -155,6 +155,18 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Next:** update `publish\win-x64` when the owner says so (the old `TExplorer.exe` would stay there beside the new one).
 
+### Back restores the page; playlists and chats for offline use (2026-12-31)
+
+- `NavigationHistory.cs`: every visit keeps a `PageState` (query, type filter, number of loaded items, first visible item, selection). Back/Forward bring it back; Up and a new visit start clean.
+- `OfflineLibrary.cs` (WinUI-free, tested): `%LOCALAPPDATA%\TExplorer\offline\<chat>_<topic>_<filter>\index.json` plus a folder with the files. Files are hard links to TDLib's (a copy when that fails), so they take no extra room and cache cleaning does not remove them.
+- `WorkspaceOffline.cs`: the "Скачать" button in the chat's mode row (playlist: music, gallery: photos and videos, files: everything), progress, pause, open folder, remove. New files are fetched while the app runs: after `updateNewMessage`/`updateMessageContent`, after reconnecting and every 15 minutes; a full check once a day. Files whose messages Telegram reports as deleted are removed here too.
+- Without a connection a downloaded chat opens from the index and plays; other chats say there is no connection. `PreloadChatListAsync` gives up after 3 s offline and refreshes after reconnecting.
+- Signing out deletes the `offline` folder too. After the first login the app opens "Обзор", no longer "Избранное".
+- Demo switches: `TEXPLORER_DEMO_OFFLINE=1`, `TEXPLORER_DEMO_TRACK=<seconds>` (a bot adds a track).
+- Not checked: a real account, a real start without internet, forum topics offline, the 5 GB question, low disk space.
+
+Queue, agreed with the user: (1) a GitHub repository, updates from it and an installer in the app's style; public or private is still the user's decision; (2) searching tracks through @murglar_bot from a playlist (inline queries), Zvuk first if the bot shows or lets choose the source.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**
@@ -196,6 +208,6 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 1. Launch `artifacts\step9\TG-Media.exe` (`publish\win-x64\TExplorer.exe` is the old build).
 2. In **Настройки и данные**, verify saved DPAPI notice or enter `api_id` / `api_hash` and test **QR-code login** (including cancel-to-phone and 2FA hint if enabled) or phone login.
-3. Verify auto-navigation to **Избранное**, left sidebar source tree (folders, channels, groups, forum topics, archive, empty filter state), **Глобальный поиск** (including Archive).
+3. Verify that **Обзор** opens after login, left sidebar source tree (folders, channels, groups, forum topics, archive, empty filter state), **Глобальный поиск** (including Archive).
 4. Test Table/Grid toggle (`ItemsRepeater` + responsive `UniformGridLayout` + `ThumbnailFileId` + `IsDownloaded` badge), clickable sort headers, tri-state Select-All checkbox, Quick Look (`Esc`, `←/→`, backdrop click, `ProgressRing`).
 5. Test concurrent batch export, outbound Drag & Drop into Windows Explorer, **Тёмная тема** switch preserving active view, TDLib cache stats/cleanup confirmation dialog, and clean window close (`AppWindow.Closing`).

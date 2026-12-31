@@ -180,14 +180,15 @@ public sealed class MainViewModel
         }
     }
 
-    /// <summary>The account's database and downloaded files. The app keys and the look stay. False when a file is in use.</summary>
+    public string OfflineDirectory => Path.Combine(_dataDirectory, "offline");
+
+    /// <summary>The account's database and downloaded files, those for use without a connection included. The app keys and the look stay. False when a file is in use.</summary>
     public bool DeleteTelegramFiles()
     {
-        var folder = Path.Combine(_dataDirectory, "tdlib");
         var isEmpty = true;
-        if (!Directory.Exists(folder))
-            return true;
-        foreach (var file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        var folders = new[] { Path.Combine(_dataDirectory, "tdlib"), OfflineDirectory }.Where(Directory.Exists);
+        foreach (var file in folders.SelectMany(f => Directory.EnumerateFiles(f, "*", options)))
         {
             TryDelete(file);
             isEmpty &= !File.Exists(file);

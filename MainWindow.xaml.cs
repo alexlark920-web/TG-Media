@@ -127,6 +127,7 @@ public sealed partial class MainWindow : Window
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
         _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
         StartCacheClock(viewPrefs);
+        StartOffline();
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
@@ -162,6 +163,7 @@ public sealed partial class MainWindow : Window
         if (!await ConfirmClosingAsync() || _isClosing)
             return;
         _isClosing = true;
+        _workspaceLifetime.Cancel();
         _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;
         _workspaceCts?.Cancel();
         DisposeActiveMedia();
@@ -192,6 +194,8 @@ public sealed partial class MainWindow : Window
         service.AuthorizationInputRequired -= ShowAuthorizationInput;
         service.QrCodeLinkUpdated -= ShowQrCode;
         service.SourcesUpdated -= OnSourcesUpdated;
+        service.ChatChanged -= OnChatChanged;
+        service.ConnectionRestored -= OnConnectionRestored;
     }
 
     private void ResetQrUiState()
@@ -475,7 +479,7 @@ public sealed partial class MainWindow : Window
 
         if (!chat.IsForum)
         {
-            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), chat.Title, indent, () => Navigate(location)));
+            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), chat.Title, indent, () => Navigate(location), isKept: _offline.Sets.Any(s => s.ChatId == chat.Id)));
             return;
         }
 
@@ -488,12 +492,13 @@ public sealed partial class MainWindow : Window
             foreach (var topic in topics)
             {
                 var topicLocation = location with { Kind = NavKind.Topic, TopicId = topic.ForumTopicId };
-                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), "\uE8BD", topic.Name, indent + 20, () => Navigate(topicLocation)));
+                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), "\uE8BD", topic.Name, indent + 20, () => Navigate(topicLocation),
+                    isKept: _offline.Sets.Any(s => s.ChatId == chat.Id && s.TopicId == topic.ForumTopicId)));
             }
         }
     }
 
-    private FrameworkElement TreeItemButton(string navKey, string iconGlyph, string label, int leftIndent, Action action, string? chevronGlyph = null, Action? toggle = null)
+    private FrameworkElement TreeItemButton(string navKey, string iconGlyph, string label, int leftIndent, Action action, string? chevronGlyph = null, Action? toggle = null, bool isKept = false)
     {
         var isActive = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal);
         var b = new Button
@@ -550,6 +555,15 @@ public sealed partial class MainWindow : Window
         };
         Grid.SetColumn(text, col);
         grid.Children.Add(text);
+        if (isKept)
+        {
+            var mark = Icon("\uE896", 11, ThemeBrush("AccentBrush"));
+            ToolTipService.SetToolTip(mark, "Доступно без интернета");
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(mark, col + 1);
+            grid.Children.Add(mark);
+            text.MaxWidth -= 20;
+        }
 
         b.Content = grid;
         b.PointerEntered += (_, _) =>
@@ -889,6 +903,7 @@ public sealed partial class MainWindow : Window
         bool isGlobalSearch,
         TelegramChat? chat,
         TelegramForumTopic? topic,
+        PageState? restore,
         CancellationToken ct)
     {
         if (_telegramService is null)
@@ -911,7 +926,9 @@ public sealed partial class MainWindow : Window
             ? (ChatMode)savedMode
             : ChatMode.Files;
         PillTabs? modeTabs = null; // In the order of ChatMode.
-        var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var offlineHost = new StackPanel();
+        _onOfflineChanged = null;
         if (chat is not null)
         {
             modeTabs = new PillTabs(
@@ -922,10 +939,10 @@ public sealed partial class MainWindow : Window
             ], (int)chatMode, ThemeBrush);
             var modeRow = new Grid();
             modeRow.Children.Add(modeTabs);
-            modeRow.Children.Add(listenButtons);
+            modeRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { offlineHost, listenButtons } });
             modeRow.SizeChanged += (_, e) =>
             {
-                foreach (var label in listenButtons.Children.OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
+                foreach (var label in listenButtons.Children.Concat(offlineHost.Children).OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
                     label.Visibility = e.NewSize.Width < 640 ? Visibility.Collapsed : Visibility.Visible;
             };
             AddRow(modeRow, GridLength.Auto);
@@ -1068,6 +1085,9 @@ public sealed partial class MainWindow : Window
         var hasMore = true;
         var isFetching = false;
         var stoppedLoading = false;
+        var isLocal = false; // No connection: only what is kept on this PC is shown.
+        var searched = string.Empty;
+        var wasSearched = false;
         var loadedKeys = new HashSet<(long, long, int)>();
 
         IReadOnlyList<TelegramMediaItem> shown = [];
@@ -1113,6 +1133,7 @@ public sealed partial class MainWindow : Window
                 ? "Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter."
                 : !string.IsNullOrWhiteSpace(searchBox.Text) ? "Файлов не найдено."
                 : chatMode == ChatMode.Gallery ? "Здесь нет фото и видео."
+                : _telegramService is { IsOffline: true } && !isLocal ? "Нет связи с Telegram."
                 : chatMode == ChatMode.Playlist ? "Здесь нет музыки."
                 : typeFilter.SelectedIndex > 0 ? "Таких файлов здесь нет."
                 : "Здесь пока нет файлов.";
@@ -1373,8 +1394,18 @@ public sealed partial class MainWindow : Window
                 titleText.Foreground = ThemeBrush("AccentBrush");
             }
             text.Children.Add(titleText);
-            if (performer.Length > 0)
-                text.Children.Add(Muted(performer));
+            if (performer.Length > 0 || IsKept(item))
+            {
+                var second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                if (IsKept(item))
+                {
+                    var mark = Icon("\uE896", 11, ThemeBrush("AccentBrush"));
+                    ToolTipService.SetToolTip(mark, "Скачано, можно слушать без интернета");
+                    second.Children.Add(mark);
+                }
+                second.Children.Add(Muted(performer));
+                text.Children.Add(second);
+            }
             Grid.SetColumn(text, 1);
             name.Children.Add(text);
 
@@ -1435,7 +1466,11 @@ public sealed partial class MainWindow : Window
 
         bool LoadsWholeChat() => WantsWholeChat() && !stoppedLoading;
 
-        void ShowTotals() => infoLine.Text = chatMode == ChatMode.Playlist && _loadedItems.Count > 0
+        bool IsReturning() => restore is { } state && _loadedItems.Count < state.Count;
+
+        void ShowTotals() => infoLine.Text = (isLocal ? "Нет связи, показано скачанное · " : "") + Totals();
+
+        string Totals() => chatMode == ChatMode.Playlist && _loadedItems.Count > 0
             ? $"Треков: {_loadedItems.Count} · {ChatModes.TotalTime(_loadedItems.Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · загружены не все" : "")}"
             : _loadedItems.Count == 0
             ? (hasMore
@@ -1460,6 +1495,9 @@ public sealed partial class MainWindow : Window
             RenderItems();
             ShowTotals();
             UpdateLoadButton();
+            if (restore is { } state)
+                fileList.RestoreView(state.Top, state.Selected);
+            restore = null;
         }
 
         void StopLoading()
@@ -1475,7 +1513,24 @@ public sealed partial class MainWindow : Window
             if (isGlobalSearch)
                 page = await service.SearchGlobalMediaAsync(nextGlobalOffset, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
             else if (chat is not null)
-                page = await service.SearchChatMediaAsync(chat.Id, topic?.ForumTopicId ?? 0, nextFromMessageId, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
+            {
+                var topicId = topic?.ForumTopicId ?? 0;
+                var kept = _offline.FilesOf(chat.Id, topicId).Count > 0;
+                var request = kept && service.IsOffline ? null
+                    : service.SearchChatMediaAsync(chat.Id, topicId, nextFromMessageId, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
+                if (request is null || !await service.AnswersAsync(request, pageCt))
+                {
+                    if (!kept)
+                        throw new InvalidOperationException("Нет связи с Telegram. Без неё открываются только скачанные чаты.");
+                    isLocal = true;
+                    page = new TelegramMediaPage(OfflineItems(chat.Id, topicId, GetSelectedFilter(), searchBox.Text.Trim()), 0, string.Empty, HasMore: false);
+                }
+                else
+                {
+                    page = await request;
+                    page = page with { Items = page.Items.Select(WithLocalCopy).ToList() };
+                }
+            }
             else
                 return null;
 
@@ -1495,6 +1550,11 @@ public sealed partial class MainWindow : Window
             {
                 isFetching = false;
                 stoppedLoading = false;
+                isLocal = false;
+                searched = searchBox.Text;
+                wasSearched = true;
+                if (searched != restore?.Query || typeFilter.SelectedIndex != restore.TypeIndex)
+                    restore = null; // Something else is wanted already.
                 _loadedItems.Clear();
                 loadedKeys.Clear();
                 _selectedItems.Clear();
@@ -1523,13 +1583,13 @@ public sealed partial class MainWindow : Window
                         return;
                     hasMore = page.HasMore;
                     _loadedItems.AddRange(page.Items.Where(i => loadedKeys.Add(i.Key)));
-                    if (!hasMore || !LoadsWholeChat())
+                    if (!hasMore || !LoadsWholeChat() && !IsReturning())
                         break;
 
                     // The list is not sorted again on every page: files would jump under the pointer.
                     if (_loadedItems.Count > 0 && (fileList.Items.Count == 0 || !FileSorting.NeedsWholeChat(CurrentSort())))
                         RenderItems();
-                    infoLine.Text = (chatMode == ChatMode.Playlist ? "Собираем плейлист, треков: " : "Для сортировки загружаем весь чат, файлов: ") + _loadedItems.Count +
+                    infoLine.Text = (!LoadsWholeChat() ? "Возвращаемся к месту, где вы были, файлов: " : chatMode == ChatMode.Playlist ? "Собираем плейлист, треков: " : "Для сортировки загружаем весь чат, файлов: ") + _loadedItems.Count +
                                     (page.Items.Count > 0 ? $", дошли до {page.Items[^1].Date.LocalDateTime:dd.MM.yyyy}…" : "…");
                     UpdateLoadButton();
                 }
@@ -1550,6 +1610,8 @@ public sealed partial class MainWindow : Window
         }
 
         // Wire controls
+        searchBox.Text = restore?.Query ?? string.Empty;
+        typeFilter.SelectedIndex = Math.Clamp(restore?.TypeIndex ?? 0, 0, typeFilter.Items.Count - 1);
         searchBox.KeyDown += (_, e) =>
         {
             if (e.Key == VirtualKey.Enter)
@@ -1628,6 +1690,7 @@ public sealed partial class MainWindow : Window
             _onZoom = chatMode == ChatMode.Gallery ? Zoom : null;
             RenderHeader();
             fileList.SetItems([]);
+            _onOfflineChanged?.Invoke();
             fileList.SetAppearance(CurrentAppearance());
         }
 
@@ -1662,11 +1725,21 @@ public sealed partial class MainWindow : Window
             RenderItems();
             if (!isFetching)
                 ShowTotals();
-        }, () => _ = FetchNextPageAsync(reset: true), Open, () => chatMode == ChatMode.Playlist);
+        }, () => _ = FetchNextPageAsync(reset: true), Open, () => chatMode == ChatMode.Playlist, added =>
+        {
+            if (ct.IsCancellationRequested || isFetching || searched.Length > 0 || !added.Any(i => loadedKeys.Add(i.Key)))
+                return;
+            var known = _loadedItems.Select(i => i.Key).ToHashSet();
+            _loadedItems.InsertRange(0, added.Where(i => !known.Contains(i.Key)).Select(WithLocalCopy));
+            loadedKeys.UnionWith(added.Select(i => i.Key));
+            RenderItems();
+            ShowTotals();
+        });
         _filePage = page;
         if (chat is not null)
         {
             AttachFileDrop(listHost, page);
+            offlineHost.Children.Add(BuildOfflineButton(page, () => chatMode == ChatMode.Files ? MediaFilterKind.All : GetSelectedFilter()));
             sendBtn.Click += (_, _) => _ = PickAndSendFilesAsync(page);
         }
 
@@ -1699,7 +1772,10 @@ public sealed partial class MainWindow : Window
         };
         _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
 
-        if (!isGlobalSearch)
+        // Left before it was shown again: the old view is still the one to come back to.
+        _capturePage = () => restore ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey);
+
+        if (!isGlobalSearch || restore is { WasSearched: true })
             await FetchNextPageAsync(reset: true);
         else
             RenderItems();
@@ -1888,7 +1964,10 @@ public sealed partial class MainWindow : Window
 
             if (!ct.IsCancellationRequested && File.Exists(thumbPath))
             {
-                target.Source = new BitmapImage(new Uri(thumbPath));
+                // Without a connection a photo is its own preview; decoded small, it takes little memory.
+                target.Source = item.ThumbnailFileId == item.FileId
+                    ? new BitmapImage { DecodePixelWidth = 400, UriSource = new Uri(thumbPath) }
+                    : new BitmapImage(new Uri(thumbPath));
             }
         }
         catch
@@ -2110,7 +2189,7 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 Title = "Удалить скачанные файлы?",
-                Content = "Копии исчезнут с этого компьютера, кроме скачанных в последнюю минуту. В Telegram все файлы останутся, вход тоже.",
+                Content = "Копии исчезнут с этого компьютера, кроме скачанных в последнюю минуту и тех, что вы скачали для доступа без интернета. В Telegram все файлы останутся, вход тоже.",
                 PrimaryButtonText = "Удалить",
                 CloseButtonText = "Отмена",
                 DefaultButton = ContentDialogButton.Close,
@@ -2151,6 +2230,7 @@ public sealed partial class MainWindow : Window
                 {
                     await ForgetSessionAsync();
                     _vm.DeleteLocalData();
+                    _offline.Load();
                     _status.Text = "Не подключено";
                     ShowSettings();
                     _settingsResult!.Text = "Данные удалены с этого компьютера.";
@@ -2208,6 +2288,17 @@ public sealed partial class MainWindow : Window
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
             });
 
+            if (_offline.Sets.Count > 0)
+            {
+                _cacheStatsHost.Children.Add(new TextBlock
+                {
+                    Text = $"Доступно без интернета: {FormatSize(_offline.Sets.Sum(s => s.Size))}. Очистка это не удаляет: " +
+                           string.Join(", ", _offline.Sets.Select(s => $"«{s.TopicName ?? s.Title}»").Distinct()),
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ThemeBrush("AccentBrush")
+                });
+            }
             foreach (var chatStat in stats.TopChats.Take(6))
             {
                 _cacheStatsHost.Children.Add(new TextBlock
@@ -2284,6 +2375,8 @@ public sealed partial class MainWindow : Window
             _telegramService.AuthorizationInputRequired += ShowAuthorizationInput;
             _telegramService.QrCodeLinkUpdated += ShowQrCode;
             _telegramService.SourcesUpdated += OnSourcesUpdated;
+            _telegramService.ChatChanged += OnChatChanged;
+            _telegramService.ConnectionRestored += OnConnectionRestored;
             _authActions?.Children.Clear();
             if (_authErrorText is not null)
                 _authErrorText.Text = string.Empty;
@@ -2312,11 +2405,14 @@ public sealed partial class MainWindow : Window
         if (_settingsResult is not null)
             _settingsResult.Text = $"Подключено! Загружено чатов: {tree.MainChats.Count}, папок: {tree.Folders.Count}.";
 
-        if (_pendingPostLoginNavigate && _telegramService?.SavedMessagesChatId is long savedId)
+        if (_pendingPostLoginNavigate)
         {
             _pendingPostLoginNavigate = false;
-            Navigate(new NavLocation(NavKind.Chat, ChatId: savedId), replace: _history.Current.Kind == NavKind.Settings);
-            return;
+            if (_history.Current.Kind == NavKind.Settings)
+            {
+                Navigate(NavLocation.Home, replace: true);
+                return;
+            }
         }
 
         UpdateNavigationBar();

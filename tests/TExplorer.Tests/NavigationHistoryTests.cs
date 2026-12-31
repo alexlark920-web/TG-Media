@@ -132,4 +132,28 @@ public class NavigationHistoryTests
 
         Assert.True(request.IsCancellationRequested);
     }
+
+    [Fact]
+    public void EveryVisitRemembersItsOwnView()
+    {
+        var chat = new NavLocation(NavKind.Chat, ChatId: 5);
+        var history = new NavigationHistory(NavLocation.Home) { State = new PageState("дом") };
+        history.Push(chat);
+        Assert.Null(history.State);
+        history.State = new PageState("песня", WasSearched: true, Count: 120);
+        history.Push(NavLocation.Home);
+        history.State = new PageState("второй раз");
+
+        Assert.Equal(chat, history.Back(_ => true));
+        Assert.Equal("песня", history.State!.Query);
+        history.Back(_ => true);
+        Assert.Equal("дом", history.State!.Query);
+        history.Forward(_ => true);
+        history.Push(new NavLocation(NavKind.Archive));
+        Assert.False(history.CanGoForward);
+        Assert.Null(history.State);
+        for (var i = 0; i < NavigationHistory.Limit + 5; i++)
+            history.Push(new NavLocation(NavKind.Chat, ChatId: 100 + i));
+        Assert.Null(history.State);
+    }
 }

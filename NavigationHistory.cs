@@ -41,15 +41,30 @@ internal sealed record NavLocation(NavKind Kind, int FolderId = 0, long ChatId =
     }
 }
 
+/// <summary>What a page looked like when it was left, so that Back brings it back.</summary>
+/// <param name="WasSearched">The query was sent, not only typed.</param>
+/// <param name="Count">How many items had been loaded.</param>
+/// <param name="Top">The first visible item and how far it was scrolled past the edge. Null: the list was at its top.</param>
+internal sealed record PageState(
+    string Query,
+    bool WasSearched = false,
+    int TypeIndex = 0,
+    int Count = 0,
+    ((long, long, int) Key, double Past)? Top = null,
+    (long, long, int)? Selected = null);
+
 /// <summary>Back and Forward, as in a browser or Explorer.</summary>
 internal sealed class NavigationHistory(NavLocation start)
 {
     public const int Limit = 100;
 
     private readonly List<NavLocation> _entries = [start];
+    private readonly List<PageState?> _states = [null];
     private int _index;
 
     public NavLocation Current => _entries[_index];
+    /// <summary>Belongs to the visit, not to the place: the same chat may be in the history twice.</summary>
+    public PageState? State { get => _states[_index]; set => _states[_index] = value; }
     public bool CanGoBack => _index > 0;
     public bool CanGoForward => _index < _entries.Count - 1;
 
@@ -58,18 +73,29 @@ internal sealed class NavigationHistory(NavLocation start)
         if (location == Current)
             return;
         _entries.RemoveRange(_index + 1, _entries.Count - _index - 1);
+        _states.RemoveRange(_index + 1, _states.Count - _index - 1);
         _entries.Add(location);
+        _states.Add(null);
         if (_entries.Count > Limit)
+        {
             _entries.RemoveAt(0);
+            _states.RemoveAt(0);
+        }
         _index = _entries.Count - 1;
     }
 
-    public void Replace(NavLocation location) => _entries[_index] = location;
+    public void Replace(NavLocation location)
+    {
+        _entries[_index] = location;
+        _states[_index] = null;
+    }
 
     public void Reset(NavLocation location)
     {
         _entries.Clear();
+        _states.Clear();
         _entries.Add(location);
+        _states.Add(null);
         _index = 0;
     }
 

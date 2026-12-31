@@ -19,6 +19,7 @@ public sealed partial class MainWindow
     private Button? _forwardButton;
     private Button? _upButton;
     private Action? _onSourcesChanged;
+    private Func<PageState?>? _capturePage;
 
     /// <summary>A folder or chat shown as an item of a list.</summary>
     private sealed record SourceEntry(NavLocation Location, string Name, string Kind, string Glyph, TelegramChat? Chat = null) : IFileListEntry
@@ -35,6 +36,7 @@ public sealed partial class MainWindow
         }
 
         var from = _history.Current;
+        RememberPage();
         if (replace)
             _history.Replace(location);
         else
@@ -44,9 +46,23 @@ public sealed partial class MainWindow
         ShowArrival(from.Path.Contains(location) && from != location ? -1 : 1);
     }
 
-    private void GoBack() => Restore(_history.Back(Exists), -1);
+    private void GoBack()
+    {
+        RememberPage();
+        Restore(_history.Back(Exists), -1);
+    }
 
-    private void GoForward() => Restore(_history.Forward(Exists), 1);
+    private void GoForward()
+    {
+        RememberPage();
+        Restore(_history.Forward(Exists), 1);
+    }
+
+    private void RememberPage()
+    {
+        if (_capturePage is not null)
+            _history.State = _capturePage();
+    }
 
     private void GoUp()
     {
@@ -58,7 +74,7 @@ public sealed partial class MainWindow
     {
         if (location is null)
             return;
-        ShowLocation(location, null);
+        ShowLocation(location, null, _history.State);
         ShowArrival(direction);
     }
 
@@ -106,11 +122,13 @@ public sealed partial class MainWindow
     };
 
     /// <param name="from">The place left by going up; it gets selected in the list, as in Explorer.</param>
-    private void ShowLocation(NavLocation location, NavLocation? from)
+    /// <param name="state">How the page was left, when coming back to it.</param>
+    private void ShowLocation(NavLocation location, NavLocation? from, PageState? state = null)
     {
         if (_quickLookOverlay is not null)
             CloseQuickLook();
         _onSourcesChanged = null;
+        _capturePage = null;
         UpdateNavigationBar();
 
         switch (location.Kind)
@@ -134,15 +152,15 @@ public sealed partial class MainWindow
         switch (location.Kind)
         {
             case NavKind.GlobalSearch:
-                _ = RenderExplorerWorkspaceAsync(true, null, null, _workspaceCts.Token);
+                _ = RenderExplorerWorkspaceAsync(true, null, null, state, _workspaceCts.Token);
                 break;
             case NavKind.Chat or NavKind.Topic when FindChat(location.ChatId) is { } chat:
-                _ = RenderExplorerWorkspaceAsync(false, chat, FindTopic(location), _workspaceCts.Token);
+                _ = RenderExplorerWorkspaceAsync(false, chat, FindTopic(location), state, _workspaceCts.Token);
                 if (chat.IsForum)
                     _ = ExpandForumAsync(chat); // After the page is open: a slow answer must not bring the user back here.
                 break;
             default:
-                RenderSourceList(location, from);
+                RenderSourceList(location, from, state);
                 break;
         }
     }
@@ -295,7 +313,16 @@ public sealed partial class MainWindow
 
         try
         {
-            _forumTopicsCache[chat.Id] = await _telegramService.GetForumTopicsAsync(chat.Id);
+            var request = _telegramService.GetForumTopicsAsync(chat.Id);
+            if (await _telegramService.AnswersAsync(request, CancellationToken.None))
+            {
+                _forumTopicsCache[chat.Id] = await request;
+            }
+            else
+            {
+                _forumTopicsCache[chat.Id] = OfflineTopics(chat.Id);
+                _offlineTopicChats.Add(chat.Id);
+            }
         }
         catch
         {
@@ -366,9 +393,10 @@ public sealed partial class MainWindow
             .ToList();
     }
 
-    private void RenderSourceList(NavLocation location, NavLocation? from)
+    private void RenderSourceList(NavLocation location, NavLocation? from, PageState? state)
     {
         _filePage = null;
+        _onOfflineChanged = null;
         _onTrackChanged = null;
         _onZoom = null;
         _workspaceHost.Children.Clear();
@@ -450,7 +478,11 @@ public sealed partial class MainWindow
         };
 
         list.SetAppearance(SourceAppearance());
+        filterBox.Text = state?.Query ?? string.Empty;
         Fill();
+        if (state is not null)
+            list.RestoreView(state.Top, state.Selected);
+        _capturePage = () => new PageState(filterBox.Text, Top: list.TopItem, Selected: list.CurrentKey);
         var origin = from?.Path;
         for (var i = 0; origin is not null && i < list.Items.Count; i++)
         {
