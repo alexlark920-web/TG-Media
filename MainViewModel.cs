@@ -222,6 +222,7 @@ internal sealed record TelegramCredentials(int ApiId, string ApiHash);
 /// <param name="ChatModes">Chats and topics that are not opened as a plain folder.</param>
 /// <param name="ColorTheme">Id of a theme in <see cref="ColorThemes"/>.</param>
 /// <param name="CacheDays">See <see cref="CacheCleaning"/>.</param>
+/// <param name="FoldedSections">Sections of the list on the left that are folded. All are open at first.</param>
 internal sealed record ViewPreferences(
     int SortIndex,
     int ViewModeIndex,
@@ -231,7 +232,8 @@ internal sealed record ViewPreferences(
     string? ColorTheme = null,
     int CacheDays = 0,
     int CacheLimitGb = 0,
-    DateTimeOffset? CacheCleanedAt = null);
+    DateTimeOffset? CacheCleanedAt = null,
+    List<string>? FoldedSections = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

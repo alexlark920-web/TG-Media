@@ -122,6 +122,7 @@ public sealed partial class MainWindow : Window
             ? (ExplorerViewMode)viewPrefs.ViewModeIndex
             : ExplorerViewMode.Table;
         _chatModes = viewPrefs.ChatModes ?? [];
+        _foldedSections = [.. viewPrefs.FoldedSections ?? []];
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
         _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
@@ -394,8 +395,10 @@ public sealed partial class MainWindow : Window
         // 1. Telegram Chat Folders
         if (_sourceTree.Folders.Count > 0)
         {
-            AddTreeSectionHeader("ПАПКИ TELEGRAM");
-            foreach (var folder in _sourceTree.Folders)
+            var folders = _sourceTree.Folders
+                .Where(f => Matches(f.Title) || f.IncludedChatIds.Any(id => _sourceTree.AllChatsById.TryGetValue(id, out var c) && Matches(c.Title)))
+                .ToList();
+            foreach (var folder in AddTreeSection(TreeSection.Folders, "ПАПКИ TELEGRAM", folders))
             {
                 var folderChats = folder.IncludedChatIds
                     .Select(id => _sourceTree.AllChatsById.TryGetValue(id, out var c) ? c : null)
@@ -403,9 +406,6 @@ public sealed partial class MainWindow : Window
                     .Cast<TelegramChat>()
                     .Where(c => Matches(folder.Title) || Matches(c.Title))
                     .ToList();
-
-                if (!Matches(folder.Title) && folderChats.Count == 0)
-                    continue;
 
                 var isExpanded = _expandedFolderIds.Contains(folder.Id) || !string.IsNullOrEmpty(filter);
                 var chevron = isExpanded ? "\uE70D" : "\uE76C";
@@ -430,46 +430,30 @@ public sealed partial class MainWindow : Window
         var channels = _sourceTree.MainChats
             .Where(c => c.Category == ChatCategory.Channel && Matches(c.Title))
             .ToList();
-        if (channels.Count > 0)
-        {
-            AddTreeSectionHeader($"КАНАЛЫ ({channels.Count})");
-            foreach (var ch in channels)
-                AddChatTreeNode(ch, new NavLocation(NavKind.Chat, ChatId: ch.Id), indent: 0);
-        }
+        foreach (var ch in AddTreeSection(TreeSection.Channels, $"КАНАЛЫ ({channels.Count})", channels))
+            AddChatTreeNode(ch, new NavLocation(NavKind.Chat, ChatId: ch.Id), indent: 0);
 
         // 3. Groups & Forums
         var groups = _sourceTree.MainChats
             .Where(c => c.Category == ChatCategory.GroupOrForum && Matches(c.Title))
             .ToList();
-        if (groups.Count > 0)
-        {
-            AddTreeSectionHeader($"ГРУППЫ И ФОРУМЫ ({groups.Count})");
-            foreach (var grp in groups)
-                AddChatTreeNode(grp, new NavLocation(NavKind.Chat, ChatId: grp.Id), indent: 0);
-        }
+        foreach (var grp in AddTreeSection(TreeSection.Groups, $"ГРУППЫ И ФОРУМЫ ({groups.Count})", groups))
+            AddChatTreeNode(grp, new NavLocation(NavKind.Chat, ChatId: grp.Id), indent: 0);
 
         // 4. Private & Bots
         var privates = _sourceTree.MainChats
             .Where(c => c.Category == ChatCategory.PrivateOrBot && Matches(c.Title))
             .OrderBy(c => c.IsBot)
             .ToList();
-        if (privates.Count > 0)
-        {
-            AddTreeSectionHeader($"ЛИЧНЫЕ ЧАТЫ И БОТЫ ({privates.Count})");
-            foreach (var p in privates)
-                AddChatTreeNode(p, new NavLocation(NavKind.Chat, ChatId: p.Id), indent: 0);
-        }
+        foreach (var p in AddTreeSection(TreeSection.Private, $"ЛИЧНЫЕ ЧАТЫ И БОТЫ ({privates.Count})", privates))
+            AddChatTreeNode(p, new NavLocation(NavKind.Chat, ChatId: p.Id), indent: 0);
 
         // 5. The archive has its own button above; its chats are listed here only when searched for
         var archive = _sourceTree.ArchiveChats
             .Where(c => filter.Length > 0 && Matches(c.Title))
             .ToList();
-        if (archive.Count > 0)
-        {
-            AddTreeSectionHeader($"АРХИВ ({archive.Count})");
-            foreach (var chat in archive)
-                AddChatTreeNode(chat, new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: true), indent: 0);
-        }
+        foreach (var chat in AddTreeSection(TreeSection.Archive, $"АРХИВ ({archive.Count})", archive))
+            AddChatTreeNode(chat, new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: true), indent: 0);
 
         if (_sourceTreeHost.Children.Count == 0 && !string.IsNullOrEmpty(filter))
         {
@@ -482,18 +466,6 @@ public sealed partial class MainWindow : Window
                 Margin = new Thickness(10, 8, 8, 0)
             });
         }
-    }
-
-    private void AddTreeSectionHeader(string text)
-    {
-        _sourceTreeHost?.Children.Add(new TextBlock
-        {
-            Text = text,
-            FontSize = 11,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = Brush("#8992A3"),
-            Margin = new Thickness(10, 10, 0, 3)
-        });
     }
 
     private void AddChatTreeNode(TelegramChat chat, NavLocation location, int indent)

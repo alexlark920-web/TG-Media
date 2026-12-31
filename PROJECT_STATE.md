@@ -144,6 +144,13 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Verified:** 211 tests; in the demo: cancel, sign out, files deleted, sign in again by phone, a 900 px window; Release starts and closes. **Not verified:** signing out of a real account.
 
+**Foldable sidebar sections (2026-12-31, owner's request)**
+- Telegram folders, channels, groups and private chats fold by a click on the heading; the choice is kept in `view.preferences` (`foldedSections`), all are open at first. Code: `SidebarSections.cs`.
+- The sidebar search looks into folded sections. When the open chat is in a folded section, its heading is coloured.
+- Fixed: a sidebar search without results showed the heading of Telegram folders instead of "nothing found".
+
+**Verified:** 211 tests; in the demo: folding, search, the marked heading, restart. **Not verified:** a long list of a real account.
+
 **Desktop shortcut** `TG-Media.lnk` points to `artifacts\step9\TG-Media.exe`: move it when the build moves.
 
 **Next:** update `publish\win-x64` when the owner says so (the old `TExplorer.exe` would stay there beside the new one).

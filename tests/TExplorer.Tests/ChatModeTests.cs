@@ -206,8 +206,10 @@ public sealed class ChatModeTests
             var old = vm.ReadViewPreferences();
             Assert.Equal((3, 2, 1, 1d), (old.SortIndex, old.ViewModeIndex, old.GallerySize, old.Volume));
 
-            vm.SaveViewPreferences(old with { ChatModes = new() { ["-100:0"] = 2 }, Volume = 0.4 });
+            vm.SaveViewPreferences(old with { ChatModes = new() { ["-100:0"] = 2 }, Volume = 0.4, FoldedSections = ["channels"] });
             var saved = new MainViewModel(folder).ReadViewPreferences();
+        Assert.Null(old.FoldedSections);
+        Assert.Equal(["channels"], saved.FoldedSections);
             Assert.Equal(2, saved.ChatModes!["-100:0"]);
             Assert.Equal(0.4, saved.Volume);
         }
