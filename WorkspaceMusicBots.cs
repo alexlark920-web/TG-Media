@@ -8,6 +8,8 @@ namespace TExplorer;
 // Filling a playlist: tracks are found by a bot and go to the chat one by one.
 public sealed partial class MainWindow
 {
+    private Dictionary<string, BotRecord> _botRecords = [];
+
     private Button BuildAddTracksButton(FilePage page)
     {
         const string label = "Добавить";
@@ -49,7 +51,7 @@ public sealed partial class MainWindow
         {
             // Rows stay when more tracks come: rebuilding would lose the focus and scroll the list.
             foreach (var track in tracks.Skip(rows.Children.Count))
-                rows.Children.Add(BuildFoundTrack(track, Add));
+                rows.Children.Add(BuildFoundTrack(track, MusicBots.IsDoubtful(MusicBots.Chance(track, _botRecords, DateTimeOffset.Now)), Add));
             more.Visibility = offset.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -76,7 +78,7 @@ public sealed partial class MainWindow
                     rows.Children.Clear();
                 }
                 var known = tracks.Select(t => t.ResultId).ToHashSet();
-                tracks.AddRange(answer.Tracks.Where(t => known.Add(t.ResultId)));
+                tracks.AddRange(MusicBots.Order(answer.Tracks, query, _botRecords, DateTimeOffset.Now).Where(t => known.Add(t.ResultId)));
                 offset = answer.Offset;
                 status.Text = tracks.Count > 0 ? $"Нашлось: {tracks.Count}{(offset.Length > 0 ? ", есть ещё" : "")}."
                     : answer.Wish is { } wish ? $"Бот просит сначала открыть его: «{wish.Text}»."
@@ -102,22 +104,26 @@ public sealed partial class MainWindow
             }
         }
 
-        async Task<bool> Add(BotTrack track)
+        async Task<BotDelivery> Add(BotTrack track, long failed)
         {
+            var delivery = new BotDelivery("", failed);
             var transfer = _transfers.Add(TransferKind.Send, $"«{track.Title}» в {page.Target}", async (t, ct) =>
             {
                 t.Report("Отправляем трек…");
-                var isThere = await service.AddTrackAsync(chat.Id, page.Topic?.ForumTopicId ?? 0, track, () => t.Report("Ждём трек от бота…"), ct);
+                delivery = await service.AddTrackAsync(chat.Id, page.Topic?.ForumTopicId ?? 0, track, failed, () => t.Report("Ждём трек от бота…"), ct);
+                if (track.Kind.Length > 0)
+                {
+                    _botRecords[track.Kind] = MusicBots.Note(_botRecords.GetValueOrDefault(track.Kind), delivery.Problem.Length == 0, DateTimeOffset.Now);
+                    SavePreferences();
+                }
                 if (_filePage is { } open && open.Chat?.Id == chat.Id && (open.Topic is null || open.Topic.ForumTopicId == page.Topic?.ForumTopicId))
                     open.Refresh();
-                return isThere
+                return delivery.Problem.Length == 0
                     ? new TransferResult("Трек добавлен.")
-                    : new TransferResult("Бот прислал сообщение без трека. Оно осталось в чате.", HasProblem: true);
+                    : new TransferResult($"Трек не загрузился: {delivery.Problem}.", HasProblem: true);
             });
             await transfer.Completion;
-            if (transfer.State == TransferState.Problem)
-                status.Text = transfer.Text;
-            return transfer.State == TransferState.Done;
+            return transfer.State == TransferState.Done || delivery.Problem.Length > 0 ? delivery : delivery with { Problem = transfer.Text.TrimEnd('.') };
         }
 
         search.KeyDown += (_, e) =>
@@ -139,8 +145,9 @@ public sealed partial class MainWindow
         closing.Cancel();
     }
 
-    /// <param name="add">Tells whether the track has got to the chat.</param>
-    private Grid BuildFoundTrack(BotTrack track, Func<BotTrack, Task<bool>> add)
+    /// <param name="isDoubtful">The service has not been delivering lately.</param>
+    /// <param name="add">Gets the message of the failed attempt, or 0.</param>
+    private Grid BuildFoundTrack(BotTrack track, bool isDoubtful, Func<BotTrack, long, Task<BotDelivery>> add)
     {
         var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 6, 0, 6) };
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
@@ -149,9 +156,24 @@ public sealed partial class MainWindow
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = track.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
-        var details = new[] { track.Details.ReplaceLineEndings(" "), track.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(track.DurationSeconds)) : "",
-            MusicBots.SourceOf(track.Details) == track.Source ? "" : track.Source };
-        text.Children.Add(new TextBlock { Text = string.Join(" · ", details.Where(p => p.Length > 0)), FontSize = 12, Foreground = ThemeBrush("MutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+        var details = new[]
+        {
+            track.Details.ReplaceLineEndings(" "),
+            track.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(track.DurationSeconds)) : "",
+            track.Source.Length > 0 && MusicBots.SourceOf(track.Details) == track.Source ? "" : track.Source,
+            track.Format,
+            isDoubtful ? "может не загрузиться" : ""
+        };
+        var usual = string.Join(" · ", details.Where(p => p.Length > 0));
+        var second = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+        void Tell(string line, string brush)
+        {
+            second.Text = line;
+            second.Foreground = ThemeBrush(brush);
+            ToolTipService.SetToolTip(second, line);
+        }
+        Tell(usual, "MutedBrush");
+        text.Children.Add(second);
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
 
@@ -165,6 +187,7 @@ public sealed partial class MainWindow
             ToolTipService.SetToolTip(button, name);
         }
         var canAdd = true;
+        var failed = 0L;
         Show("\uE710", $"Добавить «{track.Title}»", "SecondaryBrush", canAdd);
         button.Click += async (_, _) =>
         {
@@ -172,7 +195,12 @@ public sealed partial class MainWindow
                 return;
             canAdd = false;
             Show("\uE712", $"Добавляем «{track.Title}»", "MutedBrush", canAdd);
-            canAdd = !await add(track);
+            Tell(usual, "MutedBrush");
+            var delivery = await add(track, failed);
+            canAdd = delivery.Problem.Length > 0;
+            failed = delivery.MessageId;
+            if (canAdd)
+                Tell($"Не загрузился: {delivery.Problem}", "WarningTextBrush");
             if (canAdd)
                 Show("\uE72C", $"Не добавлен, повторить «{track.Title}»", "WarningTextBrush", canAdd);
             else

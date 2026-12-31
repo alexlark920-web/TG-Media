@@ -1,0 +1,159 @@
+#if DEBUG
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace TExplorer;
+
+// Shows what a music bot really answers. Runs only in Debug builds and only with TEXPLORER_BOT_PROBE=<folder>: commands are lines
+// of in.txt, answers go to out.txt. Sends nowhere but to Saved Messages and logs nothing but messages sent through the bot.
+public sealed partial class MainWindow
+{
+    private void StartBotProbe()
+    {
+        if (Environment.GetEnvironmentVariable("TEXPLORER_BOT_PROBE") is { Length: > 0 } folder)
+            _ = Task.Run(async () =>
+            {
+                while (_telegramService is not { IsReady: true, SavedMessagesChatId: not null })
+                    await Task.Delay(500);
+                await _telegramService.ProbeBotAsync(folder);
+            });
+    }
+}
+
+internal sealed partial class TelegramService
+{
+    public async Task ProbeBotAsync(string folder)
+    {
+        var (input, output) = (Path.Combine(folder, "in.txt"), Path.Combine(folder, "out.txt"));
+        void Log(string text) => File.AppendAllText(output, $"{DateTime.Now:HH:mm:ss} {text}\n");
+        var saved = SavedMessagesChatId!.Value;
+        var results = new List<BotTrack>();
+        var botId = 0L;
+        Log("ready");
+        for (var next = 0; ;)
+        {
+            var lines = File.Exists(input) ? File.ReadAllLines(input) : [];
+            if (next >= lines.Length)
+            {
+                await Task.Delay(500);
+                continue;
+            }
+            var parts = lines[next++].Split(' ', 2);
+            var argument = parts.Length > 1 ? parts[1] : "";
+            Log("> " + string.Join(' ', parts));
+            try
+            {
+                if (botId == 0)
+                {
+                    using var chat = JsonDocument.Parse(await SendTdlibAsync("searchPublicChat", MusicBots.BuildFind(MusicBots.Murglar), _lifetime.Token));
+                    botId = MusicBots.ReadBotId(chat.RootElement);
+                    Log("bot " + Short(await SendTdlibAsync("getUser", TdlibChatApi.BuildGetUser(botId), _lifetime.Token)));
+                }
+                switch (parts[0])
+                {
+                    case "search":
+                        var answer = await SendTdlibAsync("getInlineQueryResults", MusicBots.BuildSearch(botId, saved, argument, ""), _lifetime.Token);
+                        var node = JsonNode.Parse(answer)!;
+                        Log($"next_offset={node["next_offset"]} button={node["button"]?.ToJsonString()} error={node["message"]}");
+                        results = [];
+                        foreach (var result in node["results"]?.AsArray() ?? [])
+                        {
+                            results.Add(new BotTrack(long.Parse((string)node["inline_query_id"]!), (string)result!["id"]!, "", "", 0, ""));
+                            Log($"[{results.Count - 1}] {Short(result.ToJsonString())}");
+                        }
+                        break;
+                    case "send":
+                        await ProbeSendAsync(saved, results.First(r => r.ResultId.StartsWith(argument)), Log);
+                        break;
+                    case "head": // The first bytes tell what the file really is.
+                        var file = JsonNode.Parse(await SendTdlibAsync("downloadFile", new JsonObject { ["file_id"] = int.Parse(argument), ["priority"] = 16, ["offset"] = 0, ["limit"] = 0, ["synchronous"] = true }, _lifetime.Token))!;
+                        var path = (string?)file["local"]?["path"] ?? "";
+                        using (var stream = File.OpenRead(path))
+                        {
+                            var head = new byte[12];
+                            await stream.ReadExactlyAsync(head);
+                            Log($"{Path.GetFileName(path)} {stream.Length} {Convert.ToHexString(head)}");
+                            stream.Position = 0;
+                            await using var copy = File.Create(Path.Combine(folder, Path.GetFileName(path)));
+                            await stream.CopyToAsync(copy);
+                        }
+                        break;
+                    case "recent":
+                        var history = JsonNode.Parse(await SendTdlibAsync("getChatHistory", new JsonObject { ["chat_id"] = saved, ["from_message_id"] = 0, ["offset"] = 0, ["limit"] = 50, ["only_local"] = false }, _lifetime.Token))!;
+                        foreach (var message in history["messages"]?.AsArray() ?? [])
+                        {
+                            if ((long?)message!["via_bot_user_id"] == botId)
+                                Log($"{message["id"]} {Short(message["content"]!.ToJsonString())} markup={Short(message["reply_markup"]?.ToJsonString() ?? "none")}");
+                        }
+                        break;
+                    case "download":
+                        Log(Short(await SendTdlibAsync("downloadFile", new JsonObject { ["file_id"] = int.Parse(argument), ["priority"] = 16, ["offset"] = 0, ["limit"] = 0, ["synchronous"] = true }, _lifetime.Token)));
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"{ex.GetType().Name}: {ex.Message}");
+            }
+            Log("done");
+        }
+    }
+
+    private async Task ProbeSendAsync(long saved, BotTrack track, Action<string> log)
+    {
+        var response = await SendTdlibAsync("sendInlineQueryResultMessage", MusicBots.BuildSend(saved, 0, track), _lifetime.Token);
+        using var doc = JsonDocument.Parse(response);
+        if (IsError(doc.RootElement, out _) || TdlibMessageApi.ParseSentFile(doc.RootElement) is not { } message)
+        {
+            log(Short(response));
+            return;
+        }
+        var outcome = await _sends.GetOrAdd((message.ChatId, message.MessageId), _ => NewSend()).Task.WaitAsync(TimeSpan.FromMinutes(1));
+        log($"sent id={outcome.MessageId} failure={outcome.Failure}");
+        var before = "";
+        for (var second = 0; second < 90; second++)
+        {
+            var now = JsonNode.Parse(await SendTdlibAsync("getMessage", TdlibMessageApi.BuildGetMessage(saved, outcome.MessageId), _lifetime.Token))!;
+            var text = $"{Short(now["content"]?.ToJsonString() ?? now.ToJsonString())} markup={Short(now["reply_markup"]?.ToJsonString() ?? "none")}";
+            if (text != before)
+                log($"+{second}s {before = text}");
+            if (now["content"]?["audio"] is JsonObject audio && (string?)audio["file_name"] != "placeholder.mp3" && (long?)audio["audio"]?["size"] > 100_000)
+            {
+                log($"file {audio["audio"]!["id"]}");
+                return;
+            }
+            if (((string?)now["content"]?["caption"]?["text"])?.StartsWith("Сорри") == true)
+                return;
+            await Task.Delay(1000);
+        }
+    }
+
+    // Without pictures and other long strings.
+    private static string Short(string json)
+    {
+        void Cut(JsonNode? node)
+        {
+            if (node is JsonObject o)
+            {
+                foreach (var name in o.Select(p => p.Key).ToList())
+                {
+                    if (o[name] is null || name is "minithumbnail" or "album_cover_minithumbnail" or "thumbnail" or "album_cover_thumbnail" or "external_album_covers" or "profile_photo" or "remote" or "local" or "expected_size")
+                        o.Remove(name);
+                    else
+                        Cut(o[name]);
+                }
+            }
+            else if (node is JsonArray a)
+            {
+                foreach (var item in a)
+                    Cut(item);
+            }
+        }
+        if (json == "none")
+            return json;
+        var root = JsonNode.Parse(json);
+        Cut(root);
+        return root!.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+}
+#endif

@@ -55,9 +55,10 @@ public sealed partial class MainWindow
     /// <param name="tail">Null when the playlist is loaded to its end.</param>
     private void PlayFrom(IReadOnlyList<TelegramMediaItem> tracks, int index, string? source, QueueTail? tail)
     {
-        if (index < 0 || index >= tracks.Count)
+        if (index < 0 || index >= tracks.Count || !tracks[index].IsPlayable)
             return;
-        _queue.Start(tracks, index);
+        var playable = tracks.Where(t => t.IsPlayable).ToList();
+        _queue.Start(playable, playable.IndexOf(tracks[index]));
         _queueSource = source;
         _queueTail = tail;
         PlayCurrentInBar();
@@ -79,7 +80,7 @@ public sealed partial class MainWindow
                     continue; // Something else plays by now, or the page has loaded these tracks itself.
                 _queueTail = page.HasMore ? tail with { NextFromMessageId = page.NextFromMessageId } : null;
                 var known = _queue.Items.Select(i => i.Key).ToHashSet();
-                _queue.Update([.. _queue.Items, .. page.Items.Where(i => !known.Contains(i.Key)).Select(WithLocalCopy)]);
+                _queue.Update([.. _queue.Items, .. page.Items.Where(i => i.IsPlayable && !known.Contains(i.Key)).Select(WithLocalCopy)]);
                 UpdatePlayerButtons();
             }
         }
@@ -450,5 +451,5 @@ public sealed partial class MainWindow
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords));
 }

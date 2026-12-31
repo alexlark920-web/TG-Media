@@ -179,7 +179,8 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 ### Tracks through @murglar_bot (2026-12-31)
 
 - "Добавить" in the playlist mode: inline search, tracks from Zvuk first when the bot names the service, each track is sent by a click, one after another. A stub is waited for up to a minute. Demo queries: any text, `start`, `none`, `slow`.
-- Not checked: the real bot. No public description of it exists, so whether it answers inline queries, how it names the service and what it sends is unknown. Look at a real answer first, then adjust `MusicBots`.
+- The real bot, 31.12.2026, Saved Messages: it always answers with an audio stub `placeholder.mp3` (21 KB) whose button says that it is loading, then replaces it, or writes the reason as the caption and removes the button. Result ids: `sz_` Zvuk, `ynd_` Yandex, `vk_`, `ytm_`; the performer field reads "5:55 - Zvuk - MP3 320". VK MP3 and YouTube Music AAC 128 came in 4-5 s; YouTube AAC 256 and Yandex MP3 320 need a paid subscription; Zvuk timed out 3 times of 3. FLAC was never offered in the answers.
+- So a stub is shown with its reason and is neither played nor downloaded. The order of the results: the song itself before other versions, then the chance to load, which the app learns per service and quality (`BotRecords` in the preferences, fading by half a day by day). `dev\BotProbe.cs` logs raw answers (`TEXPLORER_BOT_PROBE`, Debug only).
 
 Queue, agreed with the user: (1) more bots with priorities, results in one list; measure on the user's own list of tracks; (2) a feed view for channels; (3) changing the order of the view modes, the first one being the default; (4) creating private channels from the app, each with its mode (playlist, album, cloud folder), only after a confirmation; ask whether "по скриптам" means a batch from a list; (5) English and Ukrainian interface, chosen in the settings.
 

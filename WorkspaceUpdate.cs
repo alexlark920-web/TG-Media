@@ -30,8 +30,6 @@ public sealed partial class MainWindow
 #if DEBUG
         var feed = Environment.GetEnvironmentVariable("TEXPLORER_UPDATE_FEED"); // A local address for checks.
         _updates = feed is null ? new AppUpdates(folder) : new AppUpdates(folder, feed, "http://127.0.0.1");
-        if (feed is null)
-            _checksUpdates = false;
 #else
         _updates = new AppUpdates(folder);
 #endif
@@ -43,6 +41,10 @@ public sealed partial class MainWindow
             if (_checksUpdates)
                 _ = CheckUpdatesAsync(byHand: false);
         };
+#if DEBUG
+        if (feed is null)
+            return; // Checks of other things must not ask GitHub. The user's choice stays as it is.
+#endif
         _updateClock.Start();
     }
 

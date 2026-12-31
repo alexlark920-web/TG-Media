@@ -28,12 +28,20 @@ internal sealed partial class TelegramService
         return MusicBots.Parse(answer.RootElement);
     }
 
-    /// <summary>Sends a found track to the chat and waits until it is there.</summary>
-    /// <returns>False when the message has been sent, but the bot has not put a track into it.</returns>
-    public async Task<bool> AddTrackAsync(long chatId, int forumTopicId, BotTrack track, Action waitingForBot, CancellationToken cancellationToken)
+    /// <summary>Sends a found track to the chat and waits until the bot has put it there.</summary>
+    /// <param name="failed">The message of an attempt that failed before, or 0. It is replaced, so that failures do not pile up in the chat.</param>
+    public async Task<BotDelivery> AddTrackAsync(long chatId, int forumTopicId, BotTrack track, long failed, Action waitingForBot, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         linked.Token.ThrowIfCancellationRequested();
+        if (failed != 0)
+        {
+            using var before = await GetMessageAsync(chatId, failed, linked.Token);
+            if (MusicBots.IsTrack(before.RootElement))
+                return new BotDelivery("", failed); // It has come after all.
+            if (IsError(before.RootElement, out _))
+                failed = 0; // The user has deleted it.
+        }
 
         // Not cancellable: once TDLib has the request, the message is on its way.
         using var response = JsonDocument.Parse(await SendTdlibAsync("sendInlineQueryResultMessage", MusicBots.BuildSend(chatId, forumTopicId, track), _lifetime.Token));
@@ -59,17 +67,24 @@ internal sealed partial class TelegramService
             await _client.SendAsync("deleteMessages", TdlibMessageApi.BuildDeleteMessages(message.ChatId, [message.MessageId], true), _lifetime.Token);
             throw new InvalidOperationException(failure);
         }
+        if (failed != 0)
+            await _client.SendAsync("deleteMessages", TdlibMessageApi.BuildDeleteMessages(chatId, [failed], true), _lifetime.Token);
 
-        for (var attempt = 0; attempt < 40; attempt++)
+        for (var second = 0; second < 90; second++)
         {
-            using var sent = JsonDocument.Parse(await SendTdlibAsync("getMessage", TdlibMessageApi.BuildGetMessage(chatId, outcome.MessageId), linked.Token));
+            using var sent = await GetMessageAsync(chatId, outcome.MessageId, linked.Token);
             if (IsError(sent.RootElement, out _))
-                return false; // Deleted meanwhile.
+                return new BotDelivery("сообщение удалили из чата", 0);
             if (MusicBots.IsTrack(sent.RootElement))
-                return true;
+                return new BotDelivery("", outcome.MessageId);
+            if (sent.RootElement.TryGetProperty("content", out var content) && MusicBots.StubProblem(content) is { Length: > 0 } problem)
+                return new BotDelivery(problem, outcome.MessageId);
             waitingForBot();
-            await Task.Delay(1500, linked.Token);
+            await Task.Delay(1000, linked.Token);
         }
-        return false;
+        return new BotDelivery("бот так и не прислал трек", outcome.MessageId);
     }
+
+    private async Task<JsonDocument> GetMessageAsync(long chatId, long messageId, CancellationToken ct) =>
+        JsonDocument.Parse(await SendTdlibAsync("getMessage", TdlibMessageApi.BuildGetMessage(chatId, messageId), ct));
 }

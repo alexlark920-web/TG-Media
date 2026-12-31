@@ -254,7 +254,7 @@ public sealed partial class MainWindow
             async from =>
             {
                 var page = await service.SearchChatMediaAsync(set.ChatId, set.TopicId, from, (MediaFilterKind)set.Filter, "", ct);
-                return (page.Items, page.NextFromMessageId, page.HasMore);
+                return ((IReadOnlyList<TelegramMediaItem>)page.Items.Where(i => i.IsPlayable).ToList(), page.NextFromMessageId, page.HasMore);
             },
             i => i.MessageId,
             i => set.Find(i.MessageId) is not null || report is null && _offlineFailed.Contains((i.ChatId, i.MessageId)),

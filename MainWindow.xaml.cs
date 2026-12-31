@@ -129,6 +129,7 @@ public sealed partial class MainWindow : Window
         StartCacheClock(viewPrefs);
         StartOffline();
         StartUpdates(viewPrefs);
+        _botRecords = viewPrefs.BotRecords ?? [];
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
@@ -141,6 +142,7 @@ public sealed partial class MainWindow : Window
         AttachNavigationInput();
         CleanOutbox();
 #if DEBUG
+        StartBotProbe();
         if (DemoTdClient.IsRequested)
         {
             ShowConnect();
@@ -1149,11 +1151,12 @@ public sealed partial class MainWindow : Window
             fileList.SetItems(sorted, chatMode == ChatMode.Gallery && CurrentSort() is SortOption.DateDesc or SortOption.DateAsc
                 ? ChatModes.Months(sorted.Select(i => i.Date.LocalDateTime).ToList())
                 : null);
+            var playable = chatMode == ChatMode.Playlist ? sorted.Where(i => i.IsPlayable).ToList() : [];
             foreach (var button in listenButtons.Children.OfType<Button>())
-                button.IsEnabled = sorted.Count > 0;
+                button.IsEnabled = playable.Count > 0;
             // The queue grows with the page it came from, but never shrinks because a page is still loading or is filtered.
             if (chatMode == ChatMode.Playlist && modeKey == _queueSource && string.IsNullOrWhiteSpace(searchBox.Text) &&
-                (!hasMore || sorted.Count >= _queue.Items.Count) && _queue.Update(sorted))
+                (!hasMore || playable.Count >= _queue.Items.Count) && _queue.Update(playable))
             {
                 _queueTail = Tail();
                 UpdatePlayerButtons();
@@ -1405,7 +1408,7 @@ public sealed partial class MainWindow : Window
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var cover = new Grid { Width = 40, Height = 40, CornerRadius = new CornerRadius(6), Background = ThemeBrush("AccentSubtleBrush") };
-            cover.Children.Add(BuildTrackCover(item, 18));
+            cover.Children.Add(item.IsPlayable ? BuildTrackCover(item, 18) : item.IsStillLoading ? Icon("\uE916", 18, ThemeBrush("MutedBrush")) : Icon("\uE783", 18, ThemeBrush("WarningTextBrush")));
             if (isCurrent)
             {
                 cover.Children.Add(new Border
@@ -1423,7 +1426,13 @@ public sealed partial class MainWindow : Window
                 titleText.Foreground = ThemeBrush("AccentBrush");
             }
             text.Children.Add(titleText);
-            if (performer.Length > 0 || IsKept(item))
+            if (!item.IsPlayable)
+            {
+                titleText.Foreground = ThemeBrush("MutedBrush");
+                text.Children.Add(new TextBlock { Text = item.Problem, FontSize = 12, Foreground = ThemeBrush(item.IsStillLoading ? "MutedBrush" : "WarningTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+                ToolTipService.SetToolTip(name, item.Problem);
+            }
+            else if (performer.Length > 0 || IsKept(item))
             {
                 var second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
                 if (IsKept(item))
@@ -1441,7 +1450,7 @@ public sealed partial class MainWindow : Window
             var cells = new FrameworkElement[]
             {
                 MakeDraggable(name, item),
-                Muted(item.Size > 0 ? FormatSize(item.Size) : "—"),
+                Muted(item.Size > 0 && item.IsPlayable ? FormatSize(item.Size) : "—"),
                 Muted(item.Date.LocalDateTime.ToString("dd.MM.yyyy")),
                 Muted(item.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)) : "—")
             };
@@ -1505,7 +1514,7 @@ public sealed partial class MainWindow : Window
         void ShowTotals() => infoLine.Text = (isLocal ? "Нет связи, показано скачанное · " : "") + Totals();
 
         string Totals() => chatMode == ChatMode.Playlist && _loadedItems.Count > 0
-            ? $"Треков: {_loadedItems.Count} · {ChatModes.TotalTime(_loadedItems.Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · есть ещё" : "")}"
+            ? $"Треков: {_loadedItems.Count(i => i.IsPlayable)} · {ChatModes.TotalTime(_loadedItems.Where(i => i.IsPlayable).Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · есть ещё" : "")}"
             : _loadedItems.Count == 0
             ? (hasMore
                 ? "Среди загруженного ничего нет, дальше могут быть. Нажмите «Загрузить ещё»."
@@ -1678,6 +1687,11 @@ public sealed partial class MainWindow : Window
 
         void Open(int index)
         {
+            if (!shown[index].IsPlayable)
+            {
+                infoLine.Text = shown[index].Problem;
+                return;
+            }
             if (chatMode == ChatMode.Playlist)
                 PlayFrom(shown, index, modeKey, Tail());
             else if (chatMode == ChatMode.Gallery)
@@ -1689,7 +1703,7 @@ public sealed partial class MainWindow : Window
         // Space: a look at the file, or play and pause in a playlist.
         void Preview(int index)
         {
-            if (chatMode == ChatMode.Files)
+            if (chatMode == ChatMode.Files && shown[index].IsPlayable)
                 _ = ShowQuickLookAsync(shown, index);
             else if (chatMode == ChatMode.Playlist && _isBarActive && _queue.Current?.Key == shown[index].Key)
                 TogglePlay();
@@ -1747,7 +1761,8 @@ public sealed partial class MainWindow : Window
             button.Click += (_, _) =>
             {
                 _queue.SetShuffle(shuffle);
-                PlayFrom(shown, shuffle ? Random.Shared.Next(shown.Count) : 0, modeKey, Tail());
+                var playable = shown.Where(i => i.IsPlayable).ToList();
+                PlayFrom(playable, shuffle ? Random.Shared.Next(playable.Count) : 0, modeKey, Tail());
             };
             listenButtons.Children.Add(button);
         }

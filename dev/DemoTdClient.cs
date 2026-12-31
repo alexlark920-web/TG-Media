@@ -19,7 +19,7 @@ internal sealed class DemoTdClient : ITdClient
     private readonly Dictionary<long, (long Chat, int Topic, string Path)> _sent = [];
     private static readonly HashSet<long> _sentPhotos = [];
     private static readonly HashSet<long> _sentTracks = [];
-    private readonly HashSet<long> _stubs = []; // The bot has not put the track in yet.
+    private readonly Dictionary<long, string> _stubs = []; // The bot has not put the track in yet.
     private readonly object _lock = new();
     private long _lastSentId = 100_000;
     private long _storage = 3L << 30; // 3 GB of downloaded files; cleaning leaves the thumbnails.
@@ -136,12 +136,20 @@ internal sealed class DemoTdClient : ITdClient
             ["next_offset"] = first == 1 && query is not ("start" or "none") ? "8" : "",
             ["button"] = query == "start" ? new JsonObject { ["text"] = "Войдите в бота", ["type"] = new JsonObject { ["@type"] = "inlineQueryResultsButtonTypeStartBot", ["parameter"] = "login" } } : null,
             ["results"] = query is "start" or "none" ? [] : new JsonArray(Enumerable.Range(first, 8).Select(n => (JsonNode)(n % 3 == 0
-                ? new JsonObject { ["@type"] = "inlineQueryResultArticle", ["id"] = $"stub-{n}", ["title"] = $"{query}, трек {n}", ["description"] = "Исполнитель • Звук" }
-                : new JsonObject { ["@type"] = "inlineQueryResultAudio", ["id"] = $"{(n % 2 == 0 ? "deezer" : "other")}-{n}", ["audio"] = new JsonObject { ["title"] = $"{query}, трек {n}", ["performer"] = "Исполнитель", ["duration"] = 180 + n } })).ToArray())
+                ? MusicResult($"slow-{n}", $"{query} - Песня {n}", "Zvuk - MP3 320", 180)
+                : n % 3 == 1 ? MusicResult($"paid-{n}", $"{query} - Песня {n}", "Yandex Music - MP3 320 kbps", 180)
+                : MusicResult($"quick-{n}", $"{query} - Песня {n}", "Vkontakte - MP3", 180))).ToArray())
         };
     }
 
-    // Track 6 stays a stub until its place is taken by the track after 4 seconds; track 7 is refused.
+    private static JsonObject MusicResult(string id, string title, string line, int seconds) => new()
+    {
+        ["@type"] = "inlineQueryResultAudio",
+        ["id"] = id,
+        ["audio"] = new JsonObject { ["title"] = title, ["performer"] = $"{seconds / 60}:{seconds % 60:00} - {line}", ["duration"] = seconds, ["file_name"] = "placeholder.mp3" }
+    };
+
+    // As the real bot does: first a silent stub, then the track or the reason under the stub. Track 7 is refused by the chat.
     private JsonObject SendTrack(long chatId, int topicId, string result)
     {
         if (chatId == ArchivedId || result.EndsWith("-7"))
@@ -151,15 +159,19 @@ internal sealed class DemoTdClient : ITdClient
         System.IO.File.WriteAllBytes(path, Tone((int)id));
         _sent[id] = (chatId, topicId, path);
         _sentTracks.Add(id);
-        if (result.StartsWith("stub"))
-            _stubs.Add(id);
+        _stubs[id] = "";
         _ = Task.Run(async () =>
         {
             await Task.Delay(600);
             UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateMessageSendSucceeded", ["message"] = new JsonObject { ["id"] = id, ["chat_id"] = chatId }, ["old_message_id"] = id }.ToJsonString());
-            await Task.Delay(4000);
+            await Task.Delay(result.StartsWith("slow") ? 5000 : 1000);
             lock (_lock)
-                _stubs.Remove(id);
+            {
+                if (result.StartsWith("paid"))
+                    _stubs[id] = "Сорри, произошла ошибка: Source url unavailable! Subscription required!";
+                else
+                    _stubs.Remove(id);
+            }
         });
         return Message(chatId, id, NameOf(id));
     }
@@ -352,9 +364,12 @@ internal sealed class DemoTdClient : ITdClient
             }
         };
         content["@type"] = TypeOf(id);
-        if (_stubs.Contains(id))
-            content = new() { ["@type"] = "messageText" };
         content["caption"] = new JsonObject { ["text"] = id % 4 == 0 ? $"Подпись к файлу {id}" : "" };
+        if (_stubs.TryGetValue(id, out var reason))
+        {
+            content["audio"]!["file_name"] = "placeholder.mp3";
+            content["caption"] = new JsonObject { ["text"] = reason };
+        }
         return new()
         {
             ["@type"] = "message",

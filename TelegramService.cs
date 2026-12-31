@@ -951,6 +951,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         int height = 0;
         int duration = 0;
         string performerOrTitle = string.Empty;
+        var problem = string.Empty;
         int thumbFileId = 0;
         string? miniThumbBase64 = null;
 
@@ -1019,6 +1020,13 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var performer = ReadString(audio, "performer");
                 var trackTitle = ReadString(audio, "title");
                 performerOrTitle = string.Join(" — ", new[] { performer, trackTitle }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                if (MusicBots.StubProblem(content) is { } stub)
+                {
+                    var isLoading = stub.Length == 0 && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ReadInt(message, "date") < 180;
+                    problem = isLoading ? TelegramMediaItem.BotIsLoading : $"Не загрузился: {(stub.Length > 0 ? stub : "бот так и не прислал трек")}.";
+                    performerOrTitle = trackTitle ?? "";
+                    rawName = $"{(string.IsNullOrWhiteSpace(trackTitle) ? "Трек" : trackTitle)} ({(isLoading ? "загружается" : "не загрузился")}).mp3";
+                }
                 miniThumbBase64 = ReadMiniThumbnail(audio, "album_cover_minithumbnail");
                 thumbFileId = ReadThumbnailFileId(audio, "album_cover_thumbnail");
                 break;
@@ -1109,7 +1117,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
             thumbFileId,
             miniThumbBase64,
             isDownloaded,
-            localPath);
+            localPath,
+            problem);
         return true;
     }
 
@@ -1549,8 +1558,16 @@ internal sealed record TelegramMediaItem(
     int ThumbnailFileId,
     string? MiniThumbnailBase64,
     bool IsDownloaded,
-    string? LocalPath) : IFileListEntry, ISortableFile
+    string? LocalPath,
+    string Problem = "") : IFileListEntry, ISortableFile
 {
+    /// <summary>False for a stub a bot has left instead of a track; <see cref="Problem"/> says why.</summary>
+    public bool IsPlayable => Problem.Length == 0;
+
+    public bool IsStillLoading => Problem == BotIsLoading;
+
+    public const string BotIsLoading = "Бот ещё загружает этот трек.";
+
     public (long, long, int) Key => (ChatId, MessageId, FileId);
 }
 
