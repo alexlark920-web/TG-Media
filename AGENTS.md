@@ -34,7 +34,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 
 ## 4. Project Map
 
-- `TG-Media.csproj` — .NET 10 WinUI 3 (`win-x64`) project referencing `Microsoft.WindowsAppSDK` (2.7.0), `System.Security.Cryptography.ProtectedData` (10.0.0), and `tdlib.native.win-x64` (1.8.71).
+- `TG-Media.csproj` — .NET 10 WinUI 3 (`win-x64`) project referencing `Microsoft.WindowsAppSDK.WinUI` (2.7.0, without the AI parts), `System.Security.Cryptography.ProtectedData` (10.0.0), and `tdlib.native.win-x64` (1.8.71).
 - `TdJsonClient.cs` — P/Invoke wrapper over `tdjson.dll` (`td_json_client_create`/`send`/`receive`/`destroy`), `@extra` request correlation, and update dispatch.
 - `TdlibTopicApi.cs` — Forum topic requests and response parsing (TDLib 1.8.71 schema).
 - `MediaPlayerOverlay.cs`, `TdlibStreamingStream.cs` — Quick Look overlay, audio/video player and streaming from TDLib.
@@ -47,6 +47,8 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, lists of folders and chats. Open pages only through `Navigate`.
 - `TransferList.cs`, `WorkspaceTransfers.cs` — every download, send or delete the user starts goes through `_transfers.Add`, so it can be cancelled and is stopped on closing. `FileSorting.cs` — sort orders and which of them need the whole chat.
 - `WorkspaceFileActions.cs`, `FileActionRules.cs`, `FileClipboard.cs` — actions on selected files. `TelegramMessages.cs`, `TdlibMessageApi.cs` — sending and deleting; call them only after the user confirmed in a dialog.
+- `setup` — Installer, updater and uninstaller in one .NET Framework 4.8 program; the app is appended to it as a zip (`Package.cs`). `tools\release.ps1` builds it.
+- `AppUpdates.cs`, `WorkspaceUpdate.cs` — New versions from the GitHub releases. A release needs the tag `vX.Y.Z` equal to `<Version>` in `TG-Media.csproj` and the asset `TG-Media-Setup.exe`; its checksum is checked against the one from GitHub. Never install without the user's click.
 - `dev\local-helper` — Local model `tg-media-helper` (Ollama, qwen3:8b with a project instruction) and `ask.ps1`. Give it small, closed tasks: draft of a test or a helper from one shown method, English summary of a short diff. Not for: design, WinUI/TDLib calls, Russian texts, anything over 9000 characters. Never apply its answer unread: compare each requested case, build, run the tests. If checking costs more than writing, write it yourself.
 - `dev\DemoTdClient.cs` — Made-up Telegram account for Debug builds (`TEXPLORER_DEMO=1`).
 - `TelegramService.cs` — TDLib authorization state machine, chat/folder/topic discovery, attachment search/pagination, and file download tracking (`updateFile`).

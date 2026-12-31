@@ -234,7 +234,8 @@ internal sealed record ViewPreferences(
     int CacheDays = 0,
     int CacheLimitGb = 0,
     DateTimeOffset? CacheCleanedAt = null,
-    List<string>? FoldedSections = null);
+    List<string>? FoldedSections = null,
+    bool ChecksUpdates = true);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

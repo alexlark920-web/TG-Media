@@ -128,6 +128,7 @@ public sealed partial class MainWindow : Window
         _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
         StartCacheClock(viewPrefs);
         StartOffline();
+        StartUpdates(viewPrefs);
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
@@ -154,12 +155,18 @@ public sealed partial class MainWindow : Window
             ShowConnect();
     }
 
-    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (_isClosing)
             return;
 
         args.Cancel = true;
+        _setupToRun = null; // Closed by hand: the update waits until it is asked for.
+        RequestClose();
+    }
+
+    private async void RequestClose()
+    {
         if (!await ConfirmClosingAsync() || _isClosing)
             return;
         _isClosing = true;
@@ -183,6 +190,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            RunSetup();
             Close();
         }
     }
@@ -323,6 +331,9 @@ public sealed partial class MainWindow : Window
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(0, 10, 0, 0)
         };
+        (_updateButton.Parent as Panel)?.Children.Remove(_updateButton);
+        _updateButton.Style = AccentButtonStyle;
+        foot.Children.Add(_updateButton);
         foot.Children.Add(NavButton("settings", "\uE713", "Настройки", () => Navigate(new NavLocation(NavKind.Settings))));
         Grid.SetRow(foot, 3);
         sidebar.Children.Add(foot);
@@ -2229,7 +2240,10 @@ public sealed partial class MainWindow : Window
         else
             _cacheStatsHost.Children.Add(new TextBlock { Text = "Размер появится после входа в Telegram.", FontSize = 12, Foreground = Brush("#8992A3") });
 
-        // 3. Delete all local data
+        // 3. New versions
+        FillUpdateCard(AddCard("Обновления"), Note);
+
+        // 4. Delete all local data
         panel = AddCard("Данные на этом компьютере");
         panel.Children.Add(Note("Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся."));
         var delete = new Button { Content = "Удалить все данные…", Padding = new Thickness(14, 9, 14, 9) };

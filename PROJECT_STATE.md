@@ -164,11 +164,16 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - Signing out deletes the `offline` folder too. After the first login the app opens "Обзор", no longer "Избранное".
 - A playlist loads page by page while scrolling; whole only when it has been downloaded or the sorting needs it. The queue loads its next tracks itself (`GrowQueueAsync`), also when the page is closed. "Перемешать" chooses from the whole playlist: the list (not the files) is loaded to its end while the music plays.
 - Chats, folders and topics open with one click (`FileListView.OpensOnClick`); files keep click to select, double click to open. Hover colours are `HoverBrush`/`HoverOffBrush` with `Motion.Hover()`; never fade from `Colors.Transparent`, it is a transparent white.
-- The newest Release is `artifacts\step9-next` (built while the copy in `artifacts\step9` was in use); move it to `step9` once that copy is closed.
 - Demo switches: `TEXPLORER_DEMO_OFFLINE=1`, `TEXPLORER_DEMO_TRACK=<seconds>` (a bot adds a track).
 - Not checked: a real account, a real start without internet, forum topics offline, the 5 GB question, low disk space.
 
-Queue, agreed with the user: (1) a GitHub repository, updates from it and an installer in the app's style; public or private is still the user's decision; (2) searching tracks through @murglar_bot from a playlist (inline queries), Zvuk first if the bot shows or lets choose the source.
+### Installer and updates (2026-12-31)
+
+- Installer: `%LOCALAPPDATA%\Programs\TG-Media` by default, no administrator rights, Start menu and desktop shortcuts, entry in "Installed apps". The new version is unpacked next to the old one and swapped at the end, so a failure keeps the old one. Foreign files in the folder stay.
+- Updates: looked for 8 s after the start and every 12 h (can be turned off), downloaded and installed only after a click.
+- Checked: silent install, update over a running copy, removal in a test folder; finding, downloading and starting an update in the demo with a local feed (`TEXPLORER_UPDATE_FEED`, Debug only). Not checked: a clean Windows, the real GitHub release until it is published.
+
+Queue, agreed with the user: (1) searching tracks through @murglar_bot from a playlist (inline queries), Zvuk first if the source can be told; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings.
 
 ## 1. Verified Codebase Snapshot
 
