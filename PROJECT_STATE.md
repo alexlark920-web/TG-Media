@@ -129,6 +129,13 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Verified:** 191 tests, including `getUser` against the real `tdjson.dll`; Release starts with an empty profile and closes; Home, archive, search, settings, delete dialog (cancelled) in the demo through UI Automation, not with mouse and keyboard; light mode, a 900 px window. **Not verified:** a signed-in account, size of downloaded files (the demo has no such answer), sign-in with the new page.
 
+**Automatic cleaning of downloaded files (2026-12-31, owner's request)**
+- Settings, "Downloaded files": every 1, 3, 7 or 30 days and/or when they take more than 1 to 50 GB. Both are off by default; the rules are in `CacheCleaning.cs`, the timer in `WorkspaceCache.cs`, the choice in `view.preferences`.
+- It deletes the same files as the button (`optimizeStorage`), only while the app is open and never while something is played, viewed or transferred. Thumbnails, chat photos and stickers stay but count in the size, so the size rule runs at most once an hour. A document opened in a Windows program is not noticed; if that program locks the file, Windows refuses to delete it.
+- Choosing days counts from that moment; choosing a size leaves five minutes to change it.
+
+**Verified:** 207 tests; in the demo an overdue cleaning, cleaning over the size limit, waiting while the player is open, a 900 px window; Release starts and closes. **Not verified:** real files of a signed-in account.
+
 **Desktop shortcut** `TG-Media.lnk` points to `artifacts\step9\TG-Media.exe`: move it when the build moves.
 
 **Next:** update `publish\win-x64` when the owner says so (the old `TExplorer.exe` would stay there beside the new one).

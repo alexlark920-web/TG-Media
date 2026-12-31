@@ -1345,24 +1345,20 @@ internal sealed partial class TelegramService : IAsyncDisposable
         return await ParseStorageStatsAsync(resp, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Quick and approximate: TDLib does not look at the disk for it.</summary>
+    public async Task<long> GetDownloadedSizeAsync(CancellationToken cancellationToken = default)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        using var doc = JsonDocument.Parse(await SendTdlibAsync("getStorageStatisticsFast", null, linked.Token).ConfigureAwait(false));
+        return CacheCleaning.ReadFilesSize(doc.RootElement) ?? throw new InvalidOperationException("Не удалось посчитать скачанные файлы.");
+    }
+
     public async Task<TelegramStorageStats> OptimizeStorageAsync(CancellationToken cancellationToken = default)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var ct = linked.Token;
 
-        var resp = await SendTdlibAsync("optimizeStorage", new
-        {
-            size = 0L,
-            ttl = 0,
-            count = 0,
-            immunity_delay = 60,
-            file_types = Array.Empty<object>(),
-            chat_ids = Array.Empty<long>(),
-            exclude_chat_ids = Array.Empty<long>(),
-            return_deleted_file_statistics = false,
-            chat_limit = 25
-        }, ct).ConfigureAwait(false);
-
+        var resp = await SendTdlibAsync("optimizeStorage", CacheCleaning.BuildOptimizeStorage(), ct).ConfigureAwait(false);
         return await ParseStorageStatsAsync(resp, ct).ConfigureAwait(false);
     }
 

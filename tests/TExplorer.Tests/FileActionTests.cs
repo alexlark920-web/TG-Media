@@ -83,9 +83,22 @@ public sealed class FileActionTests
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendFile(-100, 7, "C:\\a.txt"));
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendPhoto(-100, 7, "C:\\a.jpg", 640, 480));
         await AssertEveryFieldKnown(client, "forwardMessages", TdlibMessageApi.BuildForward(-100, [5, 6], -200, 7, asCopy: true));
+        await AssertEveryFieldKnown(client, "optimizeStorage", CacheCleaning.BuildOptimizeStorage());
         await AssertEveryFieldKnown(client, "getUser", TdlibChatApi.BuildGetUser(5));
         await AssertEveryFieldKnown(client, "getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(-100, 5));
         await AssertEveryFieldKnown(client, "deleteMessages", TdlibMessageApi.BuildDeleteMessages(-100, [5], true));
+    }
+
+    /// <summary>Before signing in TDLib holds this request back, but a method it does not know is refused at once.</summary>
+    [Fact]
+    public async Task SizeRequestExistsInTheBundledTdlib()
+    {
+        await using var client = new TdJsonClient();
+        client.Start();
+
+        Assert.NotEmpty(await ErrorOf(client, "getStorageStatisticsFaster", []));
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.SendAsync("getStorageStatisticsFast", new JsonObject(), patience.Token));
     }
 
     private static async Task AssertEveryFieldKnown(TdJsonClient client, string method, JsonObject request)

@@ -20,6 +20,7 @@ internal sealed class DemoTdClient : ITdClient
     private static readonly HashSet<long> _sentPhotos = [];
     private readonly object _lock = new();
     private long _lastSentId = 100_000;
+    private long _storage = 3L << 30; // 3 GB of downloaded files; cleaning leaves the thumbnails.
 
     public DemoTdClient(string dataDirectory)
     {
@@ -129,6 +130,9 @@ internal sealed class DemoTdClient : ITdClient
         "loadChats" => Error(404, "No more chats"),
         "getChats" => new() { ["@type"] = "chats", ["chat_ids"] = ChatIds((string?)r["chat_list"]?["@type"]) },
         "getChat" => Chat((long)r["chat_id"]!),
+        "getStorageStatisticsFast" => new() { ["@type"] = "storageStatisticsFast", ["files_size"] = _storage },
+        "getStorageStatistics" => Storage(),
+        "optimizeStorage" => Storage(_storage = 40L << 20),
         "getUser" => new() { ["@type"] = "user", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! == BotId ? "userTypeBot" : "userTypeRegular" } },
         "getSupergroup" => new()
         {
@@ -152,6 +156,14 @@ internal sealed class DemoTdClient : ITdClient
         "cancelDownloadFile" => CancelDownload((int)r["file_id"]!),
         "downloadFile" or "getFile" => Download((int)r["file_id"]!),
         _ => Error(400, "Not available in the demo")
+    };
+
+    private JsonObject Storage(long? _ = null) => new()
+    {
+        ["@type"] = "storageStatistics",
+        ["size"] = _storage,
+        ["count"] = (int)(_storage >> 21),
+        ["by_chat"] = new JsonArray(new JsonObject { ["chat_id"] = ChannelId, ["size"] = _storage / 2, ["count"] = (int)(_storage >> 22) })
     };
 
     private static JsonObject Error(int code, string message) => new() { ["@type"] = "error", ["code"] = code, ["message"] = message };

@@ -125,6 +125,7 @@ public sealed partial class MainWindow : Window
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
         _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
+        StartCacheClock(viewPrefs);
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
@@ -2135,7 +2136,7 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 Title = "Удалить скачанные файлы?",
-                Content = "Копии исчезнут с этого компьютера, кроме открытых в последнюю минуту. В Telegram все файлы останутся, вход тоже.",
+                Content = "Копии исчезнут с этого компьютера, кроме скачанных в последнюю минуту. В Telegram все файлы останутся, вход тоже.",
                 PrimaryButtonText = "Удалить",
                 CloseButtonText = "Отмена",
                 DefaultButton = ContentDialogButton.Close,
@@ -2146,6 +2147,7 @@ public sealed partial class MainWindow : Window
                 await RefreshCacheStatsUiAsync(clean: true);
         };
         panel.Children.Add(cleanCacheBtn);
+        panel.Children.Add(BuildCacheRules());
 
         if (_telegramService is not null && _telegramService.IsReady)
             _ = RefreshCacheStatsUiAsync(clean: false);
@@ -2247,9 +2249,6 @@ public sealed partial class MainWindow : Window
             var stats = clean
                 ? await _telegramService.OptimizeStorageAsync()
                 : await _telegramService.GetStorageStatisticsAsync();
-            if (clean)
-                _thumbFilePathCache.Clear();
-
             _cacheStatsHost.Children.Clear();
             _cacheStatsHost.Children.Add(new TextBlock
             {
@@ -2267,6 +2266,8 @@ public sealed partial class MainWindow : Window
                     Foreground = Brush("#697386")
                 });
             }
+            if (clean)
+                OnCacheCleaned();
         }
         catch
         {
