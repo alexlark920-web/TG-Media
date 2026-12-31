@@ -262,6 +262,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Sleep timer in the player menu: 15, 30, 60 minutes or after the current track (`WorkspaceSleep.cs`); the music fades within six seconds. The timed stop was seen with seconds instead of minutes.
 - "Повторы" in the type filter of a chat (`Duplicates.cs`): loads the whole chat, shows groups of the same files and songs, "Отметить лишние" marks all but the largest (then oldest) copy. Photos count as the same only when Telegram gives them one file id: equal sizes of photos are often chance. Finding and deleting seen in the demo.
 - Mini player above other windows (`WorkspaceMiniPlayer.cs`, player menu): the main window is minimized meanwhile; the arrow, Esc, Alt+F4 or the taskbar button lead back. Seen in the demo; dragging with a real mouse and two monitors are not checked.
+- Even volume (`Loudness.cs`, `AudioFile.cs`, `WorkspaceLoudness.cs`, switch in "Музыка", on by default): a track is measured by ITU-R BS.1770 once its file is complete (the first 10 minutes), the player then goes to -14 LUFS smoothly. The player cannot amplify above full volume, so quiet tracks rise only as far as the user's volume leaves room. The next track is downloaded and measured in advance (up to 60 MB). Results: `loudness.json`. Tests: the EBU tones, WAV, MP3, M4A, FLAC. OGG and Opus are not checked; what Windows cannot read plays at the usual level. Not listened to on real music.
 
 ## 1. Verified Codebase Snapshot
 

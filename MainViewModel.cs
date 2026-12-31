@@ -243,7 +243,8 @@ internal sealed record ViewPreferences(
     List<int>? ModeOrder = null,
     bool ShowsArchive = true,
     string? Language = null,
-    bool PlaysInBackground = false);
+    bool PlaysInBackground = false,
+    bool LevelsVolume = true);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

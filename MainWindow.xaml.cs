@@ -129,6 +129,7 @@ public sealed partial class MainWindow : Window
         _modeOrder = ChatModes.Order(viewPrefs.ModeOrder);
         _showsArchive = viewPrefs.ShowsArchive;
         _playsInBackground = viewPrefs.PlaysInBackground;
+        _levelsVolume = viewPrefs.LevelsVolume;
         _foldedSections = [.. viewPrefs.FoldedSections ?? []];
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);

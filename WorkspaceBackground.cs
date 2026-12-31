@@ -69,6 +69,8 @@ public sealed partial class MainWindow
         void Add(string title, string note, bool isOn, Action<bool> set)
         {
             var toggle = new ToggleSwitch { Header = title, IsOn = isOn, OnContent = Tr("Да"), OffContent = Tr("Нет") };
+            if (panel.Children.Count > 1)
+                toggle.Margin = new Thickness(0, 8, 0, 0); // Further from the note above than from its own.
             AutomationProperties.SetName(toggle, title);
             toggle.Toggled += (_, _) =>
             {
@@ -79,6 +81,13 @@ public sealed partial class MainWindow
             panel.Children.Add(new TextBlock { Text = note, FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap });
         }
         Add(Tr("Играть при закрытом окне"), Tr("Если закрыть окно, пока играет музыка, программа останется значком у часов. Без музыки она закроется как обычно."), _playsInBackground, isOn => _playsInBackground = isOn);
+        Add(Tr("Ровная громкость"), Tr("Треки из разных каналов звучат одинаково громко: слишком громкие становятся тише. Для этого следующий трек скачивается заранее."), _levelsVolume, isOn =>
+        {
+            _levelsVolume = isOn;
+            ApplyVolume();
+            if (isOn && _activeMediaItem is { IsDownloaded: true, LocalPath: { Length: > 0 } path } item && IsAudioItem(item))
+                _ = OnTrackLoadedAsync(item, path);
+        });
         var card = Card();
         card.Child = panel;
         return card;

@@ -838,6 +838,7 @@ public sealed partial class MainWindow
             var player = new MediaPlayer { AutoPlay = true };
             if (isAudio)
             {
+                StartTrackVolume(item);
                 player.Volume = PlayerVolume;
                 player.MediaOpened += (sender, _) =>
                 {
@@ -862,18 +863,26 @@ public sealed partial class MainWindow
                     bufferText.Text = Tr($"Скачан · {FormatSize(item.Size)}");
                 if (bufferBar is not null)
                     bufferBar.Value = 100;
+                if (isAudio)
+                    _ = OnTrackLoadedAsync(item, item.LocalPath);
                 return;
             }
 
             if (bufferText is not null)
                 bufferText.Text = Tr("Загружаем…");
 
+            var isLoaded = false;
             var stream = new TdlibStreamingRandomAccessStream(
                 _telegramService,
                 item.FileId,
                 item.Size,
                 state => DispatcherQueue.TryEnqueue(() =>
                 {
+                    if (isAudio && state.IsDownloadingCompleted && _activeMediaItem?.Key == item.Key && !isLoaded && !string.IsNullOrEmpty(state.LocalPath))
+                    {
+                        isLoaded = true;
+                        _ = OnTrackLoadedAsync(item, state.LocalPath);
+                    }
                     if (_activeMediaItem?.FileId != state.FileId || bufferText is null)
                         return;
 

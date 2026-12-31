@@ -50,6 +50,8 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `setup` — Installer, updater and uninstaller in one .NET Framework 4.8 program; the app is appended to it as a zip (`Package.cs`). `tools\release.ps1` builds it.
 - `Feed.cs`, `TelegramFeed.cs`, `WorkspaceFeed.cs` — Feed mode of a chat and the order of the view modes. Links from posts open only as http(s).
 - `Radio.cs`, `TelegramRadio.cs`, `WorkspaceRadio.cs` — endless music from own and similar channels. Read-only: never joins a channel. What it remembers stays in `radio.json` on this PC.
+- `PlaybackMemory.cs`, `Loudness.cs` keep `playback.json` and `loudness.json` on this PC; signing out deletes both. Set the player volume only through `ApplyVolume` / `PlayerVolume`.
+- `Duplicates.cs` only finds copies; deleting always goes through the confirmed `DeleteFilesAsync`.
 - `Performers.cs`, `WorkspaceTaste.cs` — favourite performers for the radio: the list to choose from and its window.
 - `Artists.cs`, `assets\artists.tsv`, `assets\artist-photos.*` — the list of known artists that comes with the program, with photos and their authors. Built by `tools\artists`, never by hand; photos need a free licence and stay in the list of authors.
 - `NewChannels.cs`, `TelegramChannels.cs`, `WorkspaceChannels.cs` — creating private channels. Only after the user presses "Создать"; never retried automatically.

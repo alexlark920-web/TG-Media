@@ -33,7 +33,6 @@ public sealed partial class MainWindow
     private double _volume = 1;
     private double _playbackRate = 1;
 
-    private double PlayerVolume => _volume;
 
     private sealed record PlayerBarParts(
         Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
@@ -393,8 +392,7 @@ public sealed partial class MainWindow
         volumeSlider.ValueChanged += (_, e) =>
         {
             _volume = e.NewValue / 100;
-            if (_mediaPlayer is not null)
-                _mediaPlayer.Volume = PlayerVolume;
+            ApplyVolume();
             UpdatePlayerButtons();
         };
         var volumeFlyout = new Flyout { Content = volumeSlider };
@@ -510,5 +508,5 @@ public sealed partial class MainWindow
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language, _playsInBackground));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language, _playsInBackground, _levelsVolume));
 }

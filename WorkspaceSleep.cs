@@ -35,13 +35,13 @@ public sealed partial class MainWindow
         // Quietly, not with a jerk that wakes up. The track may change meanwhile, then the next one goes quiet.
         for (var left = 40; left > 0 && IsPlaying; left--)
         {
-            _mediaPlayer!.Volume = PlayerVolume * left / 40;
+            _fade = left / 40.0;
+            ApplyVolume();
             await Task.Delay(150);
         }
-        if (_mediaPlayer is not { } player)
-            return;
-        player.Pause();
-        player.Volume = PlayerVolume;
+        _mediaPlayer?.Pause();
+        _fade = 1;
+        ApplyVolume();
     }
 
     private MenuFlyoutSubItem BuildSleepMenu()
