@@ -86,6 +86,19 @@ internal sealed partial class TelegramService
                                 Log($"{message["id"]} {Short(message["content"]!.ToJsonString())} markup={Short(message["reply_markup"]?.ToJsonString() ?? "none")}");
                         }
                         break;
+                    case "forget": // Only failed stubs of this bot, named by id.
+                        var ids = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).Distinct().ToList();
+                        foreach (var id in ids)
+                        {
+                            using var stub = await GetMessageAsync(saved, id, _lifetime.Token);
+                            var isFailed = stub.RootElement.TryGetProperty("via_bot_user_id", out var via) && via.GetInt64() == botId &&
+                                           MusicBots.StubProblem(stub.RootElement.GetProperty("content")) is { Length: > 0 };
+                            if (!isFailed)
+                                throw new InvalidOperationException($"{id} is not a failed stub, nothing is deleted");
+                        }
+                        await DeleteMessagesAsync(saved, ids, forEveryone: true, _lifetime.Token);
+                        Log($"deleted {ids.Count}");
+                        break;
                     case "download":
                         Log(Short(await SendTdlibAsync("downloadFile", new JsonObject { ["file_id"] = int.Parse(argument), ["priority"] = 16, ["offset"] = 0, ["limit"] = 0, ["synchronous"] = true }, _lifetime.Token)));
                         break;
