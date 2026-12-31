@@ -245,7 +245,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - A chosen performer counts as 4 likes that do not fade; skips still outweigh them. The radio starts with one of them if it finds one, and every other time looks for one of them in a channel (one more `searchChatMessages`).
 - Limit: only channels the radio already knows are searched. Someone who is in none of them does not play.
 - Next, agreed order: look for public channels by the chosen performers; covers (Telegram first, then Cover Art Archive); scrobbling and the Last.fm profile (reading needs a paid Pro of the key owner, said to start on 01.12.2026; terms not read, the site refused); anything that sends track names out is off by default. Spotify Canvas and Apple motion covers: no official access, not planned.
-- Verified: 366 tests; demo: offered once and not after a restart, choosing, taking back, similar ones, search, a typed name, the start from a chosen performer, dark and light, English, a 900x640 window. Not verified: the user's account, the choice while the radio plays, no connection, the Ukrainian texts by a native speaker.
+- Verified: 366 tests; demo: offered once and not after a restart, choosing, taking back, similar ones, search, a typed name, the start from a chosen performer, dark and light, English, a 900x640 window, a change of the choice while the radio plays. Not verified: the user's account, no connection, the Ukrainian texts by a native speaker.
 
 ## 1. Verified Codebase Snapshot
 
