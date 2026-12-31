@@ -96,6 +96,7 @@ public sealed class FileActionTests
         await AssertEveryFieldKnown(client, "forwardMessages", TdlibMessageApi.BuildForward(-100, [5, 6], -200, 7, asCopy: true));
         await AssertEveryFieldKnown(client, "getMessage", TdlibMessageApi.BuildGetMessage(1, 2));
         await AssertEveryFieldKnown(client, "getMessages", TdlibMessageApi.BuildGetMessages(1, [2, 3]));
+        await AssertEveryFieldKnown(client, "getMessageLink", MessageLinks.BuildGet(-100, 2));
         await AssertEveryFieldKnown(client, "optimizeStorage", CacheCleaning.BuildOptimizeStorage());
         await AssertEveryFieldKnown(client, "getUser", TdlibChatApi.BuildGetUser(5));
         await AssertEveryFieldKnown(client, "getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(-100, 5));

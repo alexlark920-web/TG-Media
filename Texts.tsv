@@ -761,3 +761,12 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Играть при закрытом окне	Play when the window is closed	Грати, коли вікно закрите
 Если закрыть окно, пока играет музыка, программа останется значком у часов. Без музыки она закроется как обычно.	If you close the window while music is playing, the program stays as an icon next to the clock. Without music it closes as usual.	Якщо закрити вікно, поки грає музика, програма залишиться значком біля годинника. Без музики вона закриється як зазвичай.
 Закрыть программу	Quit	Закрити програму
+Таймер сна	Sleep timer	Таймер сну
+Музыка остановится после этого трека	The music stops after this track	Музика зупиниться після цього треку
+Музыка остановится в {0}	The music stops at {0}	Музика зупиниться о {0}
+Выключен	Off	Вимкнено
+Через {0} мин	In {0} min	Через {0} хв
+После этого трека	After this track	Після цього треку
+{0}. Нажмите, чтобы отменить	{0}. Click to cancel	{0}. Натисніть, щоб скасувати
+Показать в Telegram	Show in Telegram	Показати в Telegram
+Не удалось открыть сообщение: Telegram не дал на него ссылку.	Could not open the message: Telegram gave no link to it.	Не вдалося відкрити повідомлення: Telegram не дав на нього посилання.

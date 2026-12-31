@@ -76,7 +76,10 @@ public sealed partial class MainWindow
         StopMedia();
         _resumeAt = null;
         if (wasMusic && !_isClosing)
+        {
             SavedPlayback.Forget(PlaybackPath);
+            SetSleep(null);
+        }
         _queue.Clear();
         _queueSource = null;
         _queueTail = null;
@@ -131,7 +134,12 @@ public sealed partial class MainWindow
         if (_mediaPlayer != sender)
             return;
 
-        if (_activeMediaItem is not null && IsAudioItem(_activeMediaItem))
+        if (_sleepsAfterTrack)
+        {
+            SetSleep(null);
+            UpdatePlayerButtons();
+        }
+        else if (_activeMediaItem is not null && IsAudioItem(_activeMediaItem))
             SkipTrack(1, ended: true);
         else if (_quickLookItems is { } items && _quickLookIndex + 1 < items.Count && IsVideoItem(items[_quickLookIndex + 1]))
             StepViewer(1); // A video does not turn into a slide show of photos.
@@ -828,7 +836,7 @@ public sealed partial class MainWindow
             var player = new MediaPlayer { AutoPlay = true };
             if (isAudio)
             {
-                player.Volume = _volume;
+                player.Volume = PlayerVolume;
                 player.MediaOpened += (sender, _) =>
                 {
                     sender.PlaybackSession.PlaybackRate = _playbackRate;

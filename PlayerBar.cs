@@ -33,9 +33,11 @@ public sealed partial class MainWindow
     private double _volume = 1;
     private double _playbackRate = 1;
 
+    private double PlayerVolume => _volume;
+
     private sealed record PlayerBarParts(
         Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
-        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, UIElement Timeline, UIElement MineHost);
+        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, UIElement Timeline, UIElement MineHost, Button Sleep);
 
     private sealed partial class ClockConverter : IValueConverter
     {
@@ -179,16 +181,20 @@ public sealed partial class MainWindow
         }
 
         // Parent is null for an element of a closed viewer, although the viewer still holds it.
-        _barStage?.Children.Remove(_bar.Root);
-        _barStage = stage;
-        _playerHost.Child = null;
+        // From one track to the next the bar stays where it is, or its open menu would close.
         var docked = stage is null;
-        _bar.Root.BorderThickness = new Thickness(docked ? 1 : 0);
-        _bar.Root.Margin = docked ? new Thickness(28, 0, 32, 14) : new Thickness(0);
-        if (docked)
-            _playerHost.Child = _bar.Root;
-        else
-            stage!.Children.Add(_bar.Root);
+        if (!docked || _playerHost.Child is null)
+        {
+            _barStage?.Children.Remove(_bar.Root);
+            _barStage = stage;
+            _playerHost.Child = null;
+            _bar.Root.BorderThickness = new Thickness(docked ? 1 : 0);
+            _bar.Root.Margin = docked ? new Thickness(28, 0, 32, 14) : new Thickness(0);
+            if (docked)
+                _playerHost.Child = _bar.Root;
+            else
+                stage!.Children.Add(_bar.Root);
+        }
 
         var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
         _bar.Title.Text = title;
@@ -218,6 +224,13 @@ public sealed partial class MainWindow
             _bar.Shuffle.Visibility = _bar.Repeat.Visibility = _bar.Cover.Visibility = Visibility.Collapsed;
         _bar.Total.Visibility = _bar.Queue.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
         _bar.Rate.Visibility = _playbackRate == 1 || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        _bar.Sleep.Visibility = !IsSleepSet || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        if (IsSleepSet)
+        {
+            var sleep = Tr($"{SleepText}. Нажмите, чтобы отменить");
+            AutomationProperties.SetName(_bar.Sleep, sleep);
+            ToolTipService.SetToolTip(_bar.Sleep, sleep);
+        }
         // With hardly any room the buttons that every player has come first.
         var isTight = docked && _bar.Root.ActualWidth is > 0 and < 480;
         _bar.Timeline.Visibility = _bar.MineHost.Visibility = _bar.Volume.Visibility = isTight ? Visibility.Collapsed : Visibility.Visible;
@@ -367,6 +380,7 @@ public sealed partial class MainWindow
             FitPlayerBar();
         }
 
+        var sleep = RoundButton("\uE708", Tr("Таймер сна"), () => SetSleep(null));
         var queueList = BuildQueueFlyout();
         var queue = RoundButton("\uE90B", Tr("Очередь"), () => { });
         queue.Flyout = queueList;
@@ -380,7 +394,7 @@ public sealed partial class MainWindow
         {
             _volume = e.NewValue / 100;
             if (_mediaPlayer is not null)
-                _mediaPlayer.Volume = _volume;
+                _mediaPlayer.Volume = PlayerVolume;
             UpdatePlayerButtons();
         };
         var volumeFlyout = new Flyout { Content = volumeSlider };
@@ -393,6 +407,7 @@ public sealed partial class MainWindow
         var mineHost = new Border { Child = mine };
         more.Children.Add(mineHost); // The button itself hides when it has no track.
         more.Children.Add(rate);
+        more.Children.Add(sleep);
         more.Children.Add(queue);
         more.Children.Add(volume);
         more.Children.Add(menu);
@@ -416,7 +431,7 @@ public sealed partial class MainWindow
             Padding = new Thickness(10, 8, 10, 8)
         };
         return new PlayerBarParts(root, row.ColumnDefinitions[1], [cover, text, shuffle, repeat, expand, close],
-            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine, queue, queueList, timeline, mineHost);
+            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine, queue, queueList, timeline, mineHost, sleep);
     }
 
     private void SeekTo(double seconds)

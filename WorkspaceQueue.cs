@@ -214,8 +214,14 @@ public sealed partial class MainWindow
                 speed.Items.Add(entry);
             }
             menu.Items.Add(speed);
+            menu.Items.Add(BuildSleepMenu());
+            menu.Items.Add(new MenuFlyoutSeparator());
             if (item.ChatId != 0)
                 Add("\uE8DE", Tr("Отправить в чат…"), () => ForwardPlaying(item));
+            if (HasLink(item))
+                Add("\uE8A7", Tr("Показать в Telegram"), () => _ = ShowInTelegramAsync(item, _status));
+            if (menu.Items[^1] is MenuFlyoutSeparator)
+                menu.Items.RemoveAt(menu.Items.Count - 1);
         };
         return menu;
     }

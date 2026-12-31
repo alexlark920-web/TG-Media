@@ -4,6 +4,14 @@ namespace TExplorer;
 
 internal sealed partial class TelegramService
 {
+    /// <summary>The address of a message in a channel or a large group.</summary>
+    public async Task<string> GetMessageLinkAsync(long chatId, long messageId, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        using var answer = JsonDocument.Parse(await SendTdlibAsync("getMessageLink", MessageLinks.BuildGet(chatId, messageId), linked.Token).ConfigureAwait(false));
+        return ReadString(answer.RootElement, "link") is { } link && link.StartsWith("https://", StringComparison.Ordinal) ? link : throw new InvalidOperationException("No link");
+    }
+
     /// <summary>The playable files of these messages. Deleted messages and closed chats are left out.</summary>
     public async Task<List<TelegramMediaItem>> GetFilesAsync(long chatId, IReadOnlyList<long> messageIds, CancellationToken cancellationToken)
     {

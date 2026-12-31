@@ -126,9 +126,33 @@ public sealed partial class MainWindow
         if (single is not null && page.Chat is null && FindChat(single.ChatId) is { } source)
             Add(Tr($"Перейти в чат «{source.Title}»"), () => Navigate(new NavLocation(NavKind.Chat, ChatId: source.Id)));
 
+        if (single is not null && HasLink(single))
+            Add(Tr("Показать в Telegram"), () => _ = ShowInTelegramAsync(single, page.Info));
+
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(single is null ? Tr($"Удалить файлы ({items.Count})…") : Tr("Удалить…"), () => _ = DeleteFilesAsync(page, items), "Del");
         return menu;
+    }
+
+    private bool HasLink(TelegramMediaItem item) => MessageLinks.IsSupergroupId(item.ChatId) || FindChat(item.ChatId) is { SupergroupId: not 0 };
+
+    /// <summary>Opens the message of the file in the Telegram app, without one in the browser.</summary>
+    private async Task ShowInTelegramAsync(TelegramMediaItem item, TextBlock info)
+    {
+        if (_telegramService is not { IsReady: true } service)
+            return;
+        try
+        {
+            var link = await service.GetMessageLinkAsync(item.ChatId, item.MessageId, _workspaceLifetime.Token);
+            if (MessageLinks.ForApp(link) is { } app && await Launcher.QueryUriSupportAsync(app, LaunchQuerySupportType.Uri) == LaunchQuerySupportStatus.Available)
+                await Launcher.LaunchUriAsync(app);
+            else
+                await Launcher.LaunchUriAsync(new Uri(link));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or UriFormatException)
+        {
+            info.Text = service.IsOffline ? Tr("Нет связи с Telegram.") : Tr("Не удалось открыть сообщение: Telegram не дал на него ссылку.");
+        }
     }
 
     // ---- Out of Telegram
