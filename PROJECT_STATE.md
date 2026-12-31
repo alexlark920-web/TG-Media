@@ -188,7 +188,9 @@ Queue, agreed with the user: (1) creating private channels from the app, each wi
 ### Feed and order of modes (31.12.2026)
 - Fourth mode of a chat, "Лента": posts with formatted text, links (web addresses only), albums in even rows, files, polls. `Feed.cs` (no WinUI) groups messages and arranges pictures, `TelegramFeed.cs` loads, `WorkspaceFeed.cs` shows. Newest first; older posts load while scrolling; Back returns to the same post. Service messages are left out. The feed needs a connection.
 - The order of modes is kept in `ModeOrder`; the first one is for chats without a choice of their own. It is changed in the settings or by a right click on a tab.
-- Newsfeed of Telegram in TDLib 1.8.71: `getNewsfeed`, `getRecommendedNewsfeed`, `searchRecommendedNewsfeed`, interests, hidden channels. Only if the option `is_newsfeed_available`; with `need_premium_for_newsfeed` only for Premium. Never work around it.
+- Newsfeed of Telegram in TDLib 1.8.71: `getNewsfeed`, `getRecommendedNewsfeed`, `searchRecommendedNewsfeed`, interests, hidden channels. Only if the option `is_newsfeed_available`; with `need_premium_for_newsfeed` only for Premium. Never work around it. Asked twice on 31.12.2026, also 26 s after sign-in: the user's account is Premium, but `is_newsfeed_available` is empty, so Telegram does not offer it to this app yet. Why is not known. Ask again later (`option is_newsfeed_available` in the bot probe).
+- The user wants it for music: posts with tracks from the recommended feed go to the player queue ("radio"). Without the newsfeed: own music channels, `getChatSimilarChats`, and ranking by what the user plays and skips.
+- Not checked: right-click menus of tabs and of files in the feed, dragging a file out of the feed, a real channel with albums and polls.
 
 ## 1. Verified Codebase Snapshot
 
