@@ -1,6 +1,6 @@
 ---
 name: tdlib-core
-description: TDLib P/Invoke transport, startup synchronization, attachment search/pagination, FLOOD_WAIT handling, DPAPI encryption, and graceful shutdown for T-Explorer.
+description: TDLib P/Invoke transport, startup synchronization, attachment search/pagination, FLOOD_WAIT handling, DPAPI encryption, and graceful shutdown for TG-Media.
 ---
 
 # Skill: TDLib Core & Lifecycle (TdJsonClient.cs, TelegramService.cs, MainViewModel.cs)

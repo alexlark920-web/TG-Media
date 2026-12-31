@@ -222,7 +222,7 @@ public sealed partial class MainWindow
     /// <returns>False: stay open.</returns>
     private async Task<bool> ConfirmClosingAsync()
     {
-        if (_photo?.History is { IsUnsaved: true } && !await AskAsync("Закрыть T-Explorer?",
+        if (_photo?.History is { IsUnsaved: true } && !await AskAsync("Закрыть TG-Media?",
                 new TextBlock { Text = "Правки картинки не сохранены и пропадут.", TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
                 "Закрыть", dangerous: true))
             return false;
@@ -234,7 +234,7 @@ public sealed partial class MainWindow
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 460
         };
-        if (!await AskAsync("Закрыть T-Explorer?", text, "Закрыть", dangerous: true))
+        if (!await AskAsync("Закрыть TG-Media?", text, "Закрыть", dangerous: true))
             return false;
         await _transfers.CancelAllAsync(TimeSpan.FromSeconds(5));
         return true;

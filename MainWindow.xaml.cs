@@ -102,7 +102,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Title = "TExplorer — Проводник файлов Telegram";
+        Title = "TG-Media — файлы из Telegram";
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "assets", "app.ico"));
         ExtendsContentIntoTitleBar = true;
         SetWindowSize(1380, 880);
 
@@ -241,7 +242,7 @@ public sealed partial class MainWindow : Window
         };
         titleBar.Children.Add(new TextBlock
         {
-            Text = "TExplorer",
+            Text = "TG-Media",
             FontSize = 12,
             Foreground = Brush("#697386"),
             VerticalAlignment = VerticalAlignment.Center
@@ -420,7 +421,7 @@ public sealed partial class MainWindow : Window
                 var isExpanded = _expandedFolderIds.Contains(folder.Id) || !string.IsNullOrEmpty(filter);
                 var chevron = isExpanded ? "\uE70D" : "\uE76C";
                 var folderKey = $"folder:{folder.Id}";
-                _sourceTreeHost.Children.Add(TreeItemButton(folderKey, "\uE8B7", $"{folder.Title} ({folderChats.Count})", 0,
+                _sourceTreeHost.Children.Add(TreeItemButton(folderKey, FolderIcons.Glyph(folder.IconName), $"{folder.Title} ({folderChats.Count})", 0,
                     () => Navigate(new NavLocation(NavKind.Folder, folder.Id)), chevron, () =>
                     {
                         if (!_expandedFolderIds.Remove(folder.Id))
@@ -747,12 +748,11 @@ public sealed partial class MainWindow : Window
     private FrameworkElement BuildLogo(double width)
     {
         const string folder = "M5,3 H17 A4,4 0 0 1 19.9,4.2 L23.5,8 H43 A5,5 0 0 1 48,13 V34 A5,5 0 0 1 43,39 H5 A5,5 0 0 1 0,34 V8 A5,5 0 0 1 5,3 Z";
-        const string plane = "M16.906,7.224 c.1,-.002 .321,.023 .465,.14 a.506,.506 0 0 1 .171,.325 c.016,.093 .036,.306 .02,.472 -.18,1.898 -.962,6.502 -1.36,8.627 -.168,.9 -.499,1.201 -.82,1.23 -.696,.065 -1.225,-.46 -1.9,-.902 -1.056,-.693 -1.653,-1.124 -2.678,-1.8 -1.185,-.78 -.417,-1.21 .258,-1.91 .177,-.184 3.247,-2.977 3.307,-3.23 .007,-.032 .014,-.15 -.056,-.212 s-.174,-.041 -.249,-.024 c-.106,.024 -1.793,1.14 -5.061,3.345 -.48,.33 -.913,.49 -1.302,.48 -.428,-.008 -1.252,-.241 -1.865,-.44 -.752,-.245 -1.349,-.374 -1.297,-.789 .027,-.216 .325,-.437 .893,-.663 3.498,-1.524 5.83,-2.529 6.998,-3.014 3.332,-1.386 4.025,-1.627 4.476,-1.635 Z";
+        const string plane = "M36,12 L10,21 20,25 Z M36,12 L23,27 30,34 Z M20,25 L23,27 21,32 Z"; // As in assets\app.ico.
         static Geometry Parse(string data) =>
             (Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(Geometry), data);
 
         var planeGeometry = Parse(plane);
-        planeGeometry.Transform = new CompositeTransform { ScaleX = 1.8, ScaleY = 1.8, TranslateX = 3.4, TranslateY = 1 };
         var shape = new GeometryGroup { FillRule = FillRule.EvenOdd };
         shape.Children.Add(Parse(folder));
         shape.Children.Add(planeGeometry);
@@ -762,7 +762,7 @@ public sealed partial class MainWindow : Window
             Width = width,
             Child = new Microsoft.UI.Xaml.Shapes.Path { Data = shape, Fill = ThemeBrush("AccentBrush"), Width = 48, Height = 42 }
         };
-        AutomationProperties.SetName(logo, "TExplorer");
+        AutomationProperties.SetName(logo, "TG-Media");
         return logo;
     }
 
@@ -1020,11 +1020,14 @@ public sealed partial class MainWindow : Window
         toolbar.Children.Add(searchHost);
 
         var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var viewModeBox = BuildViewModeBox();
         toolbar.Children.Add(filters);
         toolbar.SizeChanged += (_, e) =>
         {
             // In a narrow window the search field gets a line of its own instead of disappearing.
             var narrow = e.NewSize.Width < 820;
+            filters.Spacing = narrow ? 6 : 8;
+            viewModeBox.Width = narrow ? 140 : 168;
             Grid.SetColumnSpan(searchHost, narrow ? 2 : 1);
             Grid.SetRow(filters, narrow ? 1 : 0);
             Grid.SetColumn(filters, narrow ? 0 : 1);
@@ -1066,7 +1069,6 @@ public sealed partial class MainWindow : Window
             sortBox.Items.Add(opt);
         filters.Children.Add(sortBox);
 
-        var viewModeBox = BuildViewModeBox();
         filters.Children.Add(viewModeBox);
         var sendBtn = new Button
         {
@@ -1121,9 +1123,17 @@ public sealed partial class MainWindow : Window
         var loadMoreBtn = new Button { Content = "Загрузить ещё", Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
         var exportBtn = new Button { Content = "Сохранить в папку…", Style = AccentButtonStyle, Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
         statusButtons.Children.Add(loadMoreBtn);
+        var forwardBtn = new Button { Content = "Отправить в чат…", Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        statusButtons.Children.Add(forwardBtn);
         statusButtons.Children.Add(exportBtn);
         Grid.SetColumn(statusButtons, 2);
         statusBar.Children.Add(statusButtons);
+        statusBar.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 760;
+            forwardBtn.Content = narrow ? "Отправить…" : "Отправить в чат…";
+            exportBtn.Content = narrow ? "Сохранить…" : "Сохранить в папку…";
+        };
         AddRow(statusBar, GridLength.Auto);
 
         long nextFromMessageId = 0;
@@ -1149,7 +1159,7 @@ public sealed partial class MainWindow : Window
             selectionLabel.Text = count == 0
                 ? string.Empty
                 : $"Выбрано: {count} · {FormatSize(_selectedItems.Values.Sum(x => Math.Max(0, x.Size)))}";
-            exportBtn.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            exportBtn.Visibility = forwardBtn.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
             if (headerCheck is not null)
                 headerCheck.IsChecked = count == 0 ? false : count == fileList.Items.Count ? true : null;
         }
@@ -1741,6 +1751,7 @@ public sealed partial class MainWindow : Window
             modeTabs.SelectionChanged += index => SetChatMode((ChatMode)index);
         ApplyChatMode();
 
+        forwardBtn.Click += (_, _) => _ = ForwardFilesAsync(page, SelectedFiles());
         exportBtn.Click += (_, _) => _ = ExportFilesAsync(SelectedFiles());
         loadMoreBtn.Click += (_, _) =>
         {
@@ -2264,7 +2275,7 @@ public sealed partial class MainWindow : Window
                     ResetQrUiState();
                     _vm.DeleteLocalData();
                     _status.Text = "Не подключено";
-                    result.Text = "Все локальные данные TExplorer удалены.";
+                    result.Text = "Все локальные данные TG-Media удалены.";
                 }
                 catch
                 {

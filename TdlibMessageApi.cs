@@ -6,6 +6,15 @@ namespace TExplorer;
 /// <summary>A message TDLib has accepted for sending. Its id is temporary until the file is on the server.</summary>
 internal sealed record PendingMessage(long ChatId, long MessageId, int FileId);
 
+/// <summary>How a message may go to another chat: with its source shown, or as a copy without it.</summary>
+[Flags]
+internal enum ForwardRights
+{
+    None = 0,
+    Forward = 1,
+    Copy = 2
+}
+
 /// <summary>
 /// Requests that send files and delete messages, in the TDLib 1.8.71 schema. TDLib ignores unknown fields:
 /// the file belongs inside a nested <c>inputDocument</c>, and a file put directly into <c>document</c> is lost silently.
@@ -53,6 +62,35 @@ internal static class TdlibMessageApi
         ["chat_id"] = chatId,
         ["message_id"] = messageId
     };
+
+    /// <summary>Sends messages of one chat to another. Telegram does it on the server, files are not downloaded.</summary>
+    /// <param name="messageIds">At most 100, in increasing order: see <see cref="PartsToForward"/>.</param>
+    /// <param name="asCopy">True hides where the messages come from.</param>
+    public static JsonObject BuildForward(long fromChatId, IEnumerable<long> messageIds, long toChatId, int toTopicId, bool asCopy) => new()
+    {
+        ["chat_id"] = toChatId,
+        ["topic_id"] = TdlibTopicApi.BuildTopic(toTopicId),
+        ["from_chat_id"] = fromChatId,
+        ["message_ids"] = new JsonArray(messageIds.Select(id => (JsonNode)id).ToArray()),
+        ["send_copy"] = asCopy
+    };
+
+    public static IEnumerable<long[]> PartsToForward(IEnumerable<long> messageIds) => messageIds.Distinct().Order().Chunk(100);
+
+    public static ForwardRights ParseForwardRights(JsonElement properties)
+    {
+        bool Flag(string name) => properties.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+        return (Flag("can_be_forwarded") ? ForwardRights.Forward : 0) | (Flag("can_be_copied") ? ForwardRights.Copy : 0);
+    }
+
+    /// <summary>The answer has null in place of every message that could not be sent.</summary>
+    public static (IReadOnlyList<PendingMessage> Messages, int Refused) ParseForwarded(JsonElement answer)
+    {
+        if (!answer.TryGetProperty("messages", out var list) || list.ValueKind != JsonValueKind.Array)
+            return ([], 0);
+        var messages = list.EnumerateArray().Where(m => m.ValueKind == JsonValueKind.Object).Select(ParseSentFile).OfType<PendingMessage>().ToList();
+        return (messages, list.GetArrayLength() - messages.Count);
+    }
 
     /// <param name="forEveryone">False removes the messages only from this account.</param>
     public static JsonObject BuildDeleteMessages(long chatId, IEnumerable<long> messageIds, bool forEveryone) => new()

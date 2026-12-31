@@ -30,7 +30,6 @@ public sealed partial class MainWindow
         ("SystemFillColorAttentionBrush", UIColorType.AccentDark1, UIColorType.AccentLight2)
     ];
 
-    private readonly Dictionary<bool, Windows.UI.Color> _dialogColors = [];
     private Storyboard? _recolor;
     private Action? _finishRecolor;
 
@@ -159,8 +158,10 @@ public sealed partial class MainWindow
                     : ToColor(_colorTheme.Accent(dark));
             if (brushes.TryGetValue("SolidBackgroundFillColorBaseBrush", out var back) && back is SolidColorBrush dialog)
             {
-                _dialogColors.TryAdd(dark, dialog.Color);
-                dialog.Color = _colorTheme.Surface("CanvasBrush", dark) is { } canvas ? ToColor(canvas) : _dialogColors[dark];
+                // Not the colour the brush came with: WinUI fills both modes with the colour of the mode Windows is in.
+                dialog.Color = _colorTheme.Surface("CanvasBrush", dark) is { } canvas
+                    ? ToColor(canvas)
+                    : dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3);
             }
         }
     }

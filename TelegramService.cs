@@ -96,7 +96,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                     {
                         var isChannel = sg.TryGetProperty("is_channel", out var chEl) && chEl.GetBoolean();
                         var isForum = sg.TryGetProperty("is_forum", out var fmEl) && fmEl.GetBoolean();
-                        _supergroupMeta[sgId] = new SupergroupMeta(isChannel, isForum);
+                        _supergroupMeta[sgId] = new SupergroupMeta(isChannel, isForum, TdlibChatApi.CanPost(sg));
                     }
                     break;
 
@@ -578,6 +578,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
         var isSavedMessages = false;
         var isForum = false;
+        var canPost = true;
         long supergroupId = 0;
         var category = isArchive ? ChatCategory.Archive : ChatCategory.PrivateOrBot;
 
@@ -612,6 +613,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                     {
                         var meta = await GetSupergroupMetaAsync(supergroupId, ct).ConfigureAwait(false);
                         isForum = meta.IsForum;
+                        canPost = meta.CanPost;
                         if (!isArchive)
                             category = meta.IsChannel ? ChatCategory.Channel : ChatCategory.GroupOrForum;
                     }
@@ -621,7 +623,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
         var title = isSavedMessages ? "Избранное" : rawTitle;
         _chatTitleCache[chatId] = title;
-        var chat = new TelegramChat(chatId, title, category, isSavedMessages, isForum, supergroupId, unreadCount);
+        var (photoFileId, miniPhoto) = TdlibChatApi.ReadPhoto(root);
+        var chat = new TelegramChat(chatId, title, category, isSavedMessages, isForum, supergroupId, unreadCount, photoFileId, miniPhoto, canPost);
         _chatCache[chatId] = chat;
         return chat;
     }
@@ -636,7 +639,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var root = doc.RootElement;
         var isChannel = root.TryGetProperty("is_channel", out var chEl) && chEl.GetBoolean();
         var isForum = root.TryGetProperty("is_forum", out var fmEl) && fmEl.GetBoolean();
-        var meta = new SupergroupMeta(isChannel, isForum);
+        var meta = new SupergroupMeta(isChannel, isForum, TdlibChatApi.CanPost(root));
         _supergroupMeta[supergroupId] = meta;
         return meta;
     }
@@ -1392,7 +1395,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         _refreshLock.Dispose();
     }
 
-    private readonly record struct SupergroupMeta(bool IsChannel, bool IsForum);
+    private readonly record struct SupergroupMeta(bool IsChannel, bool IsForum, bool CanPost);
 
     private sealed class DownloadOperation
     {
@@ -1424,7 +1427,10 @@ internal sealed record TelegramChat(
     bool IsSavedMessages = false,
     bool IsForum = false,
     long SupergroupId = 0,
-    int UnreadCount = 0);
+    int UnreadCount = 0,
+    int PhotoFileId = 0,
+    string? MiniPhoto = null,
+    bool CanPost = true);
 
 internal sealed record TelegramSourceTree(
     IReadOnlyList<TelegramChat> MainChats,

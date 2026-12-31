@@ -74,6 +74,54 @@ internal sealed partial class TelegramService
         }
     }
 
+    public async Task<ForwardRights> GetForwardRightsAsync(long chatId, long messageId, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        using var response = JsonDocument.Parse(await SendTdlibAsync(
+            "getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(chatId, messageId), linked.Token).ConfigureAwait(false));
+        return TdlibMessageApi.ParseForwardRights(response.RootElement);
+    }
+
+    /// <summary>Sends up to 100 messages of one chat to another and waits until they are there. Cancelling takes back those that are not.</summary>
+    public async Task<(int Sent, int Failed, string? Reason, bool Stopped)> ForwardMessagesAsync(
+        long fromChatId, IReadOnlyList<long> messageIds, long toChatId, int toTopicId, bool asCopy, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        linked.Token.ThrowIfCancellationRequested();
+
+        // Not cancellable: once TDLib has the request, only its answer tells which messages to take back.
+        using var response = JsonDocument.Parse(await SendTdlibAsync(
+            "forwardMessages", TdlibMessageApi.BuildForward(fromChatId, messageIds, toChatId, toTopicId, asCopy), _lifetime.Token).ConfigureAwait(false));
+        if (IsError(response.RootElement, out var error))
+            throw new InvalidOperationException(TdlibMessageApi.DescribeSendError(error));
+
+        var (messages, refused) = TdlibMessageApi.ParseForwarded(response.RootElement);
+        // The final updates may already have come.
+        var sends = messages.Select(m => (Message: m, Completion: _sends.GetOrAdd((m.ChatId, m.MessageId), _ => NewSend()))).ToList();
+        var stopped = false;
+        try
+        {
+            await Task.WhenAll(sends.Select(s => s.Completion.Task)).WaitAsync(linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested)
+        {
+            stopped = true;
+        }
+        finally
+        {
+            foreach (var (message, _) in sends)
+                _sends.TryRemove((message.ChatId, message.MessageId), out _);
+        }
+
+        // Unsent messages must not stay in the chat: the user has been told that they did not go.
+        var sent = sends.Count(s => s.Completion.Task is { IsCompletedSuccessfully: true, Result: null });
+        var left = sends.Where(s => s.Completion.Task is not { IsCompletedSuccessfully: true, Result: null }).Select(s => s.Message.MessageId).ToList();
+        if (left.Count > 0)
+            await _client.SendAsync("deleteMessages", TdlibMessageApi.BuildDeleteMessages(toChatId, left, true), _lifetime.Token).ConfigureAwait(false);
+        var reason = sends.Where(s => s.Completion.Task.IsCompletedSuccessfully).Select(s => s.Completion.Task.Result).FirstOrDefault(r => r is not null);
+        return (sent, left.Count + refused, reason, stopped);
+    }
+
     private static TaskCompletionSource<string?> NewSend() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private void HandleSendResult(JsonElement update)

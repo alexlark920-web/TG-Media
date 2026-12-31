@@ -1,4 +1,4 @@
-# TExplorer
+# TG-Media
 
 Нативный облачный файловый проводник поверх Telegram для Windows 11 (WinUI 3 / Windows App SDK 2.7 + .NET 10 + TDLib 1.8.71).
 
@@ -20,7 +20,7 @@
 ```powershell
 $dotnet = Join-Path $env:LOCALAPPDATA 'Programs\dotnet\dotnet.exe'
 if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
-& $dotnet publish .\TExplorer.csproj -c Release -r win-x64 --self-contained true -o .\publish\win-x64
+& $dotnet publish .\TG-Media.csproj -c Release -r win-x64 --self-contained true -o .\publish\win-x64
 ```
 
-После сборки запустите `publish\win-x64\TExplorer.exe` (не перемещайте `.exe` отдельно от остальных файлов в папке `publish\win-x64`).
+После сборки запустите `publish\win-x64\TG-Media.exe` (не перемещайте `.exe` отдельно от остальных файлов в папке `publish\win-x64`).

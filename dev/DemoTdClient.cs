@@ -10,7 +10,7 @@ namespace TExplorer;
 /// </summary>
 internal sealed class DemoTdClient : ITdClient
 {
-    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4;
+    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4, PersonId = 6, NewsId = -1003;
     private const int UnavailableFileId = 5;
 
     private readonly string _files;
@@ -35,7 +35,7 @@ internal sealed class DemoTdClient : ITdClient
 
     public void Start() => Task.Run(() =>
     {
-        UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"name":{"text":{"text":"Работа"}}}]}""");
+        UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"icon":{"name":"Work"},"name":{"text":{"text":"Работа"}}},{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}}]}""");
         UpdateReceived?.Invoke("""{"@type":"updateAuthorizationState","authorization_state":{"@type":"authorizationStateReady"}}""");
     });
 
@@ -86,6 +86,23 @@ internal sealed class DemoTdClient : ITdClient
         return Message(chatId, id, NameOf(id));
     }
 
+    private JsonObject Forward(long toChat, int topicId, JsonArray ids)
+    {
+        if (toChat == ArchivedId)
+            return Error(400, "Have no write access to the chat");
+        var folder = Directory.CreateDirectory(Path.Combine(_files, "forwarded")).FullName;
+        return new()
+        {
+            ["@type"] = "messages",
+            ["messages"] = new JsonArray(ids.Select(id =>
+            {
+                var path = Path.Combine(folder, NameOf((long)id!));
+                System.IO.File.WriteAllBytes(path, TypeOf((long)id!) == "messagePhoto" ? Picture((int)(long)id!) : "demo"u8.ToArray());
+                return (JsonNode)Send(toChat, topicId, path, TypeOf((long)id!) == "messagePhoto");
+            }).ToArray())
+        };
+    }
+
     private JsonObject Delete(long chatId, JsonArray ids)
     {
         foreach (var id in ids)
@@ -97,6 +114,8 @@ internal sealed class DemoTdClient : ITdClient
     private static JsonObject Properties(long chatId, long id) => new()
     {
         ["@type"] = "messageProperties",
+        ["can_be_forwarded"] = !(chatId == ChannelId && id % 10 == 0),
+        ["can_be_copied"] = !(chatId == ChannelId && id % 10 == 0),
         ["can_be_deleted_only_for_self"] = chatId > 0,
         ["can_be_deleted_for_all_users"] = chatId != SavedId && !(chatId == ChannelId && id % 10 == 0)
     };
@@ -113,7 +132,8 @@ internal sealed class DemoTdClient : ITdClient
         "getSupergroup" => new()
         {
             ["@type"] = "supergroup",
-            ["is_channel"] = (long)r["supergroup_id"]! == -ChannelId,
+            ["is_channel"] = (long)r["supergroup_id"]! is -ChannelId or -NewsId,
+            ["status"] = new JsonObject { ["@type"] = (long)r["supergroup_id"]! == -NewsId ? "chatMemberStatusMember" : "chatMemberStatusCreator" },
             ["is_forum"] = (long)r["supergroup_id"]! == -ForumId
         },
         "getForumTopics" => Topics(),
@@ -124,6 +144,7 @@ internal sealed class DemoTdClient : ITdClient
         "sendMessage" => Send((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0,
             (string?)r["input_message_content"]!["document"]?["document"]!["path"] ?? (string)r["input_message_content"]!["photo"]!["photo"]!["path"]!,
             (string)r["input_message_content"]!["@type"]! == "inputMessagePhoto"),
+        "forwardMessages" => Forward((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, r["message_ids"]!.AsArray()),
         "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
         "getMessageProperties" => Properties((long)r["chat_id"]!, (long)r["message_id"]!),
         "downloadFile" when (int)r["file_id"]! is > 300 and < 50_000 && !_downloaded.Contains((int)r["file_id"]!) => DownloadSlowly((int)r["file_id"]!),
@@ -136,7 +157,7 @@ internal sealed class DemoTdClient : ITdClient
 
     private static JsonArray ChatIds(string? list) => list switch
     {
-        "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId],
+        "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId, PersonId, NewsId],
         "chatListFolder" => [ForumId, ChannelId],
         "chatListArchive" => [ArchivedId],
         _ => []
@@ -146,10 +167,11 @@ internal sealed class DemoTdClient : ITdClient
     {
         ["@type"] = "chat",
         ["id"] = id,
-        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", ArchivedId => "Старый проект", _ => "Demo" },
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", _ => "Demo" },
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
-            : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id }
+            : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id },
+        ["photo"] = id is ForumId or PersonId ? new JsonObject { ["small"] = new JsonObject { ["id"] = (int)(60_000 + Math.Abs(id)) } } : null
     };
 
     private static JsonObject Topics() => new()

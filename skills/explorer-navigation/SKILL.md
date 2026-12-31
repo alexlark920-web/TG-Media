@@ -1,6 +1,6 @@
 ---
 name: explorer-navigation
-description: WinUI 3 cloud file-explorer navigation architecture for T-Explorer: source tree, Telegram chat folders, channels, groups, archive, forum topics as subfolders, breadcrumbs, and table/grid views.
+description: WinUI 3 cloud file-explorer navigation architecture for TG-Media: source tree, Telegram chat folders, channels, groups, archive, forum topics as subfolders, breadcrumbs, and table/grid views.
 ---
 
 # Skill: Explorer Navigation & Hierarchy (MainWindow.xaml.cs, TelegramService.cs)

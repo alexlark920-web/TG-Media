@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     private bool _archiveExpanded;
 
     /// <summary>A folder or chat shown as an item of a list.</summary>
-    private sealed record SourceEntry(NavLocation Location, string Name, string Kind, string Glyph) : IFileListEntry
+    private sealed record SourceEntry(NavLocation Location, string Name, string Kind, string Glyph, TelegramChat? Chat = null) : IFileListEntry
     {
         public (long, long, int) Key => (((long)Location.Kind << 32) | (uint)Location.FolderId, Location.ChatId, Location.TopicId);
     }
@@ -208,6 +208,7 @@ public sealed partial class MainWindow
         var workBar = BuildWorkBar();
         Grid.SetColumn(workBar, 2);
         bar.Children.Add(workBar);
+        bar.SizeChanged += (_, e) => _workText.MaxWidth = Math.Clamp(e.NewSize.Width - 370, 100, 380); // The buttons beside it must stay reachable.
         return bar;
     }
 
@@ -346,7 +347,7 @@ public sealed partial class MainWindow
 
         SourceEntry Entry(TelegramChat chat) => new(
             new NavLocation(NavKind.Chat, location.FolderId, chat.Id, FromArchive: location.Kind == NavKind.Archive),
-            chat.Title, KindOf(chat), GlyphOf(chat));
+            chat.Title, KindOf(chat), GlyphOf(chat), chat);
 
         switch (location.Kind)
         {
@@ -361,7 +362,7 @@ public sealed partial class MainWindow
         if (_telegramService?.SavedMessagesChatId is long savedId && FindChat(savedId) is { } saved)
             entries.Add(Entry(saved));
         entries.AddRange(_sourceTree.Folders.Select(f =>
-            new SourceEntry(new NavLocation(NavKind.Folder, f.Id), f.Title, $"Папка · {CountOf(f.IncludedChatIds.Count)}", "\uE8B7")));
+            new SourceEntry(new NavLocation(NavKind.Folder, f.Id), f.Title, $"Папка · {CountOf(f.IncludedChatIds.Count)}", FolderIcons.Glyph(f.IconName))));
         if (_sourceTree.ArchiveChats.Count > 0)
             entries.Add(new SourceEntry(new NavLocation(NavKind.Archive), "Архив", $"Папка · {CountOf(_sourceTree.ArchiveChats.Count)}", "\uE7B8"));
         entries.AddRange(_sourceTree.MainChats
@@ -487,12 +488,22 @@ public sealed partial class MainWindow
 
     private FileListAppearance SourceAppearance()
     {
+        // Folders and chats take the same room, so names stay in one line.
+        FrameworkElement Picture(SourceEntry entry, double size)
+        {
+            if (entry.Chat is not null)
+                return BuildAvatar(entry.Chat, size);
+            var icon = Icon(entry.Glyph, Math.Round(size * 0.65), ThemeBrush("AccentBrush"));
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            return new Border { Width = size, Height = size, Child = icon };
+        }
+
         UIElement Row(SourceEntry entry, double iconSize, bool twoLines)
         {
             var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(38, 0, 8, 0) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(Icon(entry.Glyph, iconSize, ThemeBrush("AccentBrush")));
+            row.Children.Add(Picture(entry, iconSize));
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(Name(entry));
             if (twoLines)
@@ -508,7 +519,7 @@ public sealed partial class MainWindow
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
-            row.Children.Add(Row(entry, 18, twoLines: false));
+            row.Children.Add(Row(entry, 30, twoLines: false));
             var kind = Kind(entry);
             Grid.SetColumn(kind, 1);
             row.Children.Add(kind);
@@ -518,7 +529,7 @@ public sealed partial class MainWindow
         UIElement Card(SourceEntry entry)
         {
             var card = new StackPanel { Spacing = 6, Padding = new Thickness(10), VerticalAlignment = VerticalAlignment.Center };
-            var icon = Icon(entry.Glyph, 40, ThemeBrush("AccentBrush"));
+            var icon = Picture(entry, 60);
             icon.Margin = new Thickness(0, 0, 0, 6);
             card.Children.Add(icon);
             foreach (var line in new[] { Name(entry), Kind(entry) })
@@ -543,8 +554,8 @@ public sealed partial class MainWindow
 
         return _viewMode switch
         {
-            ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, e => Row((SourceEntry)e, 15, twoLines: false)),
-            ExplorerViewMode.Tiles => new(280, 60, 6, VerticalAlignment.Center, e => Row((SourceEntry)e, 24, twoLines: true)),
+            ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, e => Row((SourceEntry)e, 24, twoLines: false)),
+            ExplorerViewMode.Tiles => new(280, 60, 6, VerticalAlignment.Center, e => Row((SourceEntry)e, 44, twoLines: true)),
             ExplorerViewMode.Grid => new(180, 140, 8, VerticalAlignment.Top, e => Card((SourceEntry)e)),
             _ => new(0, 44, 2, VerticalAlignment.Center, e => TableRow((SourceEntry)e))
         };

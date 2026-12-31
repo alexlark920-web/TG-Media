@@ -1,8 +1,8 @@
-# AGENTS.md — T-Explorer Engineering Contract
+# AGENTS.md — TG-Media Engineering Contract
 
 ## 1. Role & Engineering Bar
 
-You are acting as **Principal Windows & TDLib Systems Architect** building **T-Explorer** — a native desktop cloud file explorer for Windows 11 on top of Telegram (WinUI 3 / Windows App SDK 2.7 + .NET 10 + TDLib). Every decision must meet the engineering bar of a flagship Telegram desktop utility:
+You are acting as **Principal Windows & TDLib Systems Architect** building **TG-Media** — a native desktop cloud file explorer for Windows 11 on top of Telegram (WinUI 3 / Windows App SDK 2.7 + .NET 10 + TDLib). Every decision must meet the engineering bar of a flagship Telegram desktop utility:
 
 - **Zero UI-thread blocking:** All TDLib calls, JSON parsing, encryption, and file I/O run asynchronously off the DispatcherQueue.
 - **Uncompromising nativeness:** Pure WinUI 3 + direct P/Invoke (`LibraryImport("tdjson")`). No Electron, WebView wrappers, or heavy external ORMs.
@@ -22,7 +22,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 
 ## 3. Architectural Invariants (Non-Negotiable)
 
-1. **Product Identity:** T-Explorer is a **cloud file explorer** over Telegram ("Избранное", channels, groups, forum topics, folders), NOT a chat messenger. Navigation, layout, and actions follow file-manager semantics (hierarchy, breadcrumbs, columns: Name / Type / Size / Date, multi-select, batch export, Drag & Drop).
+1. **Product Identity:** TG-Media is a **cloud file explorer** over Telegram ("Избранное", channels, groups, forum topics, folders), NOT a chat messenger. Navigation, layout, and actions follow file-manager semantics (hierarchy, breadcrumbs, columns: Name / Type / Size / Date, multi-select, batch export, Drag & Drop).
 2. **Startup Ordering:** `TdJsonClient` must never lose initial `updateAuthorizationState` (`authorizationStateWaitTdlibParameters`). Either start `ReceiveLoopAsync` explicitly via `Start()` after subscribing to `UpdateReceived`, or buffer updates in a thread-safe queue until `Start()` is invoked.
 3. **Attachment Querying:** Do not scan empty text posts via `getChatHistory` when browsing files. Use `searchChatMessages` with explicit `searchMessagesFilter*` types, proper `from_message_id` cursor progression without boundary duplicates, and `topic_id` (`messageTopicForum`) when inside a forum topic. TDLib silently ignores unknown fields: cover every new request with a contract test against the bundled `tdjson.dll`.
 4. **Rate Limits (`FLOOD_WAIT`):** Never use tight retry loops or fixed sleep guesses. Parse `retry_after` from TDLib error responses (429 / `FLOOD_WAIT`) and delay asynchronously with cancellation support.
@@ -34,7 +34,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 
 ## 4. Project Map
 
-- `TExplorer.csproj` — .NET 10 WinUI 3 (`win-x64`) project referencing `Microsoft.WindowsAppSDK` (2.7.0), `System.Security.Cryptography.ProtectedData` (10.0.0), and `tdlib.native.win-x64` (1.8.71).
+- `TG-Media.csproj` — .NET 10 WinUI 3 (`win-x64`) project referencing `Microsoft.WindowsAppSDK` (2.7.0), `System.Security.Cryptography.ProtectedData` (10.0.0), and `tdlib.native.win-x64` (1.8.71).
 - `TdJsonClient.cs` — P/Invoke wrapper over `tdjson.dll` (`td_json_client_create`/`send`/`receive`/`destroy`), `@extra` request correlation, and update dispatch.
 - `TdlibTopicApi.cs` — Forum topic requests and response parsing (TDLib 1.8.71 schema).
 - `MediaPlayerOverlay.cs`, `TdlibStreamingStream.cs` — Quick Look overlay, audio/video player and streaming from TDLib.
@@ -42,6 +42,8 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `FileListView.cs`, `FileSelection.cs`, `FileGridGeometry.cs`, `MediaTypeRules.cs` — File list of every view mode, its selection and layout logic.
 - `ChatModes.cs`, `PlayQueue.cs`, `PlayerBar.cs` — Files / Gallery / Playlist modes, order of tracks, the player at the bottom. Never give music to `MediaPlayerElement` and never dispose a `MediaPlayer` at once (`DisposeLater`): both crash the process.
 - `PhotoViewer.cs`, `PictureStage.cs`, `PictureEdit.cs` — Photo viewer and editor. Edits are a `PictureState` in pixels of the original; the stage only shows it and `PictureRenderer` applies it. The file from Telegram is never written to.
+- `TdlibChatApi.cs`, `ChatPhotosAndForwarding.cs`, `FolderIcons.cs` — Chat photos and initials, the dialog that picks a recipient, icons of Telegram folders. Forward only after the user chose the chat and pressed Send.
+- `assets\app.ico`, `assets\make-icon.ps1` — App icon and the script that draws it.
 - `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, lists of folders and chats. Open pages only through `Navigate`.
 - `TransferList.cs`, `WorkspaceTransfers.cs` — every download, send or delete the user starts goes through `_transfers.Add`, so it can be cancelled and is stopped on closing. `FileSorting.cs` — sort orders and which of them need the whole chat.
 - `WorkspaceFileActions.cs`, `FileActionRules.cs`, `FileClipboard.cs` — actions on selected files. `TelegramMessages.cs`, `TdlibMessageApi.cs` — sending and deleting; call them only after the user confirmed in a dialog.

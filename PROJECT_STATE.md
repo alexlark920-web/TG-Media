@@ -1,13 +1,13 @@
-# PROJECT_STATE.md — T-Explorer Live Status
+# PROJECT_STATE.md — TG-Media Live Status
 
-Last verified against project files: **2026-12-31 (Step 8: colour themes, pills, animations)**
+Last verified against project files: **2026-12-31 (Step 9: chat photos, sending to another chat, new name)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
 Branch `feature/explorer-foundation`. `publish\win-x64` is still the 2026-12-26 01:32 build and is older than the sources; do not overwrite it without the owner's request. Test builds go to `artifacts\`.
 
 Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotnet.exe"`):
-- Build: `& $dn build TExplorer.csproj -c Release -r win-x64`
+- Build: `& $dn build TG-Media.csproj -c Release -r win-x64`
 - Tests: `& $dn test tests\TExplorer.Tests\TExplorer.Tests.csproj`
 - Run without touching the real session: set `$env:TEXPLORER_DATA_DIR` to an empty folder before starting the exe.
 - Run with made-up chats and files: a Debug build with `$env:TEXPLORER_DEMO = '1'` and `TEXPLORER_DATA_DIR` set (`dev\DemoTdClient.cs`, not compiled into Release).
@@ -109,12 +109,25 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 8 not verified:** a signed-in account, Telegram and Graphite themes in the window (contrast tests only), animations switched off in Windows, high contrast, live accent change in Windows, the list of transfers in the new style, slow computers.
 
-**Next:** nothing is queued.
+**Step 9 changes (2026-12-31)**
+- The app is called TG-Media: `TG-Media.csproj`, `TG-Media.exe`, window titles, notes. Kept on purpose: the namespace `TExplorer`, the tests folder, the `TEXPLORER_*` variables and the data folder `%LOCALAPPDATA%\TExplorer` (the login is there).
+- Chats show their photo in every view, or initials on a colour (`TdlibChatApi.cs`, `ChatPhotosAndForwarding.cs`). Telegram folders show their Telegram icon in the sidebar and in lists (`FolderIcons.cs`).
+- "Send to chat" in the file menu and the status bar: TDLib forwards on the server, nothing is downloaded. The dialog has search, photos, topics of a forum, "show where it came from" (off by default) and says who will see the files and how many cannot be forwarded. Chats where the user may not post are not offered.
+- App icon: a folder with a paper plane (`assets\app.ico`, drawn by `assets\make-icon.ps1`).
+- Fixed: in light mode on a dark Windows the strip behind the dialog buttons was black with the theme "as in Windows"; at 900 px the last buttons at the top and bottom were cut off.
+
+**Step 9 verified:** 188 tests, including the fields of `forwardMessages` against the real `tdjson.dll`; Release build starts and closes; with real mouse and keyboard on made-up chats: photos and folder icons in all four views, light and dark; sending one file to a person and 54 to a forum topic, 6 files that cannot be forwarded, a chat that refuses, Cancel, the result in the transfer list; a 900 px wide window.
+
+**Step 9 not verified:** a signed-in account (real photos, real forwarding), "show where it came from" in the window, a list with hundreds of chats, the desktop shortcut by a click. The dialog colour has no unit test (it lives in WinUI resources).
+
+**Desktop shortcut** `TG-Media.lnk` points to `artifacts\step9\TG-Media.exe`: move it when the build moves.
+
+**Next:** update `publish\win-x64` when the owner says so (the old `TExplorer.exe` would stay there beside the new one).
 
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**
-  - `TExplorer.csproj` targets `net10.0-windows10.0.19041.0` (`win-x64`) and references `tdlib.native.win-x64` (1.8.71), `Microsoft.WindowsAppSDK` (2.7.0), `QRCoder` (1.6.0), and `System.Security.Cryptography.ProtectedData` (10.0.0).
+  - `TG-Media.csproj` targets `net10.0-windows10.0.19041.0` (`win-x64`) and references `tdlib.native.win-x64` (1.8.71), `Microsoft.WindowsAppSDK` (2.7.0), `QRCoder` (1.6.0), and `System.Security.Cryptography.ProtectedData` (10.0.0).
   - (2026-12-26, build of 01:32) NuGet packages restored (`dotnet restore`), Release build verified (`0 warnings, 0 errors`), and self-contained publish updated in `publish\win-x64\` (`TExplorer.exe`, `TExplorer.dll`, `tdjson.dll`, `QRCoder.dll`).
   - `build.bat` restored in repo root and stale `TExplorer_Stage5_Source.zip` removed.
 - **Post-Launch Fixes from Screenshot Feedback (2026-12-26):**
@@ -150,7 +163,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 ## 2. Manual Runtime Verification Checklist
 
-1. Launch `publish\win-x64\TExplorer.exe`.
+1. Launch `artifacts\step9\TG-Media.exe` (`publish\win-x64\TExplorer.exe` is the old build).
 2. In **Настройки и данные**, verify saved DPAPI notice or enter `api_id` / `api_hash` and test **QR-code login** (including cancel-to-phone and 2FA hint if enabled) or phone login.
 3. Verify auto-navigation to **Избранное**, left sidebar source tree (folders, channels, groups, forum topics, archive, empty filter state), **Глобальный поиск** (including Archive).
 4. Test Table/Grid toggle (`ItemsRepeater` + responsive `UniformGridLayout` + `ThumbnailFileId` + `IsDownloaded` badge), clickable sort headers, tri-state Select-All checkbox, Quick Look (`Esc`, `←/→`, backdrop click, `ProgressRing`).

@@ -31,14 +31,14 @@ public sealed partial class MainWindow
         public string Target => Topic is null ? $"«{Chat?.Title}»" : $"«{Chat?.Title}», топик «{Topic.Name}»";
     }
 
-    private async Task<bool> AskAsync(string title, UIElement content, string action, bool dangerous = false)
+    private async Task<bool> AskAsync(string title, UIElement content, string action, bool dangerous = false, Action<ContentDialog>? configure = null)
     {
         if (_isAsking)
             return false;
         _isAsking = true;
         try
         {
-            return await new ContentDialog
+            var dialog = new ContentDialog
             {
                 Title = title,
                 Content = content,
@@ -47,7 +47,9 @@ public sealed partial class MainWindow
                 DefaultButton = dangerous ? ContentDialogButton.Close : ContentDialogButton.Primary,
                 XamlRoot = Root.XamlRoot,
                 RequestedTheme = Root.ActualTheme
-            }.ShowAsync() == ContentDialogResult.Primary;
+            };
+            configure?.Invoke(dialog);
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }
         finally
         {
@@ -110,6 +112,7 @@ public sealed partial class MainWindow
             Add("Сохранить как…", () => _ = SaveFileAsAsync(single, page.Info));
             Add("Показать в Проводнике", () => _ = RevealInExplorerAsync(single, page.Info));
         }
+        Add(single is null ? $"Отправить в чат ({items.Count})…" : "Отправить в чат…", () => _ = ForwardFilesAsync(page, items));
         Add(single is null ? "Копировать имена" : "Копировать имя", () =>
         {
             var data = new DataPackage();
