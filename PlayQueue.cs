@@ -25,6 +25,9 @@ internal sealed class PlayQueue<T, TKey>(Func<T, TKey> keyOf, Random? random = n
     public int CurrentIndex => _position < 0 ? -1 : _order[_position];
     public T? Current => _position < 0 ? default : Items[_order[_position]];
 
+    /// <summary>How many tracks are left before the end or a new round.</summary>
+    public int Remaining => _position < 0 ? 0 : _order.Count - _position - 1;
+
     public void Start(IReadOnlyList<T> items, int index)
     {
         Items = items;

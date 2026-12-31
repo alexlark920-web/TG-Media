@@ -162,6 +162,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - `WorkspaceOffline.cs`: the "Скачать" button in the chat's mode row (playlist: music, gallery: photos and videos, files: everything), progress, pause, open folder, remove. New files are fetched while the app runs: after `updateNewMessage`/`updateMessageContent`, after reconnecting and every 15 minutes; a full check once a day. Files whose messages Telegram reports as deleted are removed here too.
 - Without a connection a downloaded chat opens from the index and plays; other chats say there is no connection. `PreloadChatListAsync` gives up after 3 s offline and refreshes after reconnecting.
 - Signing out deletes the `offline` folder too. After the first login the app opens "Обзор", no longer "Избранное".
+- A playlist loads page by page while scrolling; whole only when it has been downloaded or the sorting needs it. The queue loads its next tracks itself (`GrowQueueAsync`), also when the page is closed. "Перемешать" chooses from the whole playlist: the list (not the files) is loaded to its end while the music plays.
 - Demo switches: `TEXPLORER_DEMO_OFFLINE=1`, `TEXPLORER_DEMO_TRACK=<seconds>` (a bot adds a track).
 - Not checked: a real account, a real start without internet, forum topics offline, the 5 GB question, low disk space.
 

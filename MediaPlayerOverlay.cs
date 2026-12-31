@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         StopMedia();
         _queue.Clear();
         _queueSource = null;
+        _queueTail = null;
         _onTrackChanged?.Invoke();
     }
 
@@ -222,12 +223,17 @@ public sealed partial class MainWindow
         var showPlaylistPanel = _playlistVisible && hasPlaylist;
         if (isAudio)
         {
+            // The queue may have grown since this list was shown: it is still the same playlist.
+            var queued = _queue.Items.Select((track, i) => (track.Key, i)).ToDictionary(x => x.Key, x => x.i);
             if (ReferenceEquals(_queue.Items, playlist))
                 _queue.MoveTo(mappedIndex);
+            else if (_queueSource is not null && playlist.All(i => queued.ContainsKey(i.Key)))
+                _queue.MoveTo(queued[playlist[mappedIndex].Key]);
             else
             {
                 _queue.Start(playlist, mappedIndex);
                 _queueSource = null;
+                _queueTail = null;
             }
         }
         if (isVideo || isAudio)
@@ -453,6 +459,7 @@ public sealed partial class MainWindow
             shuffleBtn.Click += (_, _) =>
             {
                 _queue.SetShuffle(!_queue.Shuffle);
+                _ = GrowQueueAsync();
                 shuffleBtn.Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
                 shuffleBtn.Content = IconLabel("\uE8B1", _queue.Shuffle ? "Перемеш. вкл" : "Перемешать");
             };

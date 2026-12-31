@@ -218,4 +218,45 @@ public sealed class ChatModeTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TracksLeftGrowWithTheQueue(bool shuffle)
+    {
+        var queue = new PlayQueue<int, int>(i => i, new Random(1));
+        Assert.Equal(0, queue.Remaining);
+        queue.SetShuffle(shuffle);
+        queue.Start([1, 2, 3], 0);
+        Assert.Equal(2, queue.Remaining);
+        queue.Next();
+        queue.Next();
+        Assert.Equal(0, queue.Remaining);
+        var last = queue.Current;
+        queue.Update([1, 2, 3, 4, 5]);
+        Assert.Equal(last, queue.Current);
+        Assert.Equal(2, queue.Remaining);
+        queue.Next();
+        Assert.InRange(queue.Current, 4, 5); // What has just come is played, not a repeat.
+    }
+
+    [Fact]
+    public void ShufflingWhileTheListIsLoadingPlaysEveryTrackOnceFromAllOfIt()
+    {
+        var queue = new PlayQueue<int, int>(i => i, new Random(1));
+        queue.SetShuffle(true);
+        queue.Start(Enumerable.Range(0, 100).ToList(), 40);
+        for (var loaded = 200; loaded <= 1000; loaded += 100)
+            queue.Update(Enumerable.Range(0, loaded).ToList());
+
+        var heard = new List<int> { queue.Current };
+        while (queue.Remaining > 0)
+        {
+            queue.Next();
+            heard.Add(queue.Current);
+        }
+        Assert.Equal(1000, heard.Distinct().Count());
+        Assert.Equal(1000, heard.Count);
+        Assert.InRange(heard.Take(200).Count(i => i >= 500), 60, 140); // The old half of the channel is not left for the end.
+    }
 }

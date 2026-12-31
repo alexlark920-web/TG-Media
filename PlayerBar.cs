@@ -20,6 +20,8 @@ public sealed partial class MainWindow
     private PlayerBarParts? _bar;
     private Panel? _barStage;
     private string? _queueSource;
+    private QueueTail? _queueTail;
+    private bool _isQueueGrowing;
     private Action? _onTrackChanged;
     private bool _isBarActive;
     private bool _returnToBar;
@@ -27,6 +29,9 @@ public sealed partial class MainWindow
     private bool _seekPressed;
     private double _volume = 1;
     private double _playbackRate = 1;
+
+    /// <summary>Where the chat goes on after the last track of the queue.</summary>
+    private sealed record QueueTail(long ChatId, int TopicId, string Query, long NextFromMessageId);
 
     private sealed record PlayerBarParts(
         Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
@@ -47,13 +52,45 @@ public sealed partial class MainWindow
     // ---- What plays
 
     /// <param name="source">The chat the playlist comes from. While that chat loads on, its new tracks join the queue.</param>
-    private void PlayFrom(IReadOnlyList<TelegramMediaItem> tracks, int index, string? source)
+    /// <param name="tail">Null when the playlist is loaded to its end.</param>
+    private void PlayFrom(IReadOnlyList<TelegramMediaItem> tracks, int index, string? source, QueueTail? tail)
     {
         if (index < 0 || index >= tracks.Count)
             return;
         _queue.Start(tracks, index);
         _queueSource = source;
+        _queueTail = tail;
         PlayCurrentInBar();
+    }
+
+    /// <summary>A channel may hold years of music, so the queue is loaded little by little, also when its page is closed.
+    /// Shuffling chooses from everything, so it loads the list (not the files) to its end while the music plays.</summary>
+    private async Task GrowQueueAsync()
+    {
+        if (_isQueueGrowing)
+            return;
+        _isQueueGrowing = true;
+        try
+        {
+            while (_queueTail is { } tail && (_queue.Shuffle || _queue.Remaining < 5) && _telegramService is { IsReady: true, IsOffline: false } service)
+            {
+                var page = await service.SearchChatMediaAsync(tail.ChatId, tail.TopicId, tail.NextFromMessageId, MediaFilterKind.Audio, tail.Query, _workspaceLifetime.Token);
+                if (_queueTail != tail)
+                    continue; // Something else plays by now, or the page has loaded these tracks itself.
+                _queueTail = page.HasMore ? tail with { NextFromMessageId = page.NextFromMessageId } : null;
+                var known = _queue.Items.Select(i => i.Key).ToHashSet();
+                _queue.Update([.. _queue.Items, .. page.Items.Where(i => !known.Contains(i.Key)).Select(WithLocalCopy)]);
+                UpdatePlayerButtons();
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
+        {
+            // The next track tries again.
+        }
+        finally
+        {
+            _isQueueGrowing = false;
+        }
     }
 
     private void TogglePlay()
@@ -96,6 +133,7 @@ public sealed partial class MainWindow
             PlayCurrentInBar();
         else
             _ = ShowQuickLookAsync(_queue.Items, index, keepTypedPlaylist: true);
+        _ = GrowQueueAsync();
     }
 
     private void PlayCurrentInBar()
@@ -105,6 +143,7 @@ public sealed partial class MainWindow
         ShowPlayerBar(item);
         _ = AttachMediaStreamAsync(item, element: null, bufferText: null, bufferBar: null, errorHint: _bar?.Performer, CancellationToken.None);
         _onTrackChanged?.Invoke();
+        _ = GrowQueueAsync();
     }
 
     // ---- The bar
@@ -238,6 +277,7 @@ public sealed partial class MainWindow
         {
             _queue.SetShuffle(!_queue.Shuffle);
             UpdatePlayerButtons();
+            _ = GrowQueueAsync();
         });
         var previous = RoundButton("\uE892", "Предыдущий трек", () => SkipTrack(-1));
         var play = RoundButton("\uE769", "Пауза", TogglePlay, 40, 16);

@@ -1128,7 +1128,10 @@ public sealed partial class MainWindow : Window
             // The queue grows with the page it came from, but never shrinks because a page is still loading or is filtered.
             if (chatMode == ChatMode.Playlist && modeKey == _queueSource && string.IsNullOrWhiteSpace(searchBox.Text) &&
                 (!hasMore || sorted.Count >= _queue.Items.Count) && _queue.Update(sorted))
+            {
+                _queueTail = Tail();
                 UpdatePlayerButtons();
+            }
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
                 ? "Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter."
                 : !string.IsNullOrWhiteSpace(searchBox.Text) ? "Файлов не найдено."
@@ -1461,8 +1464,13 @@ public sealed partial class MainWindow : Window
             _ => MediaFilterKind.All
         };
 
-        // A playlist is loaded whole too: shuffling and the total time make no sense for a part of it.
-        bool WantsWholeChat() => chat is not null && (chatMode == ChatMode.Playlist || FileSorting.NeedsWholeChat(CurrentSort()));
+        // A channel may hold years of music: the playlist is loaded while scrolling, and whole only when it has been downloaded.
+        bool WantsWholeChat() => chat is not null && (FileSorting.NeedsWholeChat(CurrentSort()) ||
+            chatMode == ChatMode.Playlist && _offline.Find(chat.Id, topic?.ForumTopicId ?? 0, (int)MediaFilterKind.Audio) is { IsComplete: true });
+
+        QueueTail? Tail() => chat is not null && hasMore && !FileSorting.NeedsWholeChat(CurrentSort())
+            ? new(chat.Id, topic?.ForumTopicId ?? 0, searched.Trim(), nextFromMessageId)
+            : null;
 
         bool LoadsWholeChat() => WantsWholeChat() && !stoppedLoading;
 
@@ -1471,7 +1479,7 @@ public sealed partial class MainWindow : Window
         void ShowTotals() => infoLine.Text = (isLocal ? "Нет связи, показано скачанное · " : "") + Totals();
 
         string Totals() => chatMode == ChatMode.Playlist && _loadedItems.Count > 0
-            ? $"Треков: {_loadedItems.Count} · {ChatModes.TotalTime(_loadedItems.Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · загружены не все" : "")}"
+            ? $"Треков: {_loadedItems.Count} · {ChatModes.TotalTime(_loadedItems.Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · есть ещё" : "")}"
             : _loadedItems.Count == 0
             ? (hasMore
                 ? "Среди загруженного ничего нет, дальше могут быть. Нажмите «Загрузить ещё»."
@@ -1645,7 +1653,7 @@ public sealed partial class MainWindow : Window
         void Open(int index)
         {
             if (chatMode == ChatMode.Playlist)
-                PlayFrom(shown, index, modeKey);
+                PlayFrom(shown, index, modeKey, Tail());
             else if (chatMode == ChatMode.Gallery)
                 _ = ShowQuickLookAsync(shown, index, keepTypedPlaylist: true); // Photos and videos in one row, as they are shown.
             else
@@ -1712,7 +1720,7 @@ public sealed partial class MainWindow : Window
             button.Click += (_, _) =>
             {
                 _queue.SetShuffle(shuffle);
-                PlayFrom(shown, shuffle ? Random.Shared.Next(shown.Count) : 0, modeKey);
+                PlayFrom(shown, shuffle ? Random.Shared.Next(shown.Count) : 0, modeKey, Tail());
             };
             listenButtons.Children.Add(button);
         }
@@ -1767,7 +1775,7 @@ public sealed partial class MainWindow : Window
 
         fileList.NearBottom += () =>
         {
-            if (!isFetching && hasMore && !WantsWholeChat())
+            if (!isFetching && hasMore && !stoppedLoading)
                 _ = FetchNextPageAsync(reset: false);
         };
         _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
