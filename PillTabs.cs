@@ -19,7 +19,7 @@ internal sealed partial class PillTabs : Grid
     private int _selected;
 
     /// <param name="brush">Shared theme brushes by name.</param>
-    public PillTabs(IEnumerable<(object Content, string Name)> items, int selected, Func<string, SolidColorBrush> brush)
+    public PillTabs(IEnumerable<(object Content, string Name)> items, int selected, Func<string, SolidColorBrush> brush, bool isTight = false)
     {
         _selected = selected;
         HorizontalAlignment = HorizontalAlignment.Left;
@@ -53,7 +53,7 @@ internal sealed partial class PillTabs : Grid
                 Content = content,
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(14, 0, 16, 0),
+                Padding = isTight ? new Thickness(11, 0, 11, 0) : new Thickness(14, 0, 16, 0),
                 IsChecked = index == selected
             };
             AutomationProperties.SetName(button, name);

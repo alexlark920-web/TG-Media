@@ -89,7 +89,10 @@ internal sealed partial class TelegramService
                 // A closed channel: the others are enough.
             }
         }
-        return songs.Where(s => !muted.Contains(s.ChatId)).ToList();
+        var titles = new Dictionary<long, string>();
+        foreach (var chatId in songs.Select(s => s.ChatId).Distinct())
+            titles[chatId] = await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false);
+        return Performers.OnlyMusic(songs.Where(s => !muted.Contains(s.ChatId)).ToList(), s => (s.ChatId, s.MessageId, PerformerOf(s)), titles);
     }
 
     /// <summary>Public channels with songs of a performer. Only those where the songs have been seen are returned.</summary>

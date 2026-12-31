@@ -109,6 +109,13 @@ internal sealed partial class TelegramService
                             throw new InvalidOperationException("Not the empty trial channel, nothing is deleted");
                         Log(await SendTdlibAsync("deleteChat", new JsonObject { ["chat_id"] = trialId }, _lifetime.Token));
                         break;
+                    case "performers": // Who is found in the channels, and where. Only reads.
+                        var songs = await FindSongsAsync(RadioMemory.Load(argument).Known, new HashSet<long>(), _lifetime.Token);
+                        foreach (var channel in songs.GroupBy(s => s.ChatId))
+                            Log($"channel {await ResolveChatTitleAsync(channel.Key, _lifetime.Token)}: {channel.Count()} songs, music {Radio.IsMusicChannel(channel.Count(), channel.Max(s => s.MessageId), channel.Min(s => s.MessageId))}, known {_chatCache.ContainsKey(channel.Key)}");
+                        foreach (var p in Performers.WithKnown(Performers.Collect(songs.Select(s => (PerformerOf(s), s.ChatId, s, s.ThumbnailFileId > 0)))).Take(90))
+                            Log($"  {p.Name} | {p.Songs} | {p.Genre} | cover {p.Cover is not null}, photo {p.Artist?.HasPhoto} | {string.Join(", ", await Task.WhenAll(p.Channels.Select(c => ResolveChatTitleAsync(c, _lifetime.Token))))}");
+                        break;
                     case "public": // Public channels by a performer, with how many of the first songs are his. Only reads.
                         foreach (var query in new[] { argument, argument + " music" })
                         {

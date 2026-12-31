@@ -171,7 +171,10 @@ internal static partial class Radio
         return Clean(performer) + "|" + (Clean(title) is { Length: > 0 } clean ? clean : title.ToLowerInvariant());
     }
 
-    public static string PerformerKey(string performer) => SongKey(performer, "-").Split('|')[0];
+    /// <summary>The same for every spelling of a known artist: "Kino" and "Кино".</summary>
+    public static string PerformerKey(string performer) => PlainKey(performer) is var key && Artists.Find(key) is { } artist ? artist.Key : key;
+
+    public static string PlainKey(string performer) => SongKey(performer, "-").Split('|')[0];
 
     /// <summary>What a change of the track says about it.</summary>
     public static RadioReaction React(TimeSpan played, TimeSpan length, bool ended)

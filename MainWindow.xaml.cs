@@ -2495,7 +2495,10 @@ public sealed partial class MainWindow : Window
         // 3. New versions
         FillUpdateCard(AddCard(Tr("Обновления")), Note);
 
-        // 4. Delete all local data
+        // 4. Where the photos of performers come from
+        FillPhotoSources(AddCard(Tr("Фото исполнителей")), Note);
+
+        // 5. Delete all local data
         panel = AddCard(Tr("Данные на этом компьютере"));
         panel.Children.Add(Note(Tr("Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся.")));
         var delete = new Button { Content = Tr("Удалить все данные…"), Padding = new Thickness(14, 9, 14, 9) };

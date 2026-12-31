@@ -15,31 +15,21 @@ internal enum Genre
     Classical
 }
 
-/// <param name="Songs">How many songs were found in the user's channels; 0 for a name from the starting list.</param>
+/// <param name="Songs">How many songs were found in the user's channels; 0 for an artist from the list of the program.</param>
 /// <param name="Cover">A song with a cover, if there is one.</param>
-internal sealed record Performer<TFile>(string Name, int Songs, IReadOnlySet<long> Channels, Genre Genre, TFile? Cover) where TFile : class
+internal sealed record Performer<TFile>(string Name, int Songs, IReadOnlySet<long> Channels, TFile? Cover) where TFile : class
 {
     public string Key { get; } = Radio.PerformerKey(Name);
+
+    public Genre Genre => Artist?.Genre ?? Genre.None;
+
+    /// <summary>What the list of the program knows about the name.</summary>
+    public Artist? Artist { get; } = Artists.Find(Radio.PlainKey(Name));
 }
 
-/// <summary>Performers the user can choose from: those of the user's channels first, then well-known ones.</summary>
+/// <summary>Performers the user can choose from: those of the user's channels first, then those from the list of the program.</summary>
 internal static partial class Performers
 {
-    // For those who have little music in their channels yet.
-    private static readonly (Genre Genre, string[] Names)[] Known =
-    [
-        (Genre.Rock, ["Queen", "Кино", "Pink Floyd", "Океан Ельзи", "The Beatles", "Сплин", "Red Hot Chili Peppers", "Земфира"]),
-        (Genre.Pop, ["ABBA", "Michael Jackson", "Dua Lipa", "The Weeknd", "Lady Gaga", "Adele", "Billie Eilish", "Coldplay"]),
-        (Genre.HipHop, ["Eminem", "Kendrick Lamar", "2Pac", "Баста", "Drake", "Kanye West", "Скриптонит", "Dr. Dre"]),
-        (Genre.Electronic, ["Daft Punk", "The Prodigy", "Massive Attack", "deadmau5", "Moby", "ONUKA", "Justice", "Boards of Canada"]),
-        (Genre.Metal, ["Metallica", "Rammstein", "Linkin Park", "Iron Maiden", "System of a Down", "Jinjer", "Slipknot", "Black Sabbath"]),
-        (Genre.Indie, ["Arctic Monkeys", "Radiohead", "Tame Impala", "Molchat Doma", "The Strokes", "Lana Del Rey", "alt-J", "The xx"]),
-        (Genre.Jazz, ["Miles Davis", "Louis Armstrong", "Nina Simone", "Ella Fitzgerald", "Chet Baker", "Norah Jones", "John Coltrane", "Billie Holiday"]),
-        (Genre.Classical, ["Ludovico Einaudi", "Hans Zimmer", "Max Richter", "Philip Glass", "Yann Tiersen", "Ólafur Arnalds"])
-    ];
-
-    private static readonly Dictionary<string, Genre> Genres = Known.SelectMany(g => g.Names.Select(n => (Key: Radio.PerformerKey(n), g.Genre))).ToDictionary(n => n.Key, n => n.Genre);
-
     /// <summary>Everyone named in the performer of a track: "A feat. B" is by both. The whole text comes first.</summary>
     public static IEnumerable<string> Parts(string performer) => Separators().Split(performer).Prepend(performer).Select(p => p.Trim()).Where(p => p.Length > 0).Distinct();
 
@@ -49,57 +39,117 @@ internal static partial class Performers
     /// <summary>Counts performers of the songs, the most frequent first.</summary>
     public static List<Performer<TFile>> Collect<TFile>(IEnumerable<(string Performer, long Channel, TFile File, bool HasCover)> songs) where TFile : class
     {
-        // Without the guests: "A feat. B" is a song of A. "A & B" may be one name, so it is A only when A is known alone.
-        var named = songs.Select(s => (Name: Guests().Split(s.Performer)[0].Trim(), s.Channel, s.File, s.HasCover)).Where(s => IsName(s.Name)).ToList();
+        // Without the guests: "A feat. B" is a song of A. "A & B" may be one name, so it is A only when A is known alone or is a known artist.
+        var named = songs.Select(s => (Name: Lead(Guests().Split(s.Performer)[0].Trim()), s.Channel, s.File, s.HasCover)).Where(s => IsName(s.Name)).ToList();
         var alone = named.Select(s => Radio.PerformerKey(s.Name)).ToHashSet();
         return named
-            .Select(s => Separators().Split(s.Name)[0].Trim() is { Length: > 0 } lead && alone.Contains(Radio.PerformerKey(lead)) ? s with { Name = lead } : s)
+            .Select(s => Separators().Split(s.Name)[0].Trim() is { Length: > 0 } lead && Artists.Find(Radio.PlainKey(s.Name)) is null && (alone.Contains(Radio.PerformerKey(lead)) || lead.Length > 2 && Artists.Find(Radio.PlainKey(lead)) is not null) ? s with { Name = lead } : s)
             .GroupBy(s => Radio.PerformerKey(s.Name))
             .Select(g => new Performer<TFile>(
-                g.GroupBy(s => s.Name).OrderByDescending(n => n.Count()).First().Key, // The usual spelling.
+                Artists.Find(g.Key)?.Name ?? g.GroupBy(s => s.Name).OrderByDescending(n => n.Count()).First().Key, // The usual spelling.
                 g.Count(),
                 g.Select(s => s.Channel).ToHashSet(),
-                Genres.GetValueOrDefault(g.Key),
                 g.Where(s => s.HasCover).Select(s => s.File).FirstOrDefault()))
             .OrderByDescending(p => p.Songs)
             .ToList();
     }
 
-    /// <summary>Adds the well-known ones, one of each genre in turn.</summary>
+    /// <summary>A list of names with commas is a list, unless it is a known name: "Earth, Wind &amp; Fire".</summary>
+    private static string Lead(string name) =>
+        name.Split(';', ',')[0].Trim() is { Length: >= 3 } lead && Artists.Find(Radio.PlainKey(name)) is null ? lead : name;
+
+    /// <summary>Leaves out what only looks like a performer. News channels sign their recordings with their own name, and so do some music channels.</summary>
+    public static List<T> OnlyMusic<T>(IReadOnlyList<T> songs, Func<T, (long Channel, long Message, string Performer)> read, IReadOnlyDictionary<long, string> titles)
+    {
+        var channels = songs.GroupBy(s => read(s).Channel).ToDictionary(g => g.Key, g => (
+            IsMusic: Radio.IsMusicChannel(g.Count(), g.Max(s => read(s).Message), g.Min(s => read(s).Message)),
+            Names: g.Select(s => Radio.PerformerKey(read(s).Performer)).Distinct().Count()));
+        return songs.Where(s =>
+        {
+            var (id, _, performer) = read(s);
+            var key = Radio.PlainKey(performer);
+            // A channel with nothing but its own name is a page of that performer.
+            var isSignature = channels[id].Names > 1 && key.Length > 0 && Radio.PlainKey(titles.GetValueOrDefault(id, "")).StartsWith(key, StringComparison.Ordinal);
+            return Artists.Find(key) is not null || channels[id].IsMusic && !isSignature;
+        }).ToList();
+    }
+
+    /// <summary>Everyone, the most fitting first: the user's own, those close to them and the well-known of every genre, one of each in turn.</summary>
     public static List<Performer<TFile>> WithKnown<TFile>(IReadOnlyList<Performer<TFile>> found) where TFile : class
     {
         var keys = found.Select(p => p.Key).ToHashSet();
-        var known = Enumerable.Range(0, Known.Max(g => g.Names.Length)).SelectMany(i => Known.Where(g => i < g.Names.Length).Select(g => new Performer<TFile>(g.Names[i], 0, new HashSet<long>(), g.Genre, null)));
-        return [.. found, .. known.Where(p => !keys.Contains(p.Key))];
+        // A name nobody knows, met once or twice, waits at the end: it can still be found by its name.
+        var own = found.Where(p => p.Artist is not null || p.Songs >= OwnSongs).OrderByDescending(p => p.Songs * (p.Artist is null ? 1 : 3)).ToList();
+        var others = Artists.All.Where(a => !keys.Contains(a.Key)).ToList();
+        var withPhoto = others.Where(a => a.HasPhoto).ToList();
+        var near = Near(own).ToList();
+        var known = withPhoto.GroupBy(a => a.Genre).SelectMany(g => g.Select((a, i) => (Artist: a, Turn: i))).OrderBy(a => a.Turn).ThenBy(a => a.Artist.Rank).Select(a => a.Artist);
+
+        Performer<TFile> New(Artist artist) => new(artist.Name, 0, new HashSet<long>(), null);
+        var taken = new HashSet<string>();
+        return new[] { own, near.Select(New), known.Select(New) }
+            .SelectMany((list, turn) => list.Select((p, i) => (Performer: p, Place: i * 3 + turn))).OrderBy(p => p.Place).Select(p => p.Performer)
+            .Concat(others.Where(a => !a.HasPhoto).Select(New))
+            .Concat(found)
+            .Where(p => taken.Add(p.Key)).ToList();
+
+        // What the own ones have in common, more from those with more songs.
+        IEnumerable<Artist> Near(List<Performer<TFile>> own)
+        {
+            var liked = own.Where(p => p.Artist is not null).Take(30).Select(p => (p.Artist!.Styles, Weight: Math.Sqrt(p.Songs))).ToList();
+            return liked.Count == 0 ? [] : withPhoto.Select(a => (Artist: a, Score: Fame(a) * liked.Sum(l => l.Weight * Artists.Likeness(l.Styles, a.Styles))))
+                .Where(a => a.Score > 0).OrderByDescending(a => a.Score).Take(300).Select(a => a.Artist);
+        }
     }
 
-    /// <summary>What to show first: the user's choice, then mostly the own ones with some well-known between them.</summary>
+    private const int OwnSongs = 3;
+
+    /// <summary>1 for the most listened, a half for the 1500th.</summary>
+    private static double Fame(Artist artist) => 1 / (1 + artist.Rank / 1500.0);
+
+    /// <summary>What to show first: the user's choice, then the most fitting.</summary>
     public static List<Performer<TFile>> First<TFile>(IReadOnlyList<Performer<TFile>> all, IReadOnlyCollection<string> favorites, int count) where TFile : class
     {
         var byKey = all.ToDictionary(p => p.Key);
-        var chosen = favorites.Select(f => byKey.GetValueOrDefault(Radio.PerformerKey(f)) ?? new Performer<TFile>(f, 0, new HashSet<long>(), Genre.None, null)).ToList();
+        var chosen = favorites.Select(f => byKey.GetValueOrDefault(Radio.PerformerKey(f)) ?? new Performer<TFile>(f, 0, new HashSet<long>(), null)).ToList();
         var keys = chosen.Select(p => p.Key).ToHashSet();
-        var own = all.Where(p => p.Songs > 0 && !keys.Contains(p.Key)).Take(count * 2 / 3).ToList();
-        var known = all.Where(p => p.Songs == 0 && !keys.Contains(p.Key)).Take(count - own.Count);
-        return [.. chosen, .. own, .. known];
+        return [.. chosen, .. all.Where(p => !keys.Contains(p.Key)).Take(count)];
     }
 
-    /// <summary>Those who are close to a performer: they share its channels or its genre. A channel with everything in it says little.</summary>
+    /// <summary>Those who are close to a performer: they share its channels or its styles. A channel with everything in it says little.</summary>
     public static List<Performer<TFile>> Related<TFile>(Performer<TFile> to, IReadOnlyList<Performer<TFile>> all, IReadOnlySet<string> shown, int count) where TFile : class
     {
         var sizes = all.SelectMany(p => p.Channels).CountBy(c => c).ToDictionary();
         return all
             .Where(p => p.Key != to.Key && !shown.Contains(p.Key))
-            .Select(p => (Performer: p, Score: p.Channels.Where(to.Channels.Contains).Sum(c => 1.0 / sizes[c]) + (p.Genre != Genre.None && p.Genre == to.Genre ? 0.5 : 0)))
+            .Select(p => (Performer: p, Score: p.Channels.Where(to.Channels.Contains).Sum(c => 1.0 / sizes[c])
+                + (p.Artist is { } artist && to.Artist is { } own ? Artists.Likeness(own.Styles, artist.Styles) * Fame(artist) * (artist.HasPhoto || p.Cover is not null ? 1 : 0.5) : 0)))
             .Where(p => p.Score > 0)
             .OrderByDescending(p => p.Score).ThenByDescending(p => p.Performer.Songs)
             .Take(count).Select(p => p.Performer).ToList();
     }
 
-    /// <summary>Names that begin with the text go before those that only contain it.</summary>
-    public static List<Performer<TFile>> Find<TFile>(IReadOnlyList<Performer<TFile>> all, string text) where TFile : class =>
-        all.Where(p => p.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase) || p.Key.Contains(Radio.PerformerKey(text)) && Radio.PerformerKey(text).Length > 0)
-            .OrderBy(p => p.Name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1).ToList();
+    /// <summary>Any spelling will do. The exact name goes first, then those that begin with the text, then those that contain it.</summary>
+    public static List<Performer<TFile>> Find<TFile>(IReadOnlyList<Performer<TFile>> all, string text) where TFile : class
+    {
+        var key = Radio.PlainKey(text);
+        int Place(Performer<TFile> performer)
+        {
+            var place = NotFound;
+            foreach (var name in performer.Artist is { } artist ? artist.Others.Append(artist.Name) : [performer.Name])
+            {
+                var plain = key.Length > 0 ? Radio.PlainKey(name) : string.Empty;
+                place = Math.Min(place, plain.Length > 0 && plain == key ? 0
+                    : name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase) || plain.Length > 0 && plain.StartsWith(key, StringComparison.Ordinal) ? 1
+                    : name.Contains(text, StringComparison.CurrentCultureIgnoreCase) || plain.Length > 0 && plain.Contains(key, StringComparison.Ordinal) ? 2
+                    : NotFound);
+            }
+            return place;
+        }
+        return all.Select(p => (Performer: p, Place: Place(p))).Where(p => p.Place < NotFound).OrderBy(p => p.Place).ThenBy(p => p.Performer.Artist?.Rank ?? 0).Select(p => p.Performer).ToList();
+    }
+
+    private const int NotFound = 3;
 
     /// <summary>Channels write their address or "Various Artists" there too.</summary>
     public static bool IsName(string name) =>

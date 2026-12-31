@@ -28,6 +28,8 @@
     <None Remove="assets\**" />
     <Content Remove="assets\**" />
     <EmbeddedResource Include="Texts.tsv" LogicalName="Texts.tsv" />
+    <EmbeddedResource Include="assets\artists.tsv" LogicalName="artists.tsv" />
+    <Content Include="assets\artist-photos.bin;assets\artist-photos.tsv" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="assets\app.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

@@ -6,7 +6,9 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Storage.Streams;
 using Windows.System;
 
 namespace TExplorer;
@@ -24,6 +26,7 @@ public sealed partial class MainWindow
     private Task _favoriteSearch = Task.CompletedTask;
     private string? _searchedPerformer; // Whose channels are being looked for.
     private Action? _onPerformerFound;
+    private readonly Dictionary<string, BitmapImage> _artistPhotos = [];
 
     private enum PerformerPlace
     {
@@ -111,7 +114,7 @@ public sealed partial class MainWindow
         Genre.Metal => Tr("Метал"),
         Genre.Indie => Tr("Инди"),
         Genre.Jazz => Tr("Джаз"),
-        Genre.Classical => Tr("Неоклассика"),
+        Genre.Classical => Tr("Классика"),
         _ => string.Empty
     };
 
@@ -170,7 +173,98 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>A round cover of one of the performer's songs, or letters.</summary>
+    private static string ArtistFile(string name) => System.IO.Path.Combine(AppContext.BaseDirectory, "assets", name);
+
+    /// <summary>A picture from the file with all of them. Without the file there are covers and letters.</summary>
+    private async Task<BitmapImage?> LoadArtistPhotoAsync(Artist artist)
+    {
+        if (_artistPhotos.TryGetValue(artist.Key, out var known))
+            return known;
+        try
+        {
+            var bytes = await Task.Run(() =>
+            {
+                using var file = File.OpenRead(ArtistFile("artist-photos.bin"));
+                file.Position = artist.Photo.Start;
+                var picture = new byte[artist.Photo.Length];
+                file.ReadExactly(picture);
+                return picture;
+            });
+            using var stream = new InMemoryRandomAccessStream();
+            await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
+            stream.Seek(0);
+            var image = new BitmapImage();
+            await image.SetSourceAsync(stream);
+            return _artistPhotos[artist.Key] = image;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
+    private void FillPhotoSources(StackPanel panel, Func<string, TextBlock> note)
+    {
+        panel.Children.Add(note(Tr("Фотографии взяты с Wikimedia Commons, обрезаны и уменьшены. Список исполнителей собран по данным Wikidata и ListenBrainz.")));
+        var open = new Button { Content = Tr("Авторы и лицензии"), Padding = new Thickness(14, 8, 14, 8) };
+        open.Click += async (_, _) => await ShowPhotoSourcesAsync();
+        panel.Children.Add(open);
+    }
+
+    private async Task ShowPhotoSourcesAsync()
+    {
+        string[] lines;
+        try
+        {
+            lines = await File.ReadAllLinesAsync(ArtistFile("artist-photos.tsv"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            lines = [];
+        }
+        var list = new ListView
+        {
+            Width = Math.Clamp(Root.ActualWidth - 140, 340, 560),
+            Height = Math.Clamp(Root.ActualHeight - 320, 160, 460),
+            SelectionMode = ListViewSelectionMode.None,
+            // Rows are built only for what is visible: there are thousands.
+            ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                """<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><ContentControl HorizontalContentAlignment="Stretch" IsTabStop="False" /></DataTemplate>"""),
+            ItemsSource = lines
+        };
+        AutomationProperties.SetName(list, Tr("Авторы и лицензии"));
+        list.ContainerContentChanging += (_, e) =>
+        {
+            e.Handled = true;
+            if (e.ItemContainer.ContentTemplateRoot is not ContentControl row)
+                return;
+            row.Content = null;
+            if (e.InRecycleQueue || ((string)e.Item).Split('\t') is not [var name, var author, var license, var address, var file])
+                return;
+            AutomationProperties.SetName(e.ItemContainer, $"{name}, {author}, {license}");
+            var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            void Link(string text, string url)
+            {
+                if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+                    links.Children.Add(new HyperlinkButton { Content = text, NavigateUri = uri, Padding = new Thickness(0), FontSize = 12 });
+            }
+            Link(Tr("Исходное фото"), "https://commons.wikimedia.org/wiki/File:" + Uri.EscapeDataString(file.Replace(' ', '_')));
+            Link(license, address);
+            row.Content = new StackPanel
+            {
+                Margin = new Thickness(0, 6, 0, 6),
+                Children =
+                {
+                    new TextBlock { Text = name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = author.Length > 0 && links.Children.Count == 1 ? $"{author}, {license}" : author.Length > 0 ? author : license, FontSize = 12, Foreground = ThemeBrush("MutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis },
+                    links
+                }
+            };
+        };
+        await AskAsync(Tr("Авторы и лицензии"), list, string.Empty, configure: dialog => dialog.CloseButtonText = Tr("Закрыть"));
+    }
+
+    /// <summary>A photo of the performer, a round cover of one of the songs, or letters.</summary>
     private Grid BuildFace(string name, TelegramMediaItem? cover, double size, CancellationToken ct)
     {
         var face = new Grid { Width = size, Height = size };
@@ -185,10 +279,26 @@ public sealed partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         });
-        if (cover is not null)
-            face.Children.Add(new Border { CornerRadius = new CornerRadius(size / 2), Child = BuildAudioCover(cover, ct) });
+        if (Artists.Find(Radio.PlainKey(name)) is { HasPhoto: true } artist)
+            _ = ShowPhotoAsync(artist);
+        else
+            ShowCover();
         AutomationProperties.SetAccessibilityView(face, AccessibilityView.Raw);
         return face;
+
+        void ShowCover()
+        {
+            if (cover is not null)
+                face.Children.Add(new Border { CornerRadius = new CornerRadius(size / 2), Child = BuildAudioCover(cover, ct) });
+        }
+
+        async Task ShowPhotoAsync(Artist artist)
+        {
+            if (await LoadArtistPhotoAsync(artist) is not { } photo)
+                ShowCover();
+            else if (!ct.IsCancellationRequested)
+                face.Children.Add(new Ellipse { Fill = new ImageBrush { ImageSource = photo, Stretch = Stretch.UniformToFill } });
+        }
     }
 
     private TelegramMediaItem? CoverOf(string name) => _performers?.Find(p => p.Key == Radio.PerformerKey(name))?.Cover;
@@ -226,16 +336,26 @@ public sealed partial class MainWindow
         var intro = Note(Tr("Радио начнёт с тех, кого вы отметите, а дальше учится само: что дослушиваете, звучит чаще, что пропускаете, реже."));
         var (searchHost, search, _) = BuildSearchField(Tr("Найти или вписать исполнителя"), 38);
         AutomationProperties.SetName(search, Tr("Найти или вписать исполнителя"));
+        var genres = new PillTabs(Enum.GetValues<Genre>().Select(g => g == Genre.None ? Tr("Все") : GenreName(g)).Select(n => ((object)n, n)), 0, ThemeBrush, isTight: true);
+        var genreRow = new ScrollViewer
+        {
+            Content = genres,
+            HorizontalScrollMode = ScrollMode.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollMode = ScrollMode.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
         var loading = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed };
 
         var all = Performers.WithKnown<TelegramMediaItem>(_performers ?? []);
         var shown = new List<Performer<TelegramMediaItem>>();
+        var genre = Genre.None; // Everyone.
         var tiles = new Dictionary<string, (ToggleButton Button, Action Mark)>();
-        var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 108, ItemHeight = 144, HorizontalAlignment = HorizontalAlignment.Center };
+        var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 108, ItemHeight = 162, HorizontalAlignment = HorizontalAlignment.Center };
         var more = new Button { Content = Tr("Показать ещё"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 8) };
         var scroller = new ScrollViewer
         {
-            Height = Math.Clamp(Root.ActualHeight - 400, 160, 456),
+            Height = Math.Clamp(Root.ActualHeight - 450, 160, 456),
             Content = new StackPanel { Children = { grid, more } },
             HorizontalScrollMode = ScrollMode.Disabled
         };
@@ -314,13 +434,13 @@ public sealed partial class MainWindow
                 Children = { new Ellipse { Fill = ThemeBrush("AccentBrush"), Stroke = ThemeBrush("CardBrush"), StrokeThickness = 2 }, Icon("\uE73E", 12, ThemeBrush("CardBrush")) }
             };
             var picture = new Grid { Width = size + 10, Height = size + 10, Children = { BuildFace(performer.Name, performer.Cover, size, closing.Token), ring, badge } };
-            var name = new TextBlock { Text = performer.Name, FontSize = 13, Foreground = ThemeBrush("SecondaryBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
+            var name = new TextBlock { Text = performer.Name, FontSize = 13, Foreground = ThemeBrush("SecondaryBrush"), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, LineHeight = 17, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
             var isWritten = performer is { Songs: 0, Genre: Genre.None };
             var line = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             var tile = new ToggleButton
             {
                 Width = 104,
-                Height = 140,
+                Height = 158,
                 Padding = new Thickness(4, 2, 4, 2),
                 CornerRadius = new CornerRadius(14),
                 BorderThickness = new Thickness(0),
@@ -386,7 +506,7 @@ public sealed partial class MainWindow
                 return shown;
             var found = Performers.Find([.. shown.Where(s => !all.Any(p => p.Key == s.Key)), .. all], text);
             if (Performers.IsName(text) && !found.Any(p => p.Key == Radio.PerformerKey(text)))
-                found.Add(new(text, 0, new HashSet<long>(), Genre.None, null));
+                return [.. found.Take(FirstPerformers), new(text, 0, new HashSet<long>(), null)];
             return found.Take(FirstPerformers).ToList();
         }
 
@@ -404,13 +524,17 @@ public sealed partial class MainWindow
                 grid.Children.Remove(tile);
                 grid.Children.Insert(i, tile);
             }
-            more.Visibility = search.Text.Trim().Length == 0 && all.Any(p => shown.All(s => s.Key != p.Key)) ? Visibility.Visible : Visibility.Collapsed;
+            more.Visibility = search.Text.Trim().Length == 0 && Pool().Any(p => shown.All(s => s.Key != p.Key)) ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        IEnumerable<Performer<TelegramMediaItem>> Pool() => genre == Genre.None ? all : all.Where(p => p.Genre == genre);
+
+        void ShowGenre() => shown = genre == Genre.None ? Performers.First(all, _radio.Favorites, FirstPerformers) : Pool().Take(FirstPerformers).ToList();
 
         void Fill()
         {
             all = Performers.WithKnown<TelegramMediaItem>(_performers ?? []);
-            shown = Performers.First(all, _radio.Favorites, FirstPerformers);
+            ShowGenre();
             tiles.Clear();
             grid.Children.Clear();
             RenderTiles();
@@ -431,6 +555,16 @@ public sealed partial class MainWindow
             Fill();
         }
 
+        genres.SelectionChanged += index =>
+        {
+            genre = (Genre)index;
+            ShowGenre();
+            if (search.Text.Length > 0)
+                search.Text = string.Empty; // Shows the tiles as well.
+            else
+                RenderTiles();
+            scroller.ChangeView(null, 0, null, disableAnimation: true);
+        };
         search.TextChanged += (_, _) =>
         {
             RenderTiles();
@@ -447,7 +581,7 @@ public sealed partial class MainWindow
         more.Click += (_, _) =>
         {
             var known = shown.Select(p => p.Key).ToHashSet();
-            shown.AddRange(all.Where(p => !known.Contains(p.Key)).Take(MorePerformers));
+            shown.AddRange(Pool().Where(p => !known.Contains(p.Key)).Take(MorePerformers));
             RenderTiles();
         };
 
@@ -458,7 +592,7 @@ public sealed partial class MainWindow
         };
         _radio.TasteAsked = true;
         SaveRadio();
-        var panel = new StackPanel { Spacing = 14, Width = width, Children = { intro, searchHost, loading, scroller, summary } };
+        var panel = new StackPanel { Spacing = 14, Width = width, Children = { intro, searchHost, genreRow, loading, scroller, summary } };
         var isDone = await AskAsync(Tr("Какая музыка вам близка?"), panel, wasRadioOn ? Tr("Готово") : Tr("Включить радио"), configure: dialog =>
         {
             window = dialog;
