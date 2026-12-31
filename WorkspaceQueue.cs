@@ -215,6 +215,7 @@ public sealed partial class MainWindow
             }
             menu.Items.Add(speed);
             menu.Items.Add(BuildSleepMenu());
+            Add("\uE8A0", Tr("Мини-плеер поверх окон"), OpenMiniPlayer);
             menu.Items.Add(new MenuFlyoutSeparator());
             if (item.ChatId != 0)
                 Add("\uE8DE", Tr("Отправить в чат…"), () => ForwardPlaying(item));

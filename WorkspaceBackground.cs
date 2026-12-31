@@ -54,6 +54,7 @@ public sealed partial class MainWindow
         if (_isClosing)
             return;
         RemoveTray();
+        CloseMiniPlayer();
         AppWindow.Show();
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
             presenter.Restore();

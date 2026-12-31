@@ -145,6 +145,7 @@ public sealed partial class MainWindow : Window
 
         Root.KeyDown += OnRootKeyDown;
         AppWindow.Closing += OnAppWindowClosing;
+        Activated += OnMainActivated;
 
         BuildShell();
         AttachNavigationInput();
@@ -184,6 +185,7 @@ public sealed partial class MainWindow : Window
         SavePlayback();
         _isClosing = true;
         RemoveTray();
+        CloseMiniPlayer();
         Instance?.Dispose();
         _workspaceLifetime.Cancel();
         _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;

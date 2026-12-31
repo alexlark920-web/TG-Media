@@ -458,6 +458,7 @@ public sealed partial class MainWindow
         _bar.Seek.Maximum = Math.Max(1, length.TotalSeconds);
         _bar.Seek.Value = position.TotalSeconds;
         _movingSeek = false;
+        _updateMini?.Invoke();
         if (IsPlaying && DateTimeOffset.Now - _playbackSavedAt > TimeSpan.FromSeconds(10))
             SavePlayback();
     }
@@ -504,6 +505,7 @@ public sealed partial class MainWindow
         });
         ((FontIcon)_bar.Volume.Content).Glyph = _volume == 0 ? "\uE74F" : "\uE767";
         _onQueueChanged?.Invoke();
+        _updateMini?.Invoke();
     }
 
     private void SavePreferences() => _vm.SaveViewPreferences(

@@ -79,6 +79,8 @@ public sealed partial class MainWindow
         {
             SavedPlayback.Forget(PlaybackPath);
             SetSleep(null);
+            if (_mini is not null)
+                ShowFromAnywhere();
         }
         _queue.Clear();
         _queueSource = null;

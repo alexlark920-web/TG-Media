@@ -261,6 +261,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - "Показать в Telegram" for files of channels and large groups (`MessageLinks.cs`, `getMessageLink`): opens the Telegram app through `tg://`, without one the browser. The opening itself is not checked: the demo gives no links.
 - Sleep timer in the player menu: 15, 30, 60 minutes or after the current track (`WorkspaceSleep.cs`); the music fades within six seconds. The timed stop was seen with seconds instead of minutes.
 - "Повторы" in the type filter of a chat (`Duplicates.cs`): loads the whole chat, shows groups of the same files and songs, "Отметить лишние" marks all but the largest (then oldest) copy. Photos count as the same only when Telegram gives them one file id: equal sizes of photos are often chance. Finding and deleting seen in the demo.
+- Mini player above other windows (`WorkspaceMiniPlayer.cs`, player menu): the main window is minimized meanwhile; the arrow, Esc, Alt+F4 or the taskbar button lead back. Seen in the demo; dragging with a real mouse and two monitors are not checked.
 
 ## 1. Verified Codebase Snapshot
 
