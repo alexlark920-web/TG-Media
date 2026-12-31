@@ -2637,7 +2637,7 @@ public sealed partial class MainWindow : Window
         ResetQrUiState();
 
         if (_settingsResult is not null)
-            _settingsResult.Text = Tr($"Подключено! Загружено чатов: {tree.MainChats.Count}, папок: {tree.Folders.Count}.");
+            _settingsResult.Text = Tr($"Подключено. Загружено чатов: {tree.MainChats.Count}, папок: {tree.Folders.Count}.");
 
         if (_pendingPostLoginNavigate)
         {

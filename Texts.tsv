@@ -202,7 +202,7 @@ Windows не смогла открыть окно сохранения.	Windows 
 Не удалось прочитать или сохранить ключи приложения.	Could not read or save the app keys.	Не вдалося прочитати або зберегти ключі застосунку.
 Сначала укажите api_id и api_hash.	Enter api_id and api_hash first.	Спочатку вкажіть api_id та api_hash.
 Не удалось запустить модуль Telegram (tdjson.dll)	Could not start the Telegram module (tdjson.dll)	Не вдалося запустити модуль Telegram (tdjson.dll)
-Подключено! Загружено чатов: {0}, папок: {1}.	Connected. Chats loaded: {0}, folders: {1}.	Підключено! Завантажено чатів: {0}, папок: {1}.
+Подключено. Загружено чатов: {0}, папок: {1}.	Connected. Chats loaded: {0}, folders: {1}.	Підключено. Завантажено чатів: {0}, папок: {1}.
 Telegram запросил регистрацию нового аккаунта. Зарегистрируйте аккаунт в официальном клиенте Telegram и повторите вход.	Telegram asks to register a new account. Register it in the official Telegram app, then sign in again.	Telegram запросив реєстрацію нового облікового запису. Зареєструйте його в офіційному застосунку Telegram і повторіть вхід.
 Вернуться к входу	Back to sign-in	Повернутися до входу
 Номер телефона с кодом страны	Phone number with the country code	Номер телефону з кодом країни

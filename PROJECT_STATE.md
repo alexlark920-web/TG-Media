@@ -219,6 +219,11 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - The "+" for profile music is now also in search, files, feed and on the radio card.
 - Verified: 346 tests; demo in English and Ukrainian: settings, overview, files, playlist, feed, radio, search, restart by the button. Proofread by a second reader, not by a native speaker. Not verified: every dialog and error text on screen, long texts in narrow windows.
 
+### Release 1.1.0 (31.12.2026)
+- Everything since 1.0.0: more careful search through the bot, feed, order of modes, radio, private channels, taskbar buttons, hidden archive, profile music, languages.
+- Verified: 346 tests; 1.0.0 installed into a trial folder with Cyrillic and a space in its name, updated to 1.1.0 by the installer, started. The light theme of the new pages was looked at. Not verified: a clean Windows, the update from inside an installed copy.
+- `is_newsfeed_available` asked again: still empty.
+
 ---
 
 ## 1. Verified Codebase Snapshot
