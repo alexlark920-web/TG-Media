@@ -28,14 +28,19 @@ internal sealed partial class TelegramService
     }
 
     /// <summary>Completes when the file is on the server. Cancelling stops the upload and removes the unsent message.</summary>
-    public async Task SendFileAsync(long chatId, int forumTopicId, string path, IProgress<long> progress, CancellationToken cancellationToken)
+    /// <param name="photo">Size of a picture to send as a photo; null sends any file unchanged.</param>
+    public async Task SendFileAsync(long chatId, int forumTopicId, string path, (int Width, int Height)? photo, IProgress<long> progress, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         linked.Token.ThrowIfCancellationRequested();
 
         // Not cancellable: once TDLib has the request, only its answer tells which message to take back.
         using var response = JsonDocument.Parse(await SendTdlibAsync(
-            "sendMessage", TdlibMessageApi.BuildSendFile(chatId, forumTopicId, path), _lifetime.Token).ConfigureAwait(false));
+            "sendMessage",
+            photo is { } size
+                ? TdlibMessageApi.BuildSendPhoto(chatId, forumTopicId, path, size.Width, size.Height)
+                : TdlibMessageApi.BuildSendFile(chatId, forumTopicId, path),
+            _lifetime.Token).ConfigureAwait(false));
         if (IsError(response.RootElement, out var error))
             throw new InvalidOperationException(TdlibMessageApi.DescribeSendError(error));
         if (TdlibMessageApi.ParseSentFile(response.RootElement) is not { } message)

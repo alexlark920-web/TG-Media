@@ -469,17 +469,19 @@ public sealed partial class MainWindow
             await SendFilesAsync(page, files);
     }
 
-    private async Task SendFilesAsync(FilePage page, IReadOnlyList<IStorageItem> chosen)
+    /// <param name="photo">Size of a single picture that may also go as a photo.</param>
+    /// <returns>Whether the user agreed.</returns>
+    private async Task<bool> SendFilesAsync(FilePage page, IReadOnlyList<IStorageItem> chosen, (int Width, int Height)? photo = null)
     {
         if (page.Chat is not { } chat || _telegramService is not { } service)
-            return;
+            return false;
 
         var files = chosen.OfType<StorageFile>().Select(f => f.Path).Where(File.Exists).Select(p => new FileInfo(p)).ToList();
         var skipped = chosen.Count - files.Count;
         if (files.Count == 0)
         {
             page.Info.Text = "Папки отправить нельзя, выберите файлы.";
-            return;
+            return false;
         }
 
         var text = new StackPanel { Spacing = 12, MaxWidth = 460 };
@@ -493,11 +495,24 @@ public sealed partial class MainWindow
         AddText($"Куда: {page.Target}" + (chat.IsForum && page.Topic is null ? ", общий топик" : ""));
         AddText(string.Join('\n', files.Take(6).Select(f => $"{f.Name} · {FormatSize(f.Length)}")) +
                 (files.Count > 6 ? $"\nи ещё файлов: {files.Count - 6}" : ""));
-        AddText("Уйдут без сжатия, каждый отдельным сообщением." + (chat.IsSavedMessages ? "" : " Их увидят участники чата."), "MutedBrush");
+        CheckBox? asFile = null;
+        if (photo is { } size)
+        {
+            var fits = PictureFiles.FitsAsPhoto(size.Width, size.Height, files[0].Length);
+            asFile = new CheckBox { Content = "Отправить файлом, без сжатия", IsChecked = !fits, IsEnabled = fits };
+            text.Children.Add(asFile);
+            if (!fits)
+                AddText("Как фото Telegram её не примет: слишком большая или вытянутая.", "MutedBrush");
+            if (!chat.IsSavedMessages)
+                AddText("Картинку увидят участники чата.", "MutedBrush");
+        }
+        else
+            AddText("Уйдут без сжатия, каждый отдельным сообщением." + (chat.IsSavedMessages ? "" : " Их увидят участники чата."), "MutedBrush");
         if (skipped > 0)
             AddText($"Папки и недоступные файлы не отправятся: {skipped}.", "MutedBrush");
-        if (!await AskAsync(files.Count == 1 ? "Отправить файл?" : $"Отправить файлы ({files.Count})?", text, "Отправить"))
-            return;
+        if (!await AskAsync(photo is not null ? "Отправить картинку?" : files.Count == 1 ? "Отправить файл?" : $"Отправить файлы ({files.Count})?", text, "Отправить"))
+            return false;
+        var sentAs = asFile?.IsChecked == false ? photo : null;
 
         _transfers.Add(TransferKind.Send, Describe("Отправка", files.Select(f => f.Name), files.Count) + $" в {page.Target}", async (transfer, ct) =>
         {
@@ -519,7 +534,7 @@ public sealed partial class MainWindow
                     Report(0);
                     try
                     {
-                        await service.SendFileAsync(chat.Id, page.Topic?.ForumTopicId ?? 0, file.FullName, new Progress<long>(Report), ct);
+                        await service.SendFileAsync(chat.Id, page.Topic?.ForumTopicId ?? 0, file.FullName, sentAs, new Progress<long>(Report), ct);
                         sent++;
                     }
                     catch (InvalidOperationException ex)
@@ -541,5 +556,6 @@ public sealed partial class MainWindow
                 ? new TransferResult($"Отправлено файлов: {sent} в {page.Target}.")
                 : new TransferResult($"Отправлено: {sent} из {files.Count}. Не отправлено: {string.Join("; ", errors)}.", HasProblem: true);
         });
+        return true;
     }
 }

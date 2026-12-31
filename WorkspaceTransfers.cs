@@ -222,6 +222,10 @@ public sealed partial class MainWindow
     /// <returns>False: stay open.</returns>
     private async Task<bool> ConfirmClosingAsync()
     {
+        if (_photo?.History is { IsUnsaved: true } && !await AskAsync("Закрыть T-Explorer?",
+                new TextBlock { Text = "Правки картинки не сохранены и пропадут.", TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
+                "Закрыть", dangerous: true))
+            return false;
         if (_transfers.ActiveCount == 0)
             return true;
         var text = new TextBlock

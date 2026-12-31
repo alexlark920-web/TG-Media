@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 6: gallery, playlist and player)**
+Last verified against project files: **2026-12-31 (Step 7: photo viewer and editor)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -87,10 +87,20 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 6 not verified:** a signed-in account (real covers, MP3 and other codecs, streaming of long tracks), media keys and the Windows volume panel, choosing another speed (only the menu was opened), repeat of one track and "previous" (unit tests only), light theme.
 
-**Next:** 7, after the owner's go-ahead.
+**Step 7 changes (2026-12-31)**
+- `PhotoViewer.cs`, `PictureStage.cs`: photos fill the whole window, dark in any theme. Fitted at first; wheel zooms to the pointer, drag moves, double click switches between fitted and 100%, R turns, a click beside the photo closes.
+- Editor ("Изменить"): crop (free, as the photo, 1:1, 4:3, 3:4, 16:9, 9:16), turn, mirror, pen, marker, arrow, eight colours, brush size, undo and redo. Keys: Ctrl+Z, Ctrl+Y, Ctrl+S, R, Esc. Leaving or closing the window with unsaved edits asks first.
+- The photo in Telegram never changes. The result is a copy: "Сохранить…" (JPEG or PNG) or "Отправить…" with the usual confirmation. An edited picture goes as a photo, or as a file without compression by a check box; beyond Telegram's photo limits only as a file.
+- `PictureEdit.cs` (no WinUI): geometry, history, crop, zoom and drawing into pixels. No new packages: Windows decodes and encodes.
+- Text, stickers, blur and colour correction are not in the editor.
+
+**Step 7 verified:** 131 tests, including the photo request against the real `tdjson.dll`; Release build starts and closes; with real mouse and keyboard on made-up chats: a 24 MP photo with an EXIF turn, a transparent PNG, zoom, drag, turn, previous photo, crop with and without a shape, all three brushes, undo, redo, mirror, both questions about unsaved edits, sending as a photo (the file that was sent matches the screen), a 900 px wide window.
+
+**Step 7 not verified:** a signed-in account (real sending as a photo), saving through the system dialog, sending the edited picture as a file, opening the editor from global search, a click beside the photo, touch.
+
+**Next:** 8, after the owner's go-ahead.
 
 **Queue (owner's request, 2026-12-31), proposed order:**
-- 7: picture viewer with a basic editor, as in Telegram (the viewer exists, the editor does not). Sending an edited picture needs step 4.
 - 8: several colour themes to choose from; pill-shaped search boxes and buttons where it suits, as in Unigram. The owner's picture: search box and the folder tabs are full pills, small round counters, list rows and the window stay ordinary.
   - Also here (owner, 2026-12-31): smooth flowing animations and a finish of the look slightly in the macOS style.
 

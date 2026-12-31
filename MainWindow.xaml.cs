@@ -1990,55 +1990,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task LoadFullResPreviewAsync(
-        TelegramService service,
-        int fileId,
-        Grid previewHost,
-        StackPanel loadingOverlay,
-        ProgressRing loadingRing,
-        TextBlock loadingText,
-        Grid overlay,
-        CancellationToken ct)
-    {
-        try
-        {
-            var path = await service.DownloadFileAsync(fileId, null, ct, priority: 24);
-            if (!ReferenceEquals(_quickLookOverlay, overlay) || ct.IsCancellationRequested)
-                return;
-
-            var image = new Image
-            {
-                Source = new BitmapImage(new Uri(path)),
-                Stretch = Stretch.Uniform
-            };
-            image.ImageFailed += (_, _) =>
-            {
-                if (!ReferenceEquals(_quickLookOverlay, overlay))
-                    return;
-                loadingOverlay.Visibility = Visibility.Visible;
-                loadingRing.IsActive = false;
-                loadingRing.Visibility = Visibility.Collapsed;
-                loadingText.Text = "Не удалось декодировать изображение (неподдерживаемый или повреждённый формат).";
-            };
-            previewHost.Children.Clear();
-            previewHost.Children.Add(image);
-            loadingOverlay.Visibility = Visibility.Collapsed;
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch
-        {
-            if (ReferenceEquals(_quickLookOverlay, overlay))
-            {
-                loadingOverlay.Visibility = Visibility.Visible;
-                loadingRing.IsActive = false;
-                loadingRing.Visibility = Visibility.Collapsed;
-                loadingText.Text = "Не удалось загрузить предпросмотр изображения.";
-            }
-        }
-    }
-
     private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (_quickLookOverlay is null)
@@ -2068,7 +2019,11 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == VirtualKey.Escape)
+        if (OnPhotoKey(e.Key, InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down)))
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Escape)
         {
             CloseQuickLook();
             e.Handled = true;

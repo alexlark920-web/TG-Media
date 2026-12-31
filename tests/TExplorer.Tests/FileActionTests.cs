@@ -43,6 +43,9 @@ public sealed class FileActionTests
 
         Assert.Equal(new PendingMessage(-100, 77, 5), TdlibMessageApi.ParseSentFile(message));
         Assert.Null(TdlibMessageApi.ParseSentFile(Json("""{"@type":"ok"}""")));
+
+        var photo = Json("""{"id":78,"chat_id":-100,"content":{"@type":"messagePhoto","photo":{"sizes":[{"photo":{"id":6}},{"photo":{"id":7}}]}}}""");
+        Assert.Equal(new PendingMessage(-100, 78, 7), TdlibMessageApi.ParseSentFile(photo));
     }
 
     [Theory]
@@ -78,6 +81,7 @@ public sealed class FileActionTests
         client.Start();
 
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendFile(-100, 7, "C:\\a.txt"));
+        await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendPhoto(-100, 7, "C:\\a.jpg", 640, 480));
         await AssertEveryFieldKnown(client, "getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(-100, 5));
         await AssertEveryFieldKnown(client, "deleteMessages", TdlibMessageApi.BuildDeleteMessages(-100, [5], true));
     }

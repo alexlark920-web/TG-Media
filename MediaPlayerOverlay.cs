@@ -201,6 +201,7 @@ public sealed partial class MainWindow
             ? (items, index)
             : BuildTypedPlaylist(items, index);
 
+        _photo = null;
         _activePlaylist = playlist;
         _activePlaylistIndex = mappedIndex;
         _quickLookItems = playlist;
@@ -209,7 +210,6 @@ public sealed partial class MainWindow
         var localCts = CancellationTokenSource.CreateLinkedTokenSource(_workspaceCts?.Token ?? CancellationToken.None);
         _quickLookCts = localCts;
         var item = playlist[mappedIndex];
-        var isPhoto = IsPhotoItem(item);
         var isVideo = IsVideoItem(item);
         var isAudio = IsAudioItem(item);
         // A list of names is of no use next to a photo.
@@ -227,6 +227,11 @@ public sealed partial class MainWindow
         }
         if (isVideo || isAudio)
             HidePlayerBar(); // Music goes on behind a photo or a document, but not behind a video or another player.
+        if (IsPhotoItem(item))
+        {
+            ShowPhoto(item, playlist, mappedIndex, localCts.Token);
+            return;
+        }
 
         var overlay = new Grid
         {
@@ -257,7 +262,7 @@ public sealed partial class MainWindow
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = showPlaylistPanel ? new GridLength(290) : new GridLength(isPhoto || isVideo || isAudio ? 0 : 290) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = showPlaylistPanel ? new GridLength(290) : new GridLength(isVideo || isAudio ? 0 : 290) });
 
         // Header
         var header = new Grid { ColumnSpacing = 10 };
@@ -358,78 +363,7 @@ public sealed partial class MainWindow
         TextBlock? streamErrorHint = null;
         ProgressBar? audioBufferBar = null;
 
-        if (isPhoto && _telegramService is not null)
-        {
-            var zoomScroll = new ScrollViewer
-            {
-                ZoomMode = ZoomMode.Enabled,
-                MinZoomFactor = 0.5f,
-                MaxZoomFactor = 5.0f,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center
-            };
-            var photoHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            zoomScroll.Content = photoHost;
-            stageHost.Children.Add(zoomScroll);
-
-            if (!string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
-            {
-                try
-                {
-                    var thumbBytes = Convert.FromBase64String(item.MiniThumbnailBase64);
-                    var thumbImg = new Image { Stretch = Stretch.Uniform, Opacity = 0.65 };
-                    _ = LoadBytesIntoImageAsync(thumbImg, thumbBytes);
-                    photoHost.Children.Add(thumbImg);
-                }
-                catch { }
-            }
-
-            var loadingStack = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Spacing = 10
-            };
-            var ring = new ProgressRing { IsActive = true, Width = 32, Height = 32 };
-            var loadingText = new TextBlock
-            {
-                Text = "Загружаем полноразмерное изображение…",
-                Foreground = ThemeBrush("MutedBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-            loadingStack.Children.Add(ring);
-            loadingStack.Children.Add(loadingText);
-            stageHost.Children.Add(loadingStack);
-
-            var zoomControls = new Border
-            {
-                Background = ThemeBrush("CardBrush"),
-                BorderBrush = ThemeBrush("BorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(6, 4, 6, 4),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 10)
-            };
-            var zRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            var zoomOut = new Button { Content = Icon("\uE71F", 12), Width = 28, Height = 28, CornerRadius = new CornerRadius(6), Padding = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0) };
-            var zoomReset = new Button { Content = "100%", Height = 28, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 0, 8, 0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0), FontSize = 11 };
-            var zoomIn = new Button { Content = Icon("\uE8A3", 12), Width = 28, Height = 28, CornerRadius = new CornerRadius(6), Padding = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0) };
-            zoomOut.Click += (_, _) => zoomScroll.ChangeView(null, null, Math.Max(0.5f, zoomScroll.ZoomFactor - 0.25f));
-            zoomReset.Click += (_, _) => zoomScroll.ChangeView(0, 0, 1.0f);
-            zoomIn.Click += (_, _) => zoomScroll.ChangeView(null, null, Math.Min(5.0f, zoomScroll.ZoomFactor + 0.25f));
-            zRow.Children.Add(zoomOut);
-            zRow.Children.Add(zoomReset);
-            zRow.Children.Add(zoomIn);
-            zoomControls.Child = zRow;
-            stageHost.Children.Add(zoomControls);
-
-            _ = LoadFullResPreviewAsync(_telegramService, item.FileId, photoHost, loadingStack, ring, loadingText, overlay, localCts.Token);
-        }
-        else if (isVideo && _telegramService is not null)
+        if (isVideo && _telegramService is not null)
         {
             var mpe = new MediaPlayerElement
             {
@@ -753,7 +687,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(plBorder, 1);
             grid.Children.Add(plBorder);
         }
-        else if (!isPhoto && !isVideo && !isAudio)
+        else if (!isVideo && !isAudio)
         {
             var metaStack = new StackPanel { Spacing = 8 };
             metaStack.Children.Add(new TextBlock { Text = "Свойства файла", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
@@ -992,6 +926,7 @@ public sealed partial class MainWindow
         {
             Root.Children.Remove(_quickLookOverlay);
             _quickLookOverlay = null;
+            _photo = null;
             _quickLookItems = null;
             _quickLookIndex = -1;
             _fileList?.Focus(FocusState.Programmatic);

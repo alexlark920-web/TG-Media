@@ -30,6 +30,24 @@ internal static class TdlibMessageApi
         }
     };
 
+    /// <summary>Sends a picture as a photo: Telegram compresses it and shows it in the chat.</summary>
+    public static JsonObject BuildSendPhoto(long chatId, int forumTopicId, string path, int width, int height) => new()
+    {
+        ["chat_id"] = chatId,
+        ["topic_id"] = TdlibTopicApi.BuildTopic(forumTopicId),
+        ["input_message_content"] = new JsonObject
+        {
+            ["@type"] = "inputMessagePhoto",
+            ["photo"] = new JsonObject
+            {
+                ["@type"] = "inputPhoto",
+                ["photo"] = new JsonObject { ["@type"] = "inputFileLocal", ["path"] = path },
+                ["width"] = width,
+                ["height"] = height
+            }
+        }
+    };
+
     public static JsonObject BuildGetMessageProperties(long chatId, long messageId) => new()
     {
         ["chat_id"] = chatId,
@@ -55,12 +73,17 @@ internal static class TdlibMessageApi
     {
         if (!message.TryGetProperty("id", out var id) || !message.TryGetProperty("chat_id", out var chatId))
             return null;
-        var fileId = message.TryGetProperty("content", out var content) &&
-                     content.TryGetProperty("document", out var document) &&
-                     document.TryGetProperty("document", out var file) &&
-                     file.TryGetProperty("id", out var fileIdElement)
-            ? fileIdElement.GetInt32()
-            : 0;
+        var fileId = 0;
+        if (message.TryGetProperty("content", out var content))
+        {
+            JsonElement file = default;
+            if (content.TryGetProperty("document", out var document))
+                document.TryGetProperty("document", out file);
+            else if (content.TryGetProperty("photo", out var photo) && photo.TryGetProperty("sizes", out var sizes) && sizes.GetArrayLength() > 0)
+                sizes[sizes.GetArrayLength() - 1].TryGetProperty("photo", out file); // The largest one is uploaded.
+            if (file.ValueKind == JsonValueKind.Object && file.TryGetProperty("id", out var fileIdElement))
+                fileId = fileIdElement.GetInt32();
+        }
         return new PendingMessage(chatId.GetInt64(), id.GetInt64(), fileId);
     }
 
@@ -68,9 +91,10 @@ internal static class TdlibMessageApi
     public static string DescribeSendError(string? message)
     {
         bool Has(string part) => message?.Contains(part, StringComparison.OrdinalIgnoreCase) == true;
-        return Has("write access") || Has("not enough rights") || Has("WRITE_FORBIDDEN") || Has("SEND_DOCS_FORBIDDEN") || Has("ADMIN_REQUIRED")
+        return Has("write access") || Has("not enough rights") || Has("WRITE_FORBIDDEN") || Has("SEND_DOCS_FORBIDDEN") || Has("SEND_PHOTOS_FORBIDDEN") || Has("ADMIN_REQUIRED")
                 ? "нет права отправлять файлы в этот чат"
             : Has("too big") || Has("too large") || Has("FILE_PARTS_INVALID") ? "файл слишком большой для Telegram"
+            : Has("PHOTO_INVALID") || Has("PHOTO_SAVE_FILE_INVALID") ? "Telegram не принял картинку как фото, отправьте её файлом"
             : Has("empty") ? "файл пустой"
             : Has("SLOWMODE") ? "в чате включён медленный режим, повторите позже"
             : "Telegram не принял файл";

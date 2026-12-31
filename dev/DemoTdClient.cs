@@ -17,6 +17,7 @@ internal sealed class DemoTdClient : ITdClient
     private readonly HashSet<int> _downloaded = [];
     private readonly HashSet<(long Chat, long Id)> _deleted = [];
     private readonly Dictionary<long, (long Chat, int Topic, string Path)> _sent = [];
+    private static readonly HashSet<long> _sentPhotos = [];
     private readonly object _lock = new();
     private long _lastSentId = 100_000;
 
@@ -49,12 +50,14 @@ internal sealed class DemoTdClient : ITdClient
     }
 
     // Sent files get ids above 100000. A file with "fail" in its name is refused after the upload; the archived chat refuses at once.
-    private JsonObject Send(long chatId, int topicId, string path)
+    private JsonObject Send(long chatId, int topicId, string path, bool asPhoto)
     {
         if (chatId == ArchivedId)
             return Error(400, "Have no write access to the chat");
         var id = ++_lastSentId;
         _sent[id] = (chatId, topicId, path);
+        if (asPhoto)
+            _sentPhotos.Add(id);
         _ = Task.Run(async () =>
         {
             var size = new FileInfo(path).Length;
@@ -119,7 +122,8 @@ internal sealed class DemoTdClient : ITdClient
             (string?)r["filter"]?["@type"] ?? "", (long)r["from_message_id"]!),
         "searchMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? "", 0),
         "sendMessage" => Send((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0,
-            (string)r["input_message_content"]!["document"]!["document"]!["path"]!),
+            (string?)r["input_message_content"]!["document"]?["document"]!["path"] ?? (string)r["input_message_content"]!["photo"]!["photo"]!["path"]!,
+            (string)r["input_message_content"]!["@type"]! == "inputMessagePhoto"),
         "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
         "getMessageProperties" => Properties((long)r["chat_id"]!, (long)r["message_id"]!),
         "downloadFile" when (int)r["file_id"]! is > 300 and < 50_000 && !_downloaded.Contains((int)r["file_id"]!) => DownloadSlowly((int)r["file_id"]!),
@@ -181,7 +185,7 @@ internal sealed class DemoTdClient : ITdClient
     private int TopicOf(long id) => _sent.TryGetValue(id, out var sent) ? sent.Topic : (int)(id % 3) + 1;
 
     // Previews of photos, videos and tracks have ids from 50000.
-    private static string TypeOf(long id) => id > 100_000 ? "messageDocument" : id > 50_000 ? "messagePhoto" : id % 25 == 1 ? "messageVideo" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
+    private static string TypeOf(long id) => _sentPhotos.Contains(id) ? "messagePhoto" : id > 100_000 ? "messageDocument" : id > 50_000 ? "messagePhoto" : id % 25 == 1 ? "messageVideo" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
 
     private string NameOf(long id) => _sent.TryGetValue(id, out var sent) ? Path.GetFileName(sent.Path) : (id % 5) switch
     {
@@ -344,10 +348,11 @@ internal sealed class DemoTdClient : ITdClient
         return stream.ToArray();
     }
 
-    // A 160x100 gradient as an uncompressed BMP; the hue depends on the file.
+    // A gradient with a grid as an uncompressed BMP; the hue depends on the file. Previews are small.
     private static byte[] Picture(int id)
     {
-        const int width = 160, height = 100;
+        var (width, height) = id > 50_000 ? (160, 100) : (1280, 800);
+        var step = width / 160;
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write("BM"u8);
@@ -363,7 +368,9 @@ internal sealed class DemoTdClient : ITdClient
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
-                writer.Write([(byte)(id * 53 + x), (byte)(id * 97 + y), (byte)(id * 31 + 60), 255]);
+                writer.Write(step > 1 && (x % 160 == 0 || y % 160 == 0)
+                    ? [255, 255, 255, 255]
+                    : [(byte)(id * 53 + x / step), (byte)(id * 97 + y / step), (byte)(id * 31 + 60), 255]);
         }
         return stream.ToArray();
     }
