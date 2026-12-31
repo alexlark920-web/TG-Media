@@ -7,7 +7,10 @@ namespace TExplorer;
 // Changes in the cloud: sending files and deleting messages. Called only after the user has confirmed.
 internal sealed partial class TelegramService
 {
-    private readonly ConcurrentDictionary<(long ChatId, long MessageId), TaskCompletionSource<string?>> _sends = new();
+    /// <param name="MessageId">The id that stays: before the message is on the server it has a temporary one.</param>
+    private readonly record struct SendOutcome(string? Failure, long MessageId);
+
+    private readonly ConcurrentDictionary<(long ChatId, long MessageId), TaskCompletionSource<SendOutcome>> _sends = new();
     private readonly ConcurrentDictionary<int, IProgress<long>> _uploads = new();
 
     public async Task<DeleteRights> GetDeleteRightsAsync(long chatId, long messageId, CancellationToken cancellationToken)
@@ -52,7 +55,7 @@ internal sealed partial class TelegramService
         _uploads[message.FileId] = progress;
         try
         {
-            if (await completion.Task.WaitAsync(linked.Token).ConfigureAwait(false) is { } failure)
+            if ((await completion.Task.WaitAsync(linked.Token).ConfigureAwait(false)).Failure is { } failure)
                 throw new InvalidOperationException(failure);
         }
         catch (OperationCanceledException) when (!completion.Task.IsCompleted && !_lifetime.IsCancellationRequested)
@@ -114,15 +117,15 @@ internal sealed partial class TelegramService
         }
 
         // Unsent messages must not stay in the chat: the user has been told that they did not go.
-        var sent = sends.Count(s => s.Completion.Task is { IsCompletedSuccessfully: true, Result: null });
-        var left = sends.Where(s => s.Completion.Task is not { IsCompletedSuccessfully: true, Result: null }).Select(s => s.Message.MessageId).ToList();
+        var sent = sends.Count(s => s.Completion.Task is { IsCompletedSuccessfully: true, Result.Failure: null });
+        var left = sends.Where(s => s.Completion.Task is not { IsCompletedSuccessfully: true, Result.Failure: null }).Select(s => s.Message.MessageId).ToList();
         if (left.Count > 0)
             await _client.SendAsync("deleteMessages", TdlibMessageApi.BuildDeleteMessages(toChatId, left, true), _lifetime.Token).ConfigureAwait(false);
-        var reason = sends.Where(s => s.Completion.Task.IsCompletedSuccessfully).Select(s => s.Completion.Task.Result).FirstOrDefault(r => r is not null);
+        var reason = sends.Where(s => s.Completion.Task.IsCompletedSuccessfully).Select(s => s.Completion.Task.Result.Failure).FirstOrDefault(r => r is not null);
         return (sent, left.Count + refused, reason, stopped);
     }
 
-    private static TaskCompletionSource<string?> NewSend() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static TaskCompletionSource<SendOutcome> NewSend() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private void HandleSendResult(JsonElement update)
     {
@@ -134,7 +137,7 @@ internal sealed partial class TelegramService
         string? failure = null;
         if (update.TryGetProperty("error", out var error))
             failure = TdlibMessageApi.DescribeSendError(error.TryGetProperty("message", out var text) ? text.GetString() : null);
-        _sends.GetOrAdd((chatId.GetInt64(), oldId.GetInt64()), _ => NewSend()).TrySetResult(failure);
+        _sends.GetOrAdd((chatId.GetInt64(), oldId.GetInt64()), _ => NewSend()).TrySetResult(new SendOutcome(failure, message.TryGetProperty("id", out var newId) ? newId.GetInt64() : 0));
     }
 
     private void HandleUploadProgress(JsonElement file)

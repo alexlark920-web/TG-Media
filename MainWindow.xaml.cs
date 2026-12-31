@@ -952,6 +952,7 @@ public sealed partial class MainWindow : Window
             : ChatMode.Files;
         PillTabs? modeTabs = null; // In the order of ChatMode.
         var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var addHost = new StackPanel { Orientation = Orientation.Horizontal };
         var offlineHost = new StackPanel();
         _onOfflineChanged = null;
         if (chat is not null)
@@ -964,11 +965,11 @@ public sealed partial class MainWindow : Window
             ], (int)chatMode, ThemeBrush);
             var modeRow = new Grid();
             modeRow.Children.Add(modeTabs);
-            modeRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { offlineHost, listenButtons } });
+            modeRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { offlineHost, listenButtons, addHost } });
             modeRow.SizeChanged += (_, e) =>
             {
-                foreach (var label in listenButtons.Children.Concat(offlineHost.Children).OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
-                    label.Visibility = e.NewSize.Width < 640 ? Visibility.Collapsed : Visibility.Visible;
+                foreach (var label in listenButtons.Children.Concat(offlineHost.Children).Concat(addHost.Children).OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
+                    label.Visibility = e.NewSize.Width < (listenButtons.Visibility == Visibility.Visible ? 860 : 640) ? Visibility.Collapsed : Visibility.Visible;
             };
             AddRow(modeRow, GridLength.Auto);
         }
@@ -1718,6 +1719,7 @@ public sealed partial class MainWindow : Window
             typeFilter.Visibility = filesOnly;
             viewModeBox.Visibility = filesOnly;
             listenButtons.Visibility = chatMode == ChatMode.Playlist ? Visibility.Visible : Visibility.Collapsed;
+            addHost.Visibility = listenButtons.Visibility;
             _onViewModeChanged = chatMode == ChatMode.Files ? nextMode => viewModeBox.SelectedIndex = (int)nextMode : null;
             _onTrackChanged = chatMode == ChatMode.Playlist ? fileList.RefreshItems : null;
             _onZoom = chatMode == ChatMode.Gallery ? Zoom : null;
@@ -1773,6 +1775,8 @@ public sealed partial class MainWindow : Window
         {
             AttachFileDrop(listHost, page);
             offlineHost.Children.Add(BuildOfflineButton(page, () => chatMode == ChatMode.Files ? MediaFilterKind.All : GetSelectedFilter()));
+            if (chat.CanPost)
+                addHost.Children.Add(BuildAddTracksButton(page));
             sendBtn.Click += (_, _) => _ = PickAndSendFilesAsync(page);
         }
 

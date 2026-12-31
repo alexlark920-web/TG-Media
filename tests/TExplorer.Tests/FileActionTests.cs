@@ -82,6 +82,10 @@ public sealed class FileActionTests
 
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendFile(-100, 7, "C:\\a.txt"));
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendPhoto(-100, 7, "C:\\a.jpg", 640, 480));
+        var track = new BotTrack(5, "a", "", "", 0, "");
+        await AssertEveryFieldKnown(client, "searchPublicChat", MusicBots.BuildFind("some_bot"));
+        await AssertEveryFieldKnown(client, "getInlineQueryResults", MusicBots.BuildSearch(7, -100, "queen", ""));
+        await AssertEveryFieldKnown(client, "sendInlineQueryResultMessage", MusicBots.BuildSend(-100, 7, track));
         await AssertEveryFieldKnown(client, "forwardMessages", TdlibMessageApi.BuildForward(-100, [5, 6], -200, 7, asCopy: true));
         await AssertEveryFieldKnown(client, "getMessage", TdlibMessageApi.BuildGetMessage(1, 2));
         await AssertEveryFieldKnown(client, "optimizeStorage", CacheCleaning.BuildOptimizeStorage());

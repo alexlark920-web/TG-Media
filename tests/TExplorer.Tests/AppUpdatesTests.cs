@@ -10,16 +10,21 @@ public sealed class AppUpdatesTests : IDisposable
     private const string Good = "https://github.com/alexlark920-web/TG-Media/releases/download/v1.2.0/TG-Media-Setup.exe";
     private static readonly string Hash = new('a', 64);
     private readonly string _dir = Directory.CreateTempSubdirectory("texplorer-tests-").FullName;
-    private readonly HttpListener _server = new();
-    private readonly string _address;
+    private HttpListener _server = new();
+    private string _address = "";
     private byte[] _file = [];
     private string _feed = "";
 
     public AppUpdatesTests()
     {
-        _address = $"http://127.0.0.1:{Random.Shared.Next(20000, 60000)}/";
-        _server.Prefixes.Add(_address);
-        _server.Start();
+        for (var attempt = 0; !_server.IsListening; attempt++)
+        {
+            _server = new HttpListener();
+            _address = $"http://127.0.0.1:{Random.Shared.Next(20000, 49000)}/";
+            _server.Prefixes.Add(_address);
+            try { _server.Start(); }
+            catch (HttpListenerException) when (attempt < 20) { } // The port is taken by another program.
+        }
         _ = Task.Run(async () =>
         {
             while (_server.IsListening)

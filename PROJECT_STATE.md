@@ -176,7 +176,12 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - Next release: raise `<Version>`, run `tools\release.ps1`, push `main`, `gh release create vX.Y.Z artifacts\release\TG-Media-Setup.exe`. Pushing and publishing only when the user asks.
 - Look review (unslop): fixed colours replaced by theme colours. Left: compare corner radii and gaps of elements with the same role.
 
-Queue, agreed with the user: (1) searching tracks through @murglar_bot from a playlist (inline queries), Zvuk first if the source can be told; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings.
+### Tracks through @murglar_bot (2026-12-31)
+
+- "Добавить" in the playlist mode: inline search, tracks from Zvuk first when the bot names the service, each track is sent by a click, one after another. A stub is waited for up to a minute. Demo queries: any text, `start`, `none`, `slow`.
+- Not checked: the real bot. No public description of it exists, so whether it answers inline queries, how it names the service and what it sends is unknown. Look at a real answer first, then adjust `MusicBots`.
+
+Queue, agreed with the user: (1) more bots with priorities, results in one list; measure on the user's own list of tracks; (2) a feed view for channels; (3) changing the order of the view modes, the first one being the default; (4) creating private channels from the app, each with its mode (playlist, album, cloud folder), only after a confirmation; ask whether "по скриптам" means a batch from a list; (5) English and Ukrainian interface, chosen in the settings.
 
 ## 1. Verified Codebase Snapshot
 

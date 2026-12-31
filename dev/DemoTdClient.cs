@@ -10,7 +10,7 @@ namespace TExplorer;
 /// </summary>
 internal sealed class DemoTdClient : ITdClient
 {
-    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4, PersonId = 6, NewsId = -1003, BotId = 7, ArchivedChannelId = -1004;
+    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4, PersonId = 6, NewsId = -1003, BotId = 7, ArchivedChannelId = -1004, MusicBotId = 8;
     private const int UnavailableFileId = 5;
 
     private readonly string _files;
@@ -18,6 +18,8 @@ internal sealed class DemoTdClient : ITdClient
     private readonly HashSet<(long Chat, long Id)> _deleted = [];
     private readonly Dictionary<long, (long Chat, int Topic, string Path)> _sent = [];
     private static readonly HashSet<long> _sentPhotos = [];
+    private static readonly HashSet<long> _sentTracks = [];
+    private readonly HashSet<long> _stubs = []; // The bot has not put the track in yet.
     private readonly object _lock = new();
     private long _lastSentId = 100_000;
     private long _storage = 3L << 30; // 3 GB of downloaded files; cleaning leaves the thumbnails.
@@ -121,6 +123,47 @@ internal sealed class DemoTdClient : ITdClient
         return Message(chatId, id, NameOf(id));
     }
 
+    // "start" makes the bot ask for a start, "none" finds nothing, "slow" does not answer.
+    private static JsonObject FindMusic(string query, string offset)
+    {
+        if (query == "slow")
+            return Error(502, "BOT_RESPONSE_TIMEOUT");
+        var first = offset.Length == 0 ? 1 : 9;
+        return new()
+        {
+            ["@type"] = "inlineQueryResults",
+            ["inline_query_id"] = "77",
+            ["next_offset"] = first == 1 && query is not ("start" or "none") ? "8" : "",
+            ["button"] = query == "start" ? new JsonObject { ["text"] = "Войдите в бота", ["type"] = new JsonObject { ["@type"] = "inlineQueryResultsButtonTypeStartBot", ["parameter"] = "login" } } : null,
+            ["results"] = query is "start" or "none" ? [] : new JsonArray(Enumerable.Range(first, 8).Select(n => (JsonNode)(n % 3 == 0
+                ? new JsonObject { ["@type"] = "inlineQueryResultArticle", ["id"] = $"stub-{n}", ["title"] = $"{query}, трек {n}", ["description"] = "Исполнитель • Звук" }
+                : new JsonObject { ["@type"] = "inlineQueryResultAudio", ["id"] = $"{(n % 2 == 0 ? "deezer" : "other")}-{n}", ["audio"] = new JsonObject { ["title"] = $"{query}, трек {n}", ["performer"] = "Исполнитель", ["duration"] = 180 + n } })).ToArray())
+        };
+    }
+
+    // Track 6 stays a stub until its place is taken by the track after 4 seconds; track 7 is refused.
+    private JsonObject SendTrack(long chatId, int topicId, string result)
+    {
+        if (chatId == ArchivedId || result.EndsWith("-7"))
+            return Error(400, "CHAT_SEND_INLINE_FORBIDDEN");
+        var id = ++_lastSentId;
+        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_files, "found")).FullName, $"Найденный {result}.wav");
+        System.IO.File.WriteAllBytes(path, Tone((int)id));
+        _sent[id] = (chatId, topicId, path);
+        _sentTracks.Add(id);
+        if (result.StartsWith("stub"))
+            _stubs.Add(id);
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(600);
+            UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateMessageSendSucceeded", ["message"] = new JsonObject { ["id"] = id, ["chat_id"] = chatId }, ["old_message_id"] = id }.ToJsonString());
+            await Task.Delay(4000);
+            lock (_lock)
+                _stubs.Remove(id);
+        });
+        return Message(chatId, id, NameOf(id));
+    }
+
     private JsonObject Forward(long toChat, int topicId, JsonArray ids)
     {
         if (toChat == ArchivedId)
@@ -161,7 +204,11 @@ internal sealed class DemoTdClient : ITdClient
     {
         "logOut" => Later("authorizationStateLoggingOut", "authorizationStateClosed"),
         "setAuthenticationPhoneNumber" => Later("authorizationStateReady"),
+        "getMessage" when _sent.ContainsKey((long)r["message_id"]!) && !_deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) => Message((long)r["chat_id"]!, (long)r["message_id"]!, NameOf((long)r["message_id"]!)),
         "getMessage" => _deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) ? Error(404, "Not Found") : new() { ["@type"] = "message" },
+        "searchPublicChat" => Chat(MusicBotId),
+        "getInlineQueryResults" => FindMusic((string)r["query"]!, (string)r["offset"]!),
+        "sendInlineQueryResultMessage" => SendTrack((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string)r["result_id"]!),
         "getMe" => new() { ["@type"] = "user", ["id"] = SavedId },
         "createPrivateChat" => Chat(SavedId),
         "loadChats" => Error(404, "No more chats"),
@@ -170,7 +217,7 @@ internal sealed class DemoTdClient : ITdClient
         "getStorageStatisticsFast" => new() { ["@type"] = "storageStatisticsFast", ["files_size"] = _storage },
         "getStorageStatistics" => Storage(),
         "optimizeStorage" => Storage(_storage = 40L << 20),
-        "getUser" => new() { ["@type"] = "user", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! == BotId ? "userTypeBot" : "userTypeRegular" } },
+        "getUser" => new() { ["@type"] = "user", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! is BotId or MusicBotId ? "userTypeBot" : "userTypeRegular", ["is_inline"] = (long)r["user_id"]! == MusicBotId } },
         "getSupergroup" => new()
         {
             ["@type"] = "supergroup",
@@ -257,7 +304,7 @@ internal sealed class DemoTdClient : ITdClient
     private int TopicOf(long id) => _sent.TryGetValue(id, out var sent) ? sent.Topic : (int)(id % 3) + 1;
 
     // Previews of photos, videos and tracks have ids from 50000.
-    private static string TypeOf(long id) => _sentPhotos.Contains(id) ? "messagePhoto" : id > 100_000 ? "messageDocument" : id > 50_000 ? "messagePhoto" : id % 25 == 1 ? "messageVideo" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
+    private static string TypeOf(long id) => _sentTracks.Contains(id) ? "messageAudio" : _sentPhotos.Contains(id) ? "messagePhoto" : id > 100_000 ? "messageDocument" : id > 50_000 ? "messagePhoto" : id % 25 == 1 ? "messageVideo" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
 
     private string NameOf(long id) => _sent.TryGetValue(id, out var sent) ? Path.GetFileName(sent.Path) : (id % 5) switch
     {
@@ -305,6 +352,8 @@ internal sealed class DemoTdClient : ITdClient
             }
         };
         content["@type"] = TypeOf(id);
+        if (_stubs.Contains(id))
+            content = new() { ["@type"] = "messageText" };
         content["caption"] = new JsonObject { ["text"] = id % 4 == 0 ? $"Подпись к файлу {id}" : "" };
         return new()
         {

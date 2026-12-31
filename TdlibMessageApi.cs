@@ -133,6 +133,8 @@ internal static class TdlibMessageApi
         bool Has(string part) => message?.Contains(part, StringComparison.OrdinalIgnoreCase) == true;
         return Has("write access") || Has("not enough rights") || Has("WRITE_FORBIDDEN") || Has("SEND_DOCS_FORBIDDEN") || Has("SEND_PHOTOS_FORBIDDEN") || Has("ADMIN_REQUIRED")
                 ? "нет права отправлять файлы в этот чат"
+            : Has("SEND_INLINE_FORBIDDEN") || Has("SEND_AUDIOS_FORBIDDEN") ? "в этом чате нельзя отправлять музыку через ботов"
+            : Has("QUERY_ID_INVALID") || Has("RESULT_ID_INVALID") || Has("Inline query result not found") ? "результат поиска устарел, найдите трек заново"
             : Has("too big") || Has("too large") || Has("FILE_PARTS_INVALID") ? "файл слишком большой для Telegram"
             : Has("PHOTO_INVALID") || Has("PHOTO_SAVE_FILE_INVALID") ? "Telegram не принял картинку как фото, отправьте её файлом"
             : Has("empty") ? "файл пустой"
