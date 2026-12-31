@@ -1,0 +1,215 @@
+#if DEBUG
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace TExplorer;
+
+/// <summary>
+/// A made-up Telegram account for checking the window: answers TDLib requests from memory, without network,
+/// login or a TDLib database. Exists in Debug builds only and needs a separate data folder.
+/// </summary>
+internal sealed class DemoTdClient : ITdClient
+{
+    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3;
+    private const int UnavailableFileId = 5;
+
+    private readonly string _files;
+    private readonly HashSet<int> _downloaded = [];
+
+    public DemoTdClient(string dataDirectory)
+    {
+        _files = Path.Combine(dataDirectory, "demo-files");
+        Directory.CreateDirectory(_files);
+    }
+
+    public static bool IsRequested =>
+        Environment.GetEnvironmentVariable("TEXPLORER_DEMO") == "1" &&
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(MainViewModel.DataDirectoryVariable));
+
+    public event Action<string>? UpdateReceived;
+
+    public void Start() => Task.Run(() =>
+    {
+        UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"name":{"text":{"text":"Работа"}}}]}""");
+        UpdateReceived?.Invoke("""{"@type":"updateAuthorizationState","authorization_state":{"@type":"authorizationStateReady"}}""");
+    });
+
+    public async Task<string> SendAsync(string method, object? parameters = null, CancellationToken cancellationToken = default)
+    {
+        await Task.Delay(40, cancellationToken); // TDLib never answers synchronously either.
+        var request = parameters as JsonObject ?? JsonSerializer.SerializeToNode(parameters)?.AsObject() ?? [];
+        return Answer(method, request).ToJsonString();
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    private JsonObject Answer(string method, JsonObject r) => method switch
+    {
+        "getMe" => new() { ["@type"] = "user", ["id"] = SavedId },
+        "createPrivateChat" => Chat(SavedId),
+        "loadChats" => Error(404, "No more chats"),
+        "getChats" => new() { ["@type"] = "chats", ["chat_ids"] = ChatIds((string?)r["chat_list"]?["@type"]) },
+        "getChat" => Chat((long)r["chat_id"]!),
+        "getSupergroup" => new()
+        {
+            ["@type"] = "supergroup",
+            ["is_channel"] = (long)r["supergroup_id"]! == -ChannelId,
+            ["is_forum"] = (long)r["supergroup_id"]! == -ForumId
+        },
+        "getForumTopics" => Topics(),
+        "searchChatMessages" => Search(
+            (long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string?)r["query"] ?? "",
+            (string?)r["filter"]?["@type"] ?? "", (long)r["from_message_id"]!),
+        "searchMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? "", 0),
+        "downloadFile" or "getFile" => Download((int)r["file_id"]!),
+        _ => Error(400, "Not available in the demo")
+    };
+
+    private static JsonObject Error(int code, string message) => new() { ["@type"] = "error", ["code"] = code, ["message"] = message };
+
+    private static JsonArray ChatIds(string? list) => list switch
+    {
+        "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId],
+        "chatListFolder" => [ForumId, ChannelId],
+        _ => []
+    };
+
+    private static JsonObject Chat(long id) => new()
+    {
+        ["@type"] = "chat",
+        ["id"] = id,
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", _ => "Demo" },
+        ["type"] = id > 0
+            ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
+            : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id }
+    };
+
+    private static JsonObject Topics() => new()
+    {
+        ["@type"] = "forumTopics",
+        ["topics"] = new JsonArray(new[] { "General", "Сметы", "Фото с объекта" }
+            .Select((name, i) => (JsonNode)new JsonObject { ["info"] = new JsonObject { ["forum_topic_id"] = i + 1, ["name"] = name } })
+            .ToArray())
+    };
+
+    private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
+    {
+        var count = chatId switch { SavedId => 230, EmptyId => 0, _ => 60 };
+        var messages = Enumerable.Range(1, count)
+            .Select(n => (Id: (long)(count - n + 1), Name: NameOf(count - n + 1)))
+            .Where(m => from == 0 || m.Id < from)
+            .Where(m => topicId == 0 || TopicOf(m.Id) == topicId)
+            .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Where(m => filter switch
+            {
+                "searchMessagesFilterDocument" => TypeOf(m.Id) == "messageDocument",
+                "searchMessagesFilterPhotoAndVideo" => TypeOf(m.Id) == "messagePhoto",
+                "searchMessagesFilterAudio" => TypeOf(m.Id) == "messageAudio",
+                _ => true
+            })
+            .Take(60)
+            .Select(m => (JsonNode)Message(chatId, m.Id, m.Name));
+        return new() { ["@type"] = "foundChatMessages", ["messages"] = new JsonArray(messages.ToArray()), ["next_offset"] = "" };
+    }
+
+    private static int TopicOf(long id) => (int)(id % 3) + 1;
+
+    private static string TypeOf(long id) => (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
+
+    private static string NameOf(long id) => (id % 5) switch
+    {
+        0 => id == UnavailableFileId ? "Недоступный файл.zip" : $"Договор № {id} с очень длинным названием приложения и подписями сторон.pdf",
+        1 or 3 => $"photo_{id}.jpg",
+        2 => $"Запись {id}.mp3",
+        _ => $"Смета {id}.xlsx"
+    };
+
+    private JsonObject Message(long chatId, long id, string name)
+    {
+        var fileId = (int)id;
+        var file = File(fileId);
+        JsonObject content = TypeOf(id) switch
+        {
+            "messagePhoto" => new()
+            {
+                ["photo"] = new JsonObject
+                {
+                    ["sizes"] = new JsonArray(new JsonObject { ["photo"] = file, ["width"] = 320, ["height"] = 200 })
+                }
+            },
+            "messageAudio" => new()
+            {
+                ["audio"] = new JsonObject { ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/mpeg", ["duration"] = 90 }
+            },
+            _ => new()
+            {
+                ["document"] = new JsonObject { ["document"] = file, ["file_name"] = name, ["mime_type"] = "application/octet-stream" }
+            }
+        };
+        content["@type"] = TypeOf(id);
+        content["caption"] = new JsonObject { ["text"] = id % 4 == 0 ? $"Подпись к файлу {id}" : "" };
+        return new()
+        {
+            ["@type"] = "message",
+            ["id"] = id,
+            ["chat_id"] = chatId,
+            ["date"] = 1_790_000_000 + id * 7_200,
+            ["topic_id"] = chatId == ForumId ? new JsonObject { ["@type"] = "messageTopicForum", ["forum_topic_id"] = TopicOf(id) } : null,
+            ["content"] = content
+        };
+    }
+
+    private JsonObject File(int id)
+    {
+        var done = _downloaded.Contains(id);
+        return new()
+        {
+            ["@type"] = "file",
+            ["id"] = id,
+            ["size"] = 1000 + (long)id * id * 997,
+            ["local"] = new JsonObject
+            {
+                ["path"] = done ? PathOf(id) : "",
+                ["is_downloading_completed"] = done,
+                ["can_be_downloaded"] = true
+            }
+        };
+    }
+
+    private JsonObject Download(int id)
+    {
+        if (id == UnavailableFileId)
+            return Error(400, "File is unavailable");
+        if (!System.IO.File.Exists(PathOf(id)))
+            System.IO.File.WriteAllBytes(PathOf(id), TypeOf(id) == "messagePhoto" ? Picture(id) : "demo"u8.ToArray());
+        _downloaded.Add(id);
+        return File(id);
+    }
+
+    private string PathOf(int id) => Path.Combine(_files, $"{id}{(TypeOf(id) == "messagePhoto" ? ".bmp" : Path.GetExtension(NameOf(id)))}");
+
+    // A 160x100 gradient as an uncompressed BMP; the hue depends on the file.
+    private static byte[] Picture(int id)
+    {
+        const int width = 160, height = 100;
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("BM"u8);
+        writer.Write(54 + width * height * 4);
+        writer.Write(0);
+        writer.Write(54);
+        writer.Write(40);
+        writer.Write(width);
+        writer.Write(height);
+        writer.Write((short)1);
+        writer.Write((short)32);
+        writer.Write(new byte[24]);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+                writer.Write([(byte)(id * 53 + x), (byte)(id * 97 + y), (byte)(id * 31 + 60), 255]);
+        }
+        return stream.ToArray();
+    }
+}
+#endif

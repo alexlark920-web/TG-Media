@@ -11,7 +11,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 {
     private readonly MainViewModel _storage;
     private readonly TelegramCredentials _credentials;
-    private readonly TdJsonClient _client;
+    private readonly ITdClient _client;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<int, DownloadOperation> _downloads = new();
     private readonly ConcurrentDictionary<long, string> _chatTitleCache = new();
@@ -36,11 +36,11 @@ internal sealed partial class TelegramService : IAsyncDisposable
     public event Action<TelegramFileState>? FileStateUpdated;
     public event Action<string>? ErrorOccurred;
 
-    public TelegramService(MainViewModel storage, TelegramCredentials credentials)
+    public TelegramService(MainViewModel storage, TelegramCredentials credentials, ITdClient? client = null)
     {
         _storage = storage;
         _credentials = credentials;
-        _client = new TdJsonClient();
+        _client = client ?? new TdJsonClient();
         _client.UpdateReceived += OnUpdateReceived;
     }
 

@@ -35,7 +35,10 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _pageSubtitle = new();
 
     private ScrollViewer? _mainScroll;
-    private Action? _onScrollNearBottom;
+    private readonly Grid _workspaceHost = new() { RowSpacing = 10, Visibility = Visibility.Collapsed };
+    private FileListView? _fileList;
+    private Action? _refreshWorkspace;
+    private TextBox? _searchBox;
     private Action<ExplorerViewMode>? _onViewModeChanged;
     private bool _micaEnabled;
     private StackPanel? _sourceTreeHost;
@@ -133,6 +136,15 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing += OnAppWindowClosing;
 
         BuildShell();
+#if DEBUG
+        if (DemoTdClient.IsRequested)
+        {
+            ShowConnect();
+            _pendingPostLoginNavigate = true;
+            StartTelegramService(new TelegramCredentials(1, "demo"), null, new DemoTdClient(_vm.DataDirectory));
+            return;
+        }
+#endif
         if (_vm.HasSavedCredentials())
             AutoConnectSavedCredentials();
         else
@@ -256,9 +268,9 @@ public sealed partial class MainWindow : Window
         sidebar.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         sidebar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var brand = new StackPanel { Margin = new Thickness(22, 16, 18, 12), Spacing = 3 };
-        brand.Children.Add(new TextBlock { Text = "TExplorer", FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        brand.Children.Add(new TextBlock { Text = "Облачный проводник Telegram", FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
+        var brand = BuildLogo(44);
+        brand.Margin = new Thickness(22, 16, 18, 14);
+        brand.HorizontalAlignment = HorizontalAlignment.Left;
         sidebar.Children.Add(brand);
 
         // Quick access + instant sidebar filter
@@ -366,18 +378,10 @@ public sealed partial class MainWindow : Window
             Content = _content,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
-        _mainScroll.ViewChanged += (_, _) =>
-        {
-            if (_showingSettings || _mainScroll is null)
-                return;
-
-            if (_mainScroll.ScrollableHeight > 0 &&
-                _mainScroll.VerticalOffset >= _mainScroll.ScrollableHeight - 220)
-            {
-                _onScrollNearBottom?.Invoke();
-            }
-        };
-        _mainScroll.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnWorkspacePointerWheelChanged), handledEventsToo: true);
+        _workspaceHost.Margin = new Thickness(28, 8, 32, 8);
+        _workspaceHost.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnWorkspacePointerWheelChanged), handledEventsToo: true);
+        Grid.SetRow(_workspaceHost, 1);
+        main.Children.Add(_workspaceHost);
         Grid.SetRow(_mainScroll, 1);
         main.Children.Add(_mainScroll);
 
@@ -735,6 +739,29 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>The app logo: a folder with a paper plane cut out of it, so it fits any theme and background.</summary>
+    private FrameworkElement BuildLogo(double width)
+    {
+        const string folder = "M5,3 H17 A4,4 0 0 1 19.9,4.2 L23.5,8 H43 A5,5 0 0 1 48,13 V34 A5,5 0 0 1 43,39 H5 A5,5 0 0 1 0,34 V8 A5,5 0 0 1 5,3 Z";
+        const string plane = "M16.906,7.224 c.1,-.002 .321,.023 .465,.14 a.506,.506 0 0 1 .171,.325 c.016,.093 .036,.306 .02,.472 -.18,1.898 -.962,6.502 -1.36,8.627 -.168,.9 -.499,1.201 -.82,1.23 -.696,.065 -1.225,-.46 -1.9,-.902 -1.056,-.693 -1.653,-1.124 -2.678,-1.8 -1.185,-.78 -.417,-1.21 .258,-1.91 .177,-.184 3.247,-2.977 3.307,-3.23 .007,-.032 .014,-.15 -.056,-.212 s-.174,-.041 -.249,-.024 c-.106,.024 -1.793,1.14 -5.061,3.345 -.48,.33 -.913,.49 -1.302,.48 -.428,-.008 -1.252,-.241 -1.865,-.44 -.752,-.245 -1.349,-.374 -1.297,-.789 .027,-.216 .325,-.437 .893,-.663 3.498,-1.524 5.83,-2.529 6.998,-3.014 3.332,-1.386 4.025,-1.627 4.476,-1.635 Z";
+        static Geometry Parse(string data) =>
+            (Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(Geometry), data);
+
+        var planeGeometry = Parse(plane);
+        planeGeometry.Transform = new CompositeTransform { ScaleX = 1.8, ScaleY = 1.8, TranslateX = 3.4, TranslateY = 1 };
+        var shape = new GeometryGroup { FillRule = FillRule.EvenOdd };
+        shape.Children.Add(Parse(folder));
+        shape.Children.Add(planeGeometry);
+
+        var logo = new Viewbox
+        {
+            Width = width,
+            Child = new Microsoft.UI.Xaml.Shapes.Path { Data = shape, Fill = ThemeBrush("AccentBrush"), Width = 48, Height = 42 }
+        };
+        AutomationProperties.SetName(logo, "TExplorer");
+        return logo;
+    }
+
     private static FontIcon Icon(string glyph, double size, Brush? foreground = null)
     {
         var icon = new FontIcon
@@ -820,8 +847,7 @@ public sealed partial class MainWindow : Window
     {
         _showingSettings = false;
         _activeWorkspace = null;
-        _onScrollNearBottom = null;
-        _onViewModeChanged = null;
+        ShowWorkspaceHost(false);
         SetSelectedNav("home");
         ResetQrUiState();
         _pageTitle.Text = "Ваша медиатека";
@@ -923,7 +949,6 @@ public sealed partial class MainWindow : Window
 
         _showingSettings = false;
         _activeWorkspace = (true, null, null, null);
-        _onScrollNearBottom = null;
         SetSelectedNav("global");
         _workspaceCts?.Cancel();
         _workspaceCts = new CancellationTokenSource();
@@ -950,7 +975,6 @@ public sealed partial class MainWindow : Window
 
         _showingSettings = false;
         _activeWorkspace = (false, chat, folderName, topic);
-        _onScrollNearBottom = null;
         SetSelectedNav(topic is not null
             ? $"topic:{chat.Id}:{topic.ForumTopicId}"
             : chat.IsSavedMessages ? "saved" : $"chat:{chat.Id}");
@@ -995,6 +1019,17 @@ public sealed partial class MainWindow : Window
         if (_telegramService is null)
             return;
 
+        _workspaceHost.Children.Clear();
+        _workspaceHost.RowDefinitions.Clear();
+        ShowWorkspaceHost(true);
+
+        void AddRow(FrameworkElement element, GridLength height)
+        {
+            Grid.SetRow(element, _workspaceHost.RowDefinitions.Count);
+            _workspaceHost.RowDefinitions.Add(new RowDefinition { Height = height });
+            _workspaceHost.Children.Add(element);
+        }
+
         // 1. Breadcrumb bar
         var crumbBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         for (var i = 0; i < breadcrumbs.Count; i++)
@@ -1035,7 +1070,7 @@ public sealed partial class MainWindow : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-        _content.Children.Add(crumbScroll);
+        AddRow(crumbScroll, GridLength.Auto);
 
         // 2. Toolbar (Search, Type Filter, Sort, View Mode) — unified height & rounded corners
         const double toolbarHeight = 38;
@@ -1130,87 +1165,74 @@ public sealed partial class MainWindow : Window
         viewModeBox.SelectedIndex = (int)_viewMode;
         Grid.SetColumn(viewModeBox, 4);
         toolbar.Children.Add(viewModeBox);
-        _content.Children.Add(toolbar);
+        AddRow(toolbar, GridLength.Auto);
+        _searchBox = searchBox;
 
-        // 3. Batch Selection Action Bar
-        var batchBar = new Border
+        // 3. Column headers, file list and empty state
+        var headerHost = new Border { Padding = new Thickness(1, 0, 1, 0) };
+        AddRow(headerHost, GridLength.Auto);
+
+        var fileList = new FileListView(ThemeBrush) { IsKeyboardSuspended = () => _quickLookOverlay is not null };
+        _fileList = fileList;
+        var listHost = new Grid();
+        listHost.Children.Add(fileList);
+        var emptyText = new TextBlock
         {
-            Background = ThemeBrush("AccentSubtleBrush"),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(14, 8, 14, 8),
+            Foreground = ThemeBrush("MutedBrush"),
+            FontSize = 13,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 48, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            IsHitTestVisible = false,
             Visibility = Visibility.Collapsed
         };
-        var batchGrid = new Grid();
-        batchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        batchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        listHost.Children.Add(emptyText);
+        AddRow(listHost, new GridLength(1, GridUnitType.Star));
 
-        var selectionLabel = new TextBlock
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 13,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
-        };
-        batchGrid.Children.Add(selectionLabel);
+        // 4. Status bar. Its height is constant, so selecting a file never moves the list under the pointer.
+        var statusBar = new Grid { Height = 40, ColumnSpacing = 12, BorderBrush = ThemeBrush("BorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0) };
+        statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var selectionLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        AutomationProperties.SetAutomationId(selectionLabel, "SelectionSummary");
+        statusBar.Children.Add(selectionLabel);
+        var infoLine = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        AutomationProperties.SetAutomationId(infoLine, "StatusText");
+        Grid.SetColumn(infoLine, 1);
+        statusBar.Children.Add(infoLine);
 
-        var batchButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var selectAllBtn = new Button { Content = "Выбрать все", Height = 32, Padding = new Thickness(12, 0, 12, 0) };
-        var clearSelBtn = new Button { Content = "Снять", Height = 32, Padding = new Thickness(12, 0, 12, 0) };
-        var exportBtn = new Button
-        {
-            Content = "Экспортировать в папку…",
-            Style = AccentButtonStyle,
-            Height = 32,
-            Padding = new Thickness(14, 0, 14, 0)
-        };
-        var cancelExportBtn = new Button
-        {
-            Content = "Отменить экспорт",
-            Visibility = Visibility.Collapsed,
-            Height = 32,
-            Padding = new Thickness(12, 0, 12, 0)
-        };
-        batchButtons.Children.Add(selectAllBtn);
-        batchButtons.Children.Add(clearSelBtn);
-        batchButtons.Children.Add(exportBtn);
-        batchButtons.Children.Add(cancelExportBtn);
-        Grid.SetColumn(batchButtons, 1);
-        batchGrid.Children.Add(batchButtons);
-        batchBar.Child = batchGrid;
-        _content.Children.Add(batchBar);
-
-        // 4. Status line & Items Host
-        var infoLine = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap };
-        _content.Children.Add(infoLine);
-
-        var itemsHost = new StackPanel { Spacing = 8 };
-        _content.Children.Add(itemsHost);
-
-        var loadMoreBtn = new Button
-        {
-            Content = "Загрузить следующую порцию",
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Height = 36,
-            Padding = new Thickness(16, 0, 16, 0),
-            Visibility = isGlobalSearch ? Visibility.Collapsed : Visibility.Visible
-        };
-        _content.Children.Add(loadMoreBtn);
+        var statusButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var loadMoreBtn = new Button { Content = "Загрузить ещё", Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        var cancelExportBtn = new Button { Content = "Отменить экспорт", Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        var exportBtn = new Button { Content = "Экспортировать в папку…", Style = AccentButtonStyle, Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        statusButtons.Children.Add(loadMoreBtn);
+        statusButtons.Children.Add(cancelExportBtn);
+        statusButtons.Children.Add(exportBtn);
+        Grid.SetColumn(statusButtons, 2);
+        statusBar.Children.Add(statusButtons);
+        AddRow(statusBar, GridLength.Auto);
 
         long nextFromMessageId = 0;
         var nextGlobalOffset = string.Empty;
         var hasMore = true;
         var isFetching = false;
 
-        void UpdateSelectionBar()
-        {
-            if (_selectedItems.Count == 0)
-            {
-                batchBar.Visibility = Visibility.Collapsed;
-                return;
-            }
+        CheckBox? headerCheck = null;
 
-            var totalBytes = _selectedItems.Values.Sum(x => Math.Max(0, x.Size));
-            selectionLabel.Text = $"Выбрано: {_selectedItems.Count} файлов · {FormatSize(totalBytes)}";
-            batchBar.Visibility = Visibility.Visible;
+        void UpdateSelection()
+        {
+            _selectedItems.Clear();
+            foreach (var item in fileList.SelectedItems)
+                _selectedItems[(item.ChatId, item.MessageId, item.FileId)] = item;
+
+            var count = _selectedItems.Count;
+            selectionLabel.Text = count == 0
+                ? string.Empty
+                : $"Выбрано: {count} · {FormatSize(_selectedItems.Values.Sum(x => Math.Max(0, x.Size)))}";
+            exportBtn.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (headerCheck is not null)
+                headerCheck.IsChecked = count == 0 ? false : count == fileList.Items.Count ? true : null;
         }
 
         List<TelegramMediaItem> GetSortedItems()
@@ -1232,694 +1254,197 @@ public sealed partial class MainWindow : Window
 
         void RenderItems()
         {
-            itemsHost.Children.Clear();
             var sorted = GetSortedItems();
-            if (sorted.Count == 0)
-            {
-                if (!isFetching)
-                {
-                    itemsHost.Children.Add(new Border
-                    {
-                        Background = ThemeBrush("CardBrush"),
-                        BorderBrush = ThemeBrush("BorderBrush"),
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(10),
-                        Padding = new Thickness(24),
-                        Child = new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            Spacing = 12,
-                            Children =
-                            {
-                                Icon("\uE721", 20, ThemeBrush("SubtleTextBrush")),
-                                new TextBlock
-                                {
-                                    Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
-                                        ? "Введите запрос выше или выберите тип файла для поиска вложений по всем чатам."
-                                        : "По выбранным параметрам вложений не найдено.",
-                                    Foreground = ThemeBrush("MutedBrush"),
-                                    FontSize = 13,
-                                    VerticalAlignment = VerticalAlignment.Center
-                                }
-                            }
-                        }
-                    });
-                }
-                UpdateSelectionBar();
+            RenderHeader();
+            fileList.SetItems(sorted);
+            emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
+                ? "Введите запрос выше или выберите тип файла для поиска вложений по всем чатам."
+                : "По выбранным параметрам вложений не найдено.";
+            emptyText.Visibility = sorted.Count == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void RenderHeader()
+        {
+            headerCheck = null;
+            headerHost.Child = null;
+            headerHost.Visibility = _viewMode == ExplorerViewMode.Table ? Visibility.Visible : Visibility.Collapsed;
+            if (_viewMode != ExplorerViewMode.Table)
                 return;
-            }
 
-            void ToggleSort(SortOption asc, SortOption desc)
+            var currentSort = (SortOption)Math.Max(0, sortBox.SelectedIndex);
+            void ToggleSort(SortOption asc, SortOption desc) => sortBox.SelectedIndex = (int)(currentSort == desc ? asc : desc);
+
+            var header = TableGrid();
+            header.Height = 32;
+            headerCheck = CompactCheckBox(false, isThreeState: true);
+            headerCheck.Margin = new Thickness(8, 0, 0, 0);
+            ToolTipService.SetToolTip(headerCheck, "Выбрать все загруженные файлы (Ctrl+A)");
+            AutomationProperties.SetName(headerCheck, "Выбрать все загруженные файлы");
+            headerCheck.Click += (_, _) =>
             {
-                var current = (SortOption)Math.Max(0, sortBox.SelectedIndex);
-                sortBox.SelectedIndex = (int)(current == desc ? asc : desc);
-            }
+                if (fileList.SelectedCount == fileList.Items.Count)
+                    fileList.ClearSelection();
+                else
+                    fileList.SelectAll();
+            };
+            header.Children.Add(headerCheck);
 
-            if (_viewMode == ExplorerViewMode.Table)
+            void AddColumn(int column, string text, SortOption asc, SortOption desc, Action sort)
             {
-                var currentSort = (SortOption)Math.Max(0, sortBox.SelectedIndex);
-                var headerBorder = new Border
-                {
-                    Background = ThemeBrush("SubtleBrush"),
-                    BorderBrush = ThemeBrush("BorderBrush"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(12, 6, 12, 6)
-                };
-                var hg = new Grid { ColumnSpacing = 10 };
-                hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-                hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-                hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-                hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) });
-                hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-
-                var allSelected = sorted.Count > 0 && sorted.All(x => _selectedItems.ContainsKey((x.ChatId, x.MessageId, x.FileId)));
-                var anySelected = sorted.Any(x => _selectedItems.ContainsKey((x.ChatId, x.MessageId, x.FileId)));
-                var headerCb = CompactCheckBox(allSelected ? true : (anySelected ? null : false), isThreeState: true);
-                ToolTipService.SetToolTip(headerCb, "Выбрать все загруженные файлы");
-                headerCb.Click += (_, _) =>
-                {
-                    if (allSelected)
-                    {
-                        foreach (var it in sorted)
-                            _selectedItems.Remove((it.ChatId, it.MessageId, it.FileId));
-                    }
-                    else
-                    {
-                        foreach (var it in sorted)
-                            _selectedItems[(it.ChatId, it.MessageId, it.FileId)] = it;
-                    }
-                    RenderItems();
-                };
-                hg.Children.Add(headerCb);
-
-                var colName = SortHeaderButton(
-                    isGlobalSearch ? "Имя файла / Чат" : "Имя файла",
-                    currentSort == SortOption.NameAsc ? "\uE70E" : currentSort == SortOption.NameDesc ? "\uE70D" : null,
-                    () => ToggleSort(SortOption.NameAsc, SortOption.NameDesc));
-                Grid.SetColumn(colName, 1);
-                hg.Children.Add(colName);
-
-                var colType = SortHeaderButton(
-                    "Тип",
-                    currentSort == SortOption.KindAsc ? "\uE70E" : null,
-                    () => sortBox.SelectedIndex = (int)SortOption.KindAsc);
-                Grid.SetColumn(colType, 2);
-                hg.Children.Add(colType);
-
-                var colSize = SortHeaderButton(
-                    "Размер",
-                    currentSort == SortOption.SizeAsc ? "\uE70E" : currentSort == SortOption.SizeDesc ? "\uE70D" : null,
-                    () => ToggleSort(SortOption.SizeAsc, SortOption.SizeDesc));
-                Grid.SetColumn(colSize, 3);
-                hg.Children.Add(colSize);
-
-                var colDate = SortHeaderButton(
-                    "Дата",
-                    currentSort == SortOption.DateAsc ? "\uE70E" : currentSort == SortOption.DateDesc ? "\uE70D" : null,
-                    () => ToggleSort(SortOption.DateAsc, SortOption.DateDesc));
-                Grid.SetColumn(colDate, 4);
-                hg.Children.Add(colDate);
-
-                var colAct = HeaderText("Действия");
-                colAct.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(colAct, 5);
-                hg.Children.Add(colAct);
-                headerBorder.Child = hg;
-                itemsHost.Children.Add(headerBorder);
-
-                var repeater = new ItemsRepeater
-                {
-                    ItemsSource = sorted,
-                    Layout = new StackLayout { Spacing = 6 },
-                    ItemTemplate = new DelegateElementFactory(
-                        create: () =>
-                        {
-                            var rowBorder = new Border
-                            {
-                                Background = ThemeBrush("CardBrush"),
-                                BorderBrush = ThemeBrush("BorderBrush"),
-                                BorderThickness = new Thickness(1),
-                                CornerRadius = new CornerRadius(10),
-                                Padding = new Thickness(12, 7, 12, 7),
-                                CanDrag = true
-                            };
-                            var holder = new ExplorerRowHolder();
-                            rowBorder.Tag = holder;
-                            rowBorder.PointerEntered += (_, _) => rowBorder.Background = ThemeBrush("CardHoverBrush");
-                            rowBorder.PointerExited += (_, _) => rowBorder.Background = ThemeBrush("CardBrush");
-                            rowBorder.DoubleTapped += (_, _) =>
-                            {
-                                if (holder.List is not null && holder.Index >= 0)
-                                    _ = ShowQuickLookAsync(holder.List, holder.Index);
-                            };
-                            rowBorder.DragStarting += async (_, args) =>
-                            {
-                                if (holder.Item is not null)
-                                    await HandleOutboundDragStartingAsync(args, holder.Item, infoLine);
-                                else
-                                    args.Cancel = true;
-                            };
-                            return rowBorder;
-                        },
-                        bind: (element, data) =>
-                        {
-                            var rowBorder = (Border)element;
-                            var holder = (ExplorerRowHolder)rowBorder.Tag;
-                            var item = (TelegramMediaItem)data;
-                            var idx = sorted.IndexOf(item);
-                            holder.Item = item;
-                            holder.List = sorted;
-                            holder.Index = idx;
-
-                            var key = (item.ChatId, item.MessageId, item.FileId);
-                            rowBorder.ContextFlyout = BuildItemContextFlyout(item, sorted, idx, infoLine, isGlobalSearch);
-
-                            var rg = new Grid { ColumnSpacing = 10 };
-                            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-                            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-                            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-                            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) });
-                            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-
-                            var cb = CompactCheckBox(_selectedItems.ContainsKey(key));
-                            cb.Checked += (_, _) => { _selectedItems[key] = item; UpdateSelectionBar(); };
-                            cb.Unchecked += (_, _) => { _selectedItems.Remove(key); UpdateSelectionBar(); };
-                            rg.Children.Add(cb);
-
-                            var nameRow = new Grid { ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center };
-                            nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                            nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                            var fileIcon = Icon(GetMediaGlyph(item.Kind), 18, ThemeBrush("AccentBrush"));
-                            nameRow.Children.Add(fileIcon);
-
-                            var nameCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-                            var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-                            titleLine.Children.Add(new TextBlock
-                            {
-                                Text = item.Name,
-                                FontSize = 13,
-                                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                                TextTrimming = TextTrimming.CharacterEllipsis,
-                                MaxWidth = 480
-                            });
-                            if (item.IsDownloaded)
-                            {
-                                var cachedBadge = Icon("\uE73E", 12, ThemeBrush("SuccessBrush"));
-                                ToolTipService.SetToolTip(cachedBadge, "Файл уже в локальном кэше TDLib");
-                                titleLine.Children.Add(cachedBadge);
-                            }
-                            nameCol.Children.Add(titleLine);
-
-                            var metaSub = isGlobalSearch
-                                ? $"Чат: {item.ChatTitle}" + (string.IsNullOrWhiteSpace(item.Caption) ? "" : $" · {item.Caption}")
-                                : item.Caption;
-                            if (!string.IsNullOrWhiteSpace(metaSub))
-                            {
-                                nameCol.Children.Add(new TextBlock
-                                {
-                                    Text = metaSub,
-                                    FontSize = 11,
-                                    Foreground = ThemeBrush("MutedBrush"),
-                                    TextTrimming = TextTrimming.CharacterEllipsis,
-                                    MaxLines = 1
-                                });
-                            }
-                            Grid.SetColumn(nameCol, 1);
-                            nameRow.Children.Add(nameCol);
-                            Grid.SetColumn(nameRow, 1);
-                            rg.Children.Add(nameRow);
-
-                            var typeText = new TextBlock
-                            {
-                                Text = $"{item.Kind} ({item.Extension})",
-                                FontSize = 12,
-                                Foreground = ThemeBrush("MutedBrush"),
-                                VerticalAlignment = VerticalAlignment.Center,
-                                TextTrimming = TextTrimming.CharacterEllipsis
-                            };
-                            Grid.SetColumn(typeText, 2);
-                            rg.Children.Add(typeText);
-
-                            var sizeText = new TextBlock
-                            {
-                                Text = item.Size > 0 ? FormatSize(item.Size) : "—",
-                                FontSize = 12,
-                                Foreground = ThemeBrush("MutedBrush"),
-                                VerticalAlignment = VerticalAlignment.Center
-                            };
-                            Grid.SetColumn(sizeText, 3);
-                            rg.Children.Add(sizeText);
-
-                            var dateText = new TextBlock
-                            {
-                                Text = item.Date.LocalDateTime.ToString("dd.MM.yyyy HH:mm"),
-                                FontSize = 12,
-                                Foreground = ThemeBrush("MutedBrush"),
-                                VerticalAlignment = VerticalAlignment.Center
-                            };
-                            Grid.SetColumn(dateText, 4);
-                            rg.Children.Add(dateText);
-
-                            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-                            var previewBtn = new Button
-                            {
-                                Content = Icon("\uE7B3", 14),
-                                Width = 30,
-                                Height = 30,
-                                CornerRadius = new CornerRadius(8),
-                                Padding = new Thickness(0),
-                                Background = new SolidColorBrush(Colors.Transparent),
-                                BorderThickness = new Thickness(0)
-                            };
-                            ToolTipService.SetToolTip(previewBtn, "Быстрый просмотр");
-                            previewBtn.Click += (_, _) => _ = ShowQuickLookAsync(sorted, idx);
-
-                            var openBtn = new Button
-                            {
-                                Content = Icon("\uE896", 14),
-                                Width = 30,
-                                Height = 30,
-                                CornerRadius = new CornerRadius(8),
-                                Padding = new Thickness(0),
-                                Background = new SolidColorBrush(Colors.Transparent),
-                                BorderThickness = new Thickness(0)
-                            };
-                            ToolTipService.SetToolTip(openBtn, "Скачать и открыть");
-                            openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, infoLine);
-
-                            actions.Children.Add(previewBtn);
-                            actions.Children.Add(openBtn);
-                            Grid.SetColumn(actions, 5);
-                            rg.Children.Add(actions);
-
-                            rowBorder.Child = rg;
-                        })
-                };
-                itemsHost.Children.Add(repeater);
+                var glyph = currentSort == asc ? "\uE70E" : currentSort == desc ? "\uE70D" : null;
+                var button = SortHeaderButton(text, glyph, sort);
+                Grid.SetColumn(button, column);
+                header.Children.Add(button);
             }
-            else if (_viewMode == ExplorerViewMode.List)
+
+            AddColumn(1, isGlobalSearch ? "Имя файла / Чат" : "Имя файла", SortOption.NameAsc, SortOption.NameDesc, () => ToggleSort(SortOption.NameAsc, SortOption.NameDesc));
+            AddColumn(2, "Тип", SortOption.KindAsc, SortOption.KindAsc, () => sortBox.SelectedIndex = (int)SortOption.KindAsc);
+            AddColumn(3, "Размер", SortOption.SizeAsc, SortOption.SizeDesc, () => ToggleSort(SortOption.SizeAsc, SortOption.SizeDesc));
+            AddColumn(4, "Дата", SortOption.DateAsc, SortOption.DateDesc, () => ToggleSort(SortOption.DateAsc, SortOption.DateDesc));
+            headerHost.Child = header;
+        }
+
+        FileListAppearance AppearanceOf(ExplorerViewMode mode) => mode switch
+        {
+            ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, BuildListItem),
+            ExplorerViewMode.Tiles => new(280, 72, 6, VerticalAlignment.Center, BuildTile),
+            ExplorerViewMode.Grid => new(180, 196, 8, VerticalAlignment.Top, BuildGridCard),
+            _ => new(0, 44, 2, VerticalAlignment.Center, BuildTableRow)
+        };
+
+        TextBlock Muted(string text, double size = 12) => new()
+        {
+            Text = text,
+            FontSize = size,
+            Foreground = ThemeBrush("MutedBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        FontIcon CachedBadge()
+        {
+            var badge = Icon("\uE73E", 12, ThemeBrush("SuccessBrush"));
+            ToolTipService.SetToolTip(badge, "Файл уже скачан");
+            return badge;
+        }
+
+        // Icon and name of a row: the part that can be dragged out of the window.
+        Grid NameCell(TelegramMediaItem item, double iconSize, string? secondLine)
+        {
+            var cell = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent) };
+            cell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            cell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            cell.Children.Add(Icon(GetMediaGlyph(item.Kind), iconSize, ThemeBrush("AccentBrush")));
+
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = item.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!string.IsNullOrWhiteSpace(secondLine))
+                text.Children.Add(Muted(secondLine.ReplaceLineEndings(" "), 11));
+            Grid.SetColumn(text, 1);
+            cell.Children.Add(text);
+
+            if (item.IsDownloaded)
             {
-                // Multi-column compact list (Windows Explorer "List" style)
-                var repeater = new ItemsRepeater
-                {
-                    ItemsSource = sorted,
-                    Layout = new UniformGridLayout
-                    {
-                        MinItemWidth = 265,
-                        MinItemHeight = 38,
-                        MinRowSpacing = 5,
-                        MinColumnSpacing = 8,
-                        ItemsStretch = UniformGridLayoutItemsStretch.Fill
-                    },
-                    ItemTemplate = new DelegateElementFactory(
-                        create: () =>
-                        {
-                            var rowBorder = new Border
-                            {
-                                Background = ThemeBrush("CardBrush"),
-                                BorderBrush = ThemeBrush("BorderBrush"),
-                                BorderThickness = new Thickness(1),
-                                CornerRadius = new CornerRadius(9),
-                                Padding = new Thickness(8, 4, 10, 4),
-                                Height = 38,
-                                CanDrag = true
-                            };
-                            var holder = new ExplorerRowHolder();
-                            rowBorder.Tag = holder;
-                            rowBorder.PointerEntered += (_, _) =>
-                            {
-                                rowBorder.Background = ThemeBrush("CardHoverBrush");
-                                rowBorder.BorderBrush = ThemeBrush("AccentBrush");
-                            };
-                            rowBorder.PointerExited += (_, _) =>
-                            {
-                                rowBorder.Background = ThemeBrush("CardBrush");
-                                rowBorder.BorderBrush = ThemeBrush("BorderBrush");
-                            };
-                            rowBorder.DoubleTapped += (_, _) =>
-                            {
-                                if (holder.List is not null && holder.Index >= 0)
-                                    _ = ShowQuickLookAsync(holder.List, holder.Index);
-                            };
-                            rowBorder.DragStarting += async (_, args) =>
-                            {
-                                if (holder.Item is not null)
-                                    await HandleOutboundDragStartingAsync(args, holder.Item, infoLine);
-                                else
-                                    args.Cancel = true;
-                            };
-                            return rowBorder;
-                        },
-                        bind: (element, data) =>
-                        {
-                            var rowBorder = (Border)element;
-                            var holder = (ExplorerRowHolder)rowBorder.Tag;
-                            var item = (TelegramMediaItem)data;
-                            var idx = sorted.IndexOf(item);
-                            holder.Item = item;
-                            holder.List = sorted;
-                            holder.Index = idx;
-
-                            var key = (item.ChatId, item.MessageId, item.FileId);
-                            rowBorder.ContextFlyout = BuildItemContextFlyout(item, sorted, idx, infoLine, isGlobalSearch);
-
-                            var g = new Grid { ColumnSpacing = 7 };
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                            var cb = CompactCheckBox(_selectedItems.ContainsKey(key));
-                            cb.Checked += (_, _) => { _selectedItems[key] = item; UpdateSelectionBar(); };
-                            cb.Unchecked += (_, _) => { _selectedItems.Remove(key); UpdateSelectionBar(); };
-                            g.Children.Add(cb);
-
-                            var fileIcon = Icon(GetMediaGlyph(item.Kind), 15, ThemeBrush("AccentBrush"));
-                            Grid.SetColumn(fileIcon, 1);
-                            g.Children.Add(fileIcon);
-
-                            var title = new TextBlock
-                            {
-                                Text = item.Name,
-                                FontSize = 12,
-                                TextTrimming = TextTrimming.CharacterEllipsis,
-                                VerticalAlignment = VerticalAlignment.Center
-                            };
-                            ToolTipService.SetToolTip(title, isGlobalSearch ? $"{item.Name}\nЧат: {item.ChatTitle}" : item.Name);
-                            Grid.SetColumn(title, 2);
-                            g.Children.Add(title);
-
-                            var rightMeta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
-                            if (item.IsDownloaded)
-                                rightMeta.Children.Add(Icon("\uE73E", 11, ThemeBrush("SuccessBrush")));
-                            if (item.Size > 0)
-                            {
-                                rightMeta.Children.Add(new TextBlock
-                                {
-                                    Text = FormatSize(item.Size),
-                                    FontSize = 11,
-                                    Foreground = ThemeBrush("MutedBrush")
-                                });
-                            }
-                            Grid.SetColumn(rightMeta, 3);
-                            g.Children.Add(rightMeta);
-
-                            rowBorder.Child = g;
-                        })
-                };
-                itemsHost.Children.Add(repeater);
+                var badge = CachedBadge();
+                Grid.SetColumn(badge, 2);
+                cell.Children.Add(badge);
             }
-            else if (_viewMode == ExplorerViewMode.Tiles)
+            return MakeDraggable(cell, item);
+        }
+
+        T MakeDraggable<T>(T element, TelegramMediaItem item) where T : UIElement
+        {
+            element.CanDrag = true;
+            element.DragStarting += async (_, args) =>
             {
-                // Compact Tiles / Shortcuts with small preview thumbnails
-                var repeater = new ItemsRepeater
-                {
-                    ItemsSource = sorted,
-                    Layout = new UniformGridLayout
-                    {
-                        MinItemWidth = 270,
-                        MinItemHeight = 72,
-                        MinRowSpacing = 8,
-                        MinColumnSpacing = 10,
-                        ItemsStretch = UniformGridLayoutItemsStretch.Fill
-                    },
-                    ItemTemplate = new DelegateElementFactory(
-                        create: () =>
-                        {
-                            var tile = new Border
-                            {
-                                Background = ThemeBrush("CardBrush"),
-                                BorderBrush = ThemeBrush("BorderBrush"),
-                                BorderThickness = new Thickness(1),
-                                CornerRadius = new CornerRadius(12),
-                                Padding = new Thickness(10),
-                                Height = 72,
-                                CanDrag = true
-                            };
-                            var holder = new ExplorerRowHolder();
-                            tile.Tag = holder;
-                            tile.PointerEntered += (_, _) =>
-                            {
-                                tile.Background = ThemeBrush("CardHoverBrush");
-                                tile.BorderBrush = ThemeBrush("AccentBrush");
-                            };
-                            tile.PointerExited += (_, _) =>
-                            {
-                                tile.Background = ThemeBrush("CardBrush");
-                                tile.BorderBrush = ThemeBrush("BorderBrush");
-                            };
-                            tile.DoubleTapped += (_, _) =>
-                            {
-                                if (holder.List is not null && holder.Index >= 0)
-                                    _ = ShowQuickLookAsync(holder.List, holder.Index);
-                            };
-                            tile.DragStarting += async (_, args) =>
-                            {
-                                if (holder.Item is not null)
-                                    await HandleOutboundDragStartingAsync(args, holder.Item, infoLine);
-                                else
-                                    args.Cancel = true;
-                            };
-                            return tile;
-                        },
-                        bind: (element, data) =>
-                        {
-                            var tile = (Border)element;
-                            var holder = (ExplorerRowHolder)tile.Tag;
-                            var item = (TelegramMediaItem)data;
-                            var idx = sorted.IndexOf(item);
-                            holder.Item = item;
-                            holder.List = sorted;
-                            holder.Index = idx;
+                fileList.CancelGesture();
+                await HandleOutboundDragStartingAsync(args, item, infoLine);
+            };
+            return element;
+        }
 
-                            var key = (item.ChatId, item.MessageId, item.FileId);
-                            tile.ContextFlyout = BuildItemContextFlyout(item, sorted, idx, infoLine, isGlobalSearch);
+        string SizeOrKind(TelegramMediaItem item) => item.Size > 0 ? FormatSize(item.Size) : item.Kind;
 
-                            var g = new Grid { ColumnSpacing = 10 };
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
-                            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                            var cb = CompactCheckBox(_selectedItems.ContainsKey(key));
-                            cb.Checked += (_, _) => { _selectedItems[key] = item; UpdateSelectionBar(); };
-                            cb.Unchecked += (_, _) => { _selectedItems.Remove(key); UpdateSelectionBar(); };
-                            g.Children.Add(cb);
-
-                            var thumbBox = new Border
-                            {
-                                Width = 50,
-                                Height = 50,
-                                CornerRadius = new CornerRadius(9),
-                                Background = ThemeBrush("SubtleBrush"),
-                                Child = BuildGridThumbnail(item, ct, iconSize: 22)
-                            };
-                            thumbBox.Tapped += (_, _) => _ = ShowQuickLookAsync(sorted, idx);
-                            Grid.SetColumn(thumbBox, 1);
-                            g.Children.Add(thumbBox);
-
-                            var textStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-                            var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-                            nameRow.Children.Add(new TextBlock
-                            {
-                                Text = item.Name,
-                                FontSize = 13,
-                                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                                TextTrimming = TextTrimming.CharacterEllipsis,
-                                MaxWidth = 210
-                            });
-                            if (item.IsDownloaded)
-                                nameRow.Children.Add(Icon("\uE73E", 11, ThemeBrush("SuccessBrush")));
-                            textStack.Children.Add(nameRow);
-
-                            var subtitle = isGlobalSearch
-                                ? $"{item.ChatTitle} · {(item.Size > 0 ? FormatSize(item.Size) : item.Kind)}"
-                                : $"{item.Extension} · {(item.Size > 0 ? FormatSize(item.Size) : item.Kind)}";
-                            textStack.Children.Add(new TextBlock
-                            {
-                                Text = subtitle,
-                                FontSize = 11,
-                                Foreground = ThemeBrush("MutedBrush"),
-                                TextTrimming = TextTrimming.CharacterEllipsis
-                            });
-                            Grid.SetColumn(textStack, 2);
-                            g.Children.Add(textStack);
-
-                            tile.Child = g;
-                        })
-                };
-                itemsHost.Children.Add(repeater);
-            }
-            else
+        UIElement BuildTableRow(TelegramMediaItem item)
+        {
+            var row = TableGrid();
+            var name = NameCell(item, 18, isGlobalSearch
+                ? $"Чат: {item.ChatTitle}" + (string.IsNullOrWhiteSpace(item.Caption) ? "" : $" · {item.Caption}")
+                : item.Caption);
+            var cells = new FrameworkElement[]
             {
-                // Responsive virtualized Thumbnail Grid View (WinUI 3 UniformGridLayout)
-                var repeater = new ItemsRepeater
-                {
-                    ItemsSource = sorted,
-                    Layout = new UniformGridLayout
-                    {
-                        MinItemWidth = 225,
-                        MinItemHeight = 248,
-                        MinRowSpacing = 12,
-                        MinColumnSpacing = 12,
-                        ItemsStretch = UniformGridLayoutItemsStretch.Fill
-                    },
-                    ItemTemplate = new DelegateElementFactory(
-                        create: () =>
-                        {
-                            var card = new Border
-                            {
-                                Background = ThemeBrush("CardBrush"),
-                                BorderBrush = ThemeBrush("BorderBrush"),
-                                BorderThickness = new Thickness(1),
-                                CornerRadius = new CornerRadius(10),
-                                Padding = new Thickness(12),
-                                CanDrag = true
-                            };
-                            var holder = new ExplorerRowHolder();
-                            card.Tag = holder;
-                            card.PointerEntered += (_, _) =>
-                            {
-                                card.Background = ThemeBrush("CardHoverBrush");
-                                card.BorderBrush = ThemeBrush("AccentBrush");
-                            };
-                            card.PointerExited += (_, _) =>
-                            {
-                                card.Background = ThemeBrush("CardBrush");
-                                card.BorderBrush = ThemeBrush("BorderBrush");
-                            };
-                            card.DragStarting += async (_, args) =>
-                            {
-                                if (holder.Item is not null)
-                                    await HandleOutboundDragStartingAsync(args, holder.Item, infoLine);
-                                else
-                                    args.Cancel = true;
-                            };
-                            return card;
-                        },
-                        bind: (element, data) =>
-                        {
-                            var card = (Border)element;
-                            var holder = (ExplorerRowHolder)card.Tag;
-                            var item = (TelegramMediaItem)data;
-                            var idx = sorted.IndexOf(item);
-                            holder.Item = item;
-                            holder.List = sorted;
-                            holder.Index = idx;
-
-                            var key = (item.ChatId, item.MessageId, item.FileId);
-                            card.ContextFlyout = BuildItemContextFlyout(item, sorted, idx, infoLine, isGlobalSearch);
-
-                            var stack = new Grid { RowSpacing = 6 };
-                            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                            stack.RowDefinitions.Add(new RowDefinition { Height = new GridLength(118) });
-                            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-                            var topBar = new Grid();
-                            var cb = CompactCheckBox(_selectedItems.ContainsKey(key));
-                            cb.Checked += (_, _) => { _selectedItems[key] = item; UpdateSelectionBar(); };
-                            cb.Unchecked += (_, _) => { _selectedItems.Remove(key); UpdateSelectionBar(); };
-                            topBar.Children.Add(cb);
-
-                            var badgeRow = new StackPanel
-                            {
-                                Orientation = Orientation.Horizontal,
-                                Spacing = 6,
-                                HorizontalAlignment = HorizontalAlignment.Right,
-                                VerticalAlignment = VerticalAlignment.Center
-                            };
-                            if (item.IsDownloaded)
-                            {
-                                var cachedIcon = Icon("\uE73E", 12, ThemeBrush("SuccessBrush"));
-                                ToolTipService.SetToolTip(cachedIcon, "Файл уже в кэше TDLib");
-                                badgeRow.Children.Add(cachedIcon);
-                            }
-                            badgeRow.Children.Add(new TextBlock
-                            {
-                                Text = item.Extension,
-                                FontSize = 11,
-                                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                                Foreground = ThemeBrush("AccentBrush")
-                            });
-                            topBar.Children.Add(badgeRow);
-                            stack.Children.Add(topBar);
-
-                            var previewBox = new Border
-                            {
-                                CornerRadius = new CornerRadius(8),
-                                Background = ThemeBrush("SubtleBrush"),
-                                Child = BuildGridThumbnail(item, ct)
-                            };
-                            previewBox.Tapped += (_, _) => _ = ShowQuickLookAsync(sorted, idx);
-                            Grid.SetRow(previewBox, 1);
-                            stack.Children.Add(previewBox);
-
-                            var nameText = new TextBlock
-                            {
-                                Text = item.Name,
-                                FontSize = 13,
-                                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                                TextTrimming = TextTrimming.CharacterEllipsis
-                            };
-                            Grid.SetRow(nameText, 2);
-                            stack.Children.Add(nameText);
-
-                            var metaText = isGlobalSearch
-                                ? $"{item.ChatTitle} · {(item.Size > 0 ? FormatSize(item.Size) : item.Kind)}"
-                                : $"{(item.Size > 0 ? FormatSize(item.Size) : item.Kind)} · {item.Date.LocalDateTime:dd.MM.yy}";
-                            var metaBlock = new TextBlock
-                            {
-                                Text = metaText,
-                                FontSize = 11,
-                                Foreground = ThemeBrush("MutedBrush"),
-                                TextTrimming = TextTrimming.CharacterEllipsis
-                            };
-                            Grid.SetRow(metaBlock, 3);
-                            stack.Children.Add(metaBlock);
-
-                            var cardActions = new StackPanel
-                            {
-                                Orientation = Orientation.Horizontal,
-                                Spacing = 4,
-                                HorizontalAlignment = HorizontalAlignment.Right
-                            };
-                            var previewBtn = new Button
-                            {
-                                Content = Icon("\uE7B3", 13),
-                                Padding = new Thickness(7, 4, 7, 4),
-                                Background = new SolidColorBrush(Colors.Transparent),
-                                BorderThickness = new Thickness(0)
-                            };
-                            ToolTipService.SetToolTip(previewBtn, "Быстрый просмотр");
-                            previewBtn.Click += (_, _) => _ = ShowQuickLookAsync(sorted, idx);
-
-                            var openBtn = new Button
-                            {
-                                Content = Icon("\uE896", 13),
-                                Padding = new Thickness(7, 4, 7, 4),
-                                Background = new SolidColorBrush(Colors.Transparent),
-                                BorderThickness = new Thickness(0)
-                            };
-                            ToolTipService.SetToolTip(openBtn, "Скачать и открыть");
-                            openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, infoLine);
-
-                            cardActions.Children.Add(previewBtn);
-                            cardActions.Children.Add(openBtn);
-                            Grid.SetRow(cardActions, 4);
-                            stack.Children.Add(cardActions);
-
-                            card.Child = stack;
-                        })
-                };
-                itemsHost.Children.Add(repeater);
+                name,
+                Muted($"{item.Kind} ({item.Extension})"),
+                Muted(item.Size > 0 ? FormatSize(item.Size) : "—"),
+                Muted(item.Date.LocalDateTime.ToString("dd.MM.yyyy HH:mm"))
+            };
+            for (var i = 0; i < cells.Length; i++)
+            {
+                Grid.SetColumn(cells[i], i + 1);
+                row.Children.Add(cells[i]);
             }
+            return row;
+        }
 
-            UpdateSelectionBar();
+        UIElement BuildListItem(TelegramMediaItem item)
+        {
+            var row = new Grid { Padding = new Thickness(36, 0, 8, 0) };
+            row.Children.Add(NameCell(item, 15, null));
+            ToolTipService.SetToolTip(row, $"{item.Name}\n{SizeOrKind(item)}" + (isGlobalSearch ? $"\nЧат: {item.ChatTitle}" : ""));
+            return row;
+        }
+
+        UIElement BuildTile(TelegramMediaItem item)
+        {
+            var tile = new Grid { ColumnSpacing = 10, Padding = new Thickness(36, 8, 8, 8), Background = new SolidColorBrush(Colors.Transparent) };
+            tile.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
+            tile.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            tile.Children.Add(new Border
+            {
+                Height = 52,
+                CornerRadius = new CornerRadius(4),
+                Background = ThemeBrush("SubtleBrush"),
+                Child = BuildGridThumbnail(item, ct, iconSize: 22)
+            });
+
+            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = item.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(Muted(isGlobalSearch ? $"{item.ChatTitle} · {SizeOrKind(item)}" : $"{item.Extension} · {SizeOrKind(item)}", 11));
+            Grid.SetColumn(text, 1);
+            tile.Children.Add(text);
+            ToolTipService.SetToolTip(tile, item.Name);
+            return MakeDraggable(tile, item);
+        }
+
+        UIElement BuildGridCard(TelegramMediaItem item)
+        {
+            var card = new Grid { RowSpacing = 4, Padding = new Thickness(8), Background = new SolidColorBrush(Colors.Transparent) };
+            card.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            card.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            card.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            card.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Background = ThemeBrush("SubtleBrush"),
+                Child = BuildGridThumbnail(item, ct)
+            });
+            var name = new TextBlock { Text = item.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+            Grid.SetRow(name, 1);
+            card.Children.Add(name);
+            var meta = Muted(isGlobalSearch ? $"{item.ChatTitle} · {SizeOrKind(item)}" : $"{SizeOrKind(item)} · {item.Date.LocalDateTime:dd.MM.yy}", 11);
+            Grid.SetRow(meta, 2);
+            card.Children.Add(meta);
+            if (item.IsDownloaded)
+            {
+                var badge = CachedBadge();
+                badge.HorizontalAlignment = HorizontalAlignment.Right;
+                badge.VerticalAlignment = VerticalAlignment.Top;
+                badge.Margin = new Thickness(6);
+                card.Children.Add(badge);
+            }
+            ToolTipService.SetToolTip(card, item.Name);
+            return MakeDraggable(card, item);
         }
 
         UIElement BuildGridThumbnail(TelegramMediaItem item, CancellationToken thumbCt, double iconSize = 34)
@@ -1960,6 +1485,7 @@ public sealed partial class MainWindow : Window
                 nextGlobalOffset = string.Empty;
                 hasMore = true;
                 RenderItems();
+                emptyText.Visibility = Visibility.Collapsed;
             }
 
             if (!hasMore)
@@ -2006,9 +1532,10 @@ public sealed partial class MainWindow : Window
                         _loadedItems.Add(item);
                 }
 
+                isFetching = false;
                 infoLine.Text = _loadedItems.Count == 0
                     ? (hasMore
-                        ? "На текущих страницах вложений не найдено. Нажмите «Загрузить следующую порцию» или уточните фильтр."
+                        ? "На текущих страницах вложений не найдено. Нажмите «Загрузить ещё» или уточните фильтр."
                         : "Вложений по заданным условиям не найдено.")
                     : $"Найдено вложений: {_loadedItems.Count}{(hasMore ? " (прокрутите вниз для подгрузки)" : " (весь список загружен)")}.";
                 RenderItems();
@@ -2052,20 +1579,17 @@ public sealed partial class MainWindow : Window
             _viewMode = nextMode;
             _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
             _status.Text = $"Вид: {GetViewModeLabel(nextMode)}";
-            RenderItems();
+            RenderHeader();
+            UpdateSelection();
+            fileList.SetAppearance(AppearanceOf(nextMode));
         };
 
-        selectAllBtn.Click += (_, _) =>
-        {
-            foreach (var item in _loadedItems)
-                _selectedItems[(item.ChatId, item.MessageId, item.FileId)] = item;
-            RenderItems();
-        };
-        clearSelBtn.Click += (_, _) =>
-        {
-            _selectedItems.Clear();
-            RenderItems();
-        };
+        fileList.SelectionChanged += UpdateSelection;
+        fileList.PreviewRequested += index => _ = ShowQuickLookAsync(fileList.Items, index);
+        fileList.OpenRequested += index => OpenItem(fileList.Items, index, infoLine);
+        fileList.MenuRequested += (index, target, position) =>
+            BuildItemContextFlyout(fileList.Items[index], fileList.Items, index, infoLine, isGlobalSearch).ShowAt(target, position);
+        fileList.SetAppearance(AppearanceOf(_viewMode));
 
         CancellationTokenSource? batchExportCts = null;
         exportBtn.Click += async (_, _) =>
@@ -2139,24 +1663,49 @@ public sealed partial class MainWindow : Window
         cancelExportBtn.Click += (_, _) => batchExportCts?.Cancel();
         loadMoreBtn.Click += (_, _) => _ = FetchNextPageAsync(reset: false);
 
-        _onScrollNearBottom = () =>
+        fileList.NearBottom += () =>
         {
             if (!isFetching && hasMore)
                 _ = FetchNextPageAsync(reset: false);
         };
-        _onViewModeChanged = nextMode =>
-        {
-            _viewMode = nextMode;
-            viewModeBox.SelectedIndex = (int)nextMode;
-            _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
-            _status.Text = $"Вид: {GetViewModeLabel(nextMode)}";
-            RenderItems();
-        };
+        _onViewModeChanged = nextMode => viewModeBox.SelectedIndex = (int)nextMode;
+        _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
 
         if (!isGlobalSearch)
             await FetchNextPageAsync(reset: true);
         else
             RenderItems();
+    }
+
+    private static Grid TableGrid()
+    {
+        var grid = new Grid { ColumnSpacing = 10 };
+        foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(150), new GridLength(90), new GridLength(125) })
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        return grid;
+    }
+
+    /// <summary>Double click or Enter: media opens in the viewer, everything else in its Windows program.</summary>
+    private void OpenItem(IReadOnlyList<TelegramMediaItem> items, int index, TextBlock status)
+    {
+        if (MediaTypeRules.Of(items[index].Kind, items[index].MimeType) != MediaType.None)
+            _ = ShowQuickLookAsync(items, index);
+        else
+            _ = DownloadAndOpenAsync(items[index], status);
+    }
+
+    private void ShowWorkspaceHost(bool visible)
+    {
+        _workspaceHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (_mainScroll is not null)
+            _mainScroll.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        if (visible)
+            return;
+        _workspaceHost.Children.Clear();
+        _onViewModeChanged = null;
+        _refreshWorkspace = null;
+        _fileList = null;
+        _searchBox = null;
     }
 
     private MenuFlyout BuildItemContextFlyout(
@@ -2280,7 +1829,7 @@ public sealed partial class MainWindow : Window
 
     private void OnWorkspacePointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (_showingSettings || _quickLookOverlay is not null || _onViewModeChanged is null || _mainScroll is null)
+        if (_showingSettings || _quickLookOverlay is not null || _onViewModeChanged is null)
             return;
 
         var ctrlDown = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
@@ -2288,7 +1837,7 @@ public sealed partial class MainWindow : Window
         if (!ctrlDown)
             return;
 
-        var delta = e.GetCurrentPoint(_mainScroll).Properties.MouseWheelDelta;
+        var delta = e.GetCurrentPoint(_workspaceHost).Properties.MouseWheelDelta;
         if (delta == 0)
             return;
 
@@ -2491,7 +2040,21 @@ public sealed partial class MainWindow : Window
     private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (_quickLookOverlay is null)
+        {
+            if (e.Key == VirtualKey.F5 && _refreshWorkspace is not null)
+            {
+                _refreshWorkspace();
+                e.Handled = true;
+            }
+            else if (e.Key == VirtualKey.F && _searchBox is not null &&
+                     InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down))
+            {
+                _searchBox.Focus(FocusState.Keyboard);
+                _searchBox.SelectAll();
+                e.Handled = true;
+            }
             return;
+        }
 
         if (e.Key == VirtualKey.Escape)
         {
@@ -2632,8 +2195,7 @@ public sealed partial class MainWindow : Window
     private void ShowSettings()
     {
         _showingSettings = true;
-        _onScrollNearBottom = null;
-        _onViewModeChanged = null;
+        ShowWorkspaceHost(false);
         SetSelectedNav("settings");
         ResetQrUiState();
         _content.Children.Clear();
@@ -2935,12 +2497,12 @@ public sealed partial class MainWindow : Window
         StartTelegramService(credentials, result);
     }
 
-    private void StartTelegramService(TelegramCredentials credentials, TextBlock? result)
+    private void StartTelegramService(TelegramCredentials credentials, TextBlock? result, ITdClient? client = null)
     {
         try
         {
             ResetQrUiState();
-            _telegramService = new TelegramService(_vm, credentials);
+            _telegramService = new TelegramService(_vm, credentials, client);
             _telegramService.StatusChanged += SetTelegramStatus;
             _telegramService.ErrorOccurred += ShowTelegramError;
             _telegramService.AuthorizationInputRequired += ShowAuthorizationInput;

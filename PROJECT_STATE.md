@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 1: build, forum topics, WinUI styles, system theme)**
+Last verified against project files: **2026-12-31 (Step 2: selection and keyboard in all views, logo)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -10,6 +10,22 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - Build: `& $dn build TExplorer.csproj -c Release -r win-x64`
 - Tests: `& $dn test tests\TExplorer.Tests\TExplorer.Tests.csproj`
 - Run without touching the real session: set `$env:TEXPLORER_DATA_DIR` to an empty folder before starting the exe.
+- Run with made-up chats and files: a Debug build with `$env:TEXPLORER_DEMO = '1'` and `TEXPLORER_DATA_DIR` set (`dev\DemoTdClient.cs`, not compiled into Release).
+
+**Owner's decisions:** double click / Enter opens photo, video and audio in the built-in viewer and documents in their Windows program, Space is always the quick preview; deleting (with confirmation) and sending files are allowed (step 4); sorting by name or size loads the whole chat in the background with progress and cancel (step 5).
+
+**Step 2 changes (2026-12-31)**
+- One list for all four views: `FileListView.cs` (mouse, keyboard, rubber band with auto-scroll, type-ahead, automation), `FileSelection.cs` and `FileGridGeometry.cs` (logic without WinUI). It replaced four near-duplicate branches in `MainWindow.xaml.cs`.
+- Click, Ctrl, Shift, arrows, Home/End, PageUp/PageDown, Ctrl+A, Ctrl+Space, Esc, Enter, Space, Menu key; F5 refreshes, Ctrl+F goes to the search box.
+- Path, toolbar, column headers and status bar stay in place; only the list scrolls. Loading more keeps the scroll position.
+- Media sent as a document is recognized by MIME type (`MediaTypeRules.cs`).
+- The sidebar title is replaced by a vector logo: a folder with a paper plane cut out (`BuildLogo`).
+
+**Step 2 verified:** 44 tests; with real mouse and keyboard on made-up files: selection, rubber band, preview, menu, search and paging in the table, selection and rubber band in the grid; the look of all four views; dragging starts and keeps the selection.
+
+**Step 2 not verified:** a signed-in account, dropping a file into another program, opening a document in its Windows program (only the download error path), touch, export of a selection, mouse and keyboard in List and Tiles (same code as the grid).
+
+**Suspected, not reproduced:** files of two chats may mix when switching quickly (no cancellation check after a page arrives); a slow forum topic load may pull the user back to that chat. Check both before step 3.
 
 **Step 1 changes (2026-12-31)**
 - The sources did not compile: wrong argument name and a nonexistent `MediaTransportControls.IsFullWindowButtonVisible` in `MediaPlayerOverlay.cs`. Fixed. WinUI has no switch for that button, so the compact audio player may show it.
@@ -19,13 +35,13 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - Sidebar: inactive items no longer stay bold; buttons have accessible names.
 - Streaming audio/video player and Ctrl+wheel view switching (written 2026-12-26 after the last publish) are now part of a compiling build.
 
-**Verified:** Release build 0 warnings / 0 errors; 12 tests, including a field check against the real `tdjson.dll`; the window with an empty profile: Home, Settings, all three themes, typed text kept on theme change, clean exit.
+**Step 1 verified:** Release build 0 warnings / 0 errors; 12 tests, including a field check against the real `tdjson.dll`; the window with an empty profile: Home, Settings, all three themes, typed text kept on theme change, clean exit.
 
-**Not verified:** anything that needs a signed-in account (forum topics with live data, file views with the new styles, player, export, drag); live accent change in Windows; high contrast.
+**Step 1 not verified:** anything that needs a signed-in account (forum topics with live data, file views with the new styles, player, export, drag); live accent change in Windows; high contrast.
 
 **Known gaps:** only the first 100 topics of a forum are loaded.
 
-**Next:** step 2, selection and keyboard in all four views. Then 3 navigation, 4 file actions, 5 transfers and full-chat sorting.
+**Next:** step 3, navigation. Then 4 file actions on the whole selection (menu and drag still act on one file), 5 transfers and full-chat sorting.
 
 ## 1. Verified Codebase Snapshot
 

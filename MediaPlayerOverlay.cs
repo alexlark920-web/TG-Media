@@ -33,9 +33,9 @@ public sealed partial class MainWindow
     private Button? _miniPlayPauseBtn;
     private bool _isAudioMinimized;
 
-    private static bool IsPhotoItem(TelegramMediaItem item) => item.Kind == "Изображение";
-    private static bool IsVideoItem(TelegramMediaItem item) => item.Kind is "Видео" or "Видеокружок" or "Анимация";
-    private static bool IsAudioItem(TelegramMediaItem item) => item.Kind is "Аудио" or "Голосовое";
+    private static bool IsPhotoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Photo;
+    private static bool IsVideoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Video;
+    private static bool IsAudioItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Audio;
 
     private static (IReadOnlyList<TelegramMediaItem> Playlist, int MappedIndex) BuildTypedPlaylist(
         IReadOnlyList<TelegramMediaItem> source,
@@ -1075,6 +1075,7 @@ public sealed partial class MainWindow
             _quickLookOverlay = null;
             _quickLookItems = null;
             _quickLookIndex = -1;
+            _fileList?.Focus(FocusState.Programmatic);
         }
     }
 }

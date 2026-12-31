@@ -6,7 +6,14 @@ using System.Text.Json.Nodes;
 
 namespace TExplorer;
 
-internal sealed partial class TdJsonClient : IAsyncDisposable
+internal interface ITdClient : IAsyncDisposable
+{
+    event Action<string>? UpdateReceived;
+    void Start();
+    Task<string> SendAsync(string method, object? parameters = null, CancellationToken cancellationToken = default);
+}
+
+internal sealed partial class TdJsonClient : ITdClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IntPtr _client;
