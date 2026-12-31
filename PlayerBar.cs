@@ -140,6 +140,8 @@ public sealed partial class MainWindow
         _bar.Performer.Text = performer.Length > 0 ? performer : item.ChatTitle;
         ToolTipService.SetToolTip(_bar.Title, $"{title}\n{item.ChatTitle}");
         _bar.Cover.Child = BuildTrackCover(item, 20);
+        if (docked && !_isBarActive)
+            Motion.Enter(_playerHost, fromY: 28);
         _isBarActive = docked;
         FitPlayerBar();
         _playerHost.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
@@ -407,5 +409,5 @@ public sealed partial class MainWindow
     }
 
     private void SavePreferences() => _vm.SaveViewPreferences(
-        new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume));
+        new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id));
 }

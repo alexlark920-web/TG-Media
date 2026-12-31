@@ -19,6 +19,7 @@ public sealed partial class MainWindow
     private IReadOnlyList<TelegramMediaItem> _activePlaylist = [];
     private int _activePlaylistIndex = -1;
     private bool _playlistVisible = true;
+    private bool _isSteppingViewer;
     private TextBlock? _mediaErrorHint;
 
     private static bool IsPhotoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Photo;
@@ -192,6 +193,10 @@ public sealed partial class MainWindow
         if (items.Count == 0 || index < 0 || index >= items.Count)
             return;
 
+        // From one file to the next only the content changes: fading would flash the page behind.
+        _isSteppingViewer = _quickLookOverlay is not null;
+        if (_quickLookOverlay is not null)
+            Motion.NoFadeOut(_quickLookOverlay);
         if (!reuseExistingPlayer)
             RemoveQuickLook();
         else if (_quickLookOverlay is not null)
@@ -299,7 +304,7 @@ public sealed partial class MainWindow
             {
                 Content = IconLabel("\uE90B", $"Плейлист ({playlist.Count})"),
                 Height = 32,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(16),
                 Padding = new Thickness(10, 0, 10, 0),
                 Background = showPlaylistPanel ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(1),
@@ -320,7 +325,7 @@ public sealed partial class MainWindow
                 Content = Icon("\uE921", 12),
                 Width = 32,
                 Height = 32,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(16),
                 Padding = new Thickness(0),
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0)
@@ -335,7 +340,7 @@ public sealed partial class MainWindow
             Content = Icon("\uE711", 13),
             Width = 32,
             Height = 32,
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0)
@@ -440,7 +445,7 @@ public sealed partial class MainWindow
             {
                 Content = IconLabel("\uE8B1", _queue.Shuffle ? "Перемеш. вкл" : "Перемешать"),
                 Height = 32,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(16),
                 Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1)
@@ -462,7 +467,7 @@ public sealed partial class MainWindow
             {
                 Content = IconLabel("\uE8EE", repeatLabel),
                 Height = 32,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(16),
                 Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1)
@@ -716,9 +721,9 @@ public sealed partial class MainWindow
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var navBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var prevBtn = new Button { Content = IconLabel("\uE76B", "Предыдущий"), Height = 34, CornerRadius = new CornerRadius(9), IsEnabled = playlist.Count > 1 };
+        var prevBtn = new Button { Content = IconLabel("\uE76B", "Предыдущий"), Height = 34, IsEnabled = playlist.Count > 1 };
         prevBtn.Click += (_, _) => StepViewer(-1);
-        var nextBtn = new Button { Content = IconLabel("\uE76C", "Следующий"), Height = 34, CornerRadius = new CornerRadius(9), IsEnabled = playlist.Count > 1 };
+        var nextBtn = new Button { Content = IconLabel("\uE76C", "Следующий"), Height = 34, IsEnabled = playlist.Count > 1 };
         nextBtn.Click += (_, _) => StepViewer(1);
         navBtns.Children.Add(prevBtn);
         navBtns.Children.Add(nextBtn);
@@ -733,13 +738,12 @@ public sealed partial class MainWindow
             MaxWidth = 240,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var saveBtn = new Button { Content = IconLabel("\uE74E", "Сохранить как…"), Height = 34, CornerRadius = new CornerRadius(9) };
+        var saveBtn = new Button { Content = IconLabel("\uE74E", "Сохранить как…"), Height = 34 };
         saveBtn.Click += (_, _) => _ = SaveFileAsAsync(item, quickStatus);
         var openBtn = new Button
         {
             Content = IconLabel("\uE8E5", "Открыть в Windows"),
             Height = 34,
-            CornerRadius = new CornerRadius(9),
             Style = AccentButtonStyle
         };
         openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, quickStatus);
@@ -757,6 +761,11 @@ public sealed partial class MainWindow
         overlay.Children.Add(modal);
         Grid.SetRowSpan(overlay, 2);
         _quickLookOverlay = overlay;
+        if (!_isSteppingViewer)
+        {
+            Motion.FadeIn(overlay);
+            Motion.Enter(modal, fromY: 18);
+        }
         Root.Children.Add(overlay);
         closeBtn.Focus(FocusState.Programmatic);
         await Task.CompletedTask;

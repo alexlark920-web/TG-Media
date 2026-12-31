@@ -144,6 +144,9 @@ public sealed partial class MainWindow
 
         Grid.SetRowSpan(overlay, 2);
         _quickLookOverlay = overlay;
+        if (!_isSteppingViewer)
+            Motion.FadeIn(overlay);
+        Motion.FadeOut(overlay);
         Root.Children.Add(overlay);
         close.Focus(FocusState.Programmatic);
         _ = LoadPhotoAsync(page, overlay, ct);

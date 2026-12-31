@@ -48,6 +48,9 @@ internal sealed partial class PictureStage : Grid
     private PictureMode _mode;
     private PictureView _view = new(1, 0, 0);
     private bool _isFitted = true;
+    private PictureView? _goal;
+    private PictureView _glideFrom;
+    private readonly System.Diagnostics.Stopwatch _glideTime = new();
     private Action<PicturePoint, PointerRoutedEventArgs>? _drag;
     private Action? _drop;
     private uint _dragPointer;
@@ -77,6 +80,7 @@ internal sealed partial class PictureStage : Grid
         SizeChanged += (_, _) =>
         {
             _stageClip.Rect = new Rect(0, 0, ActualWidth, ActualHeight);
+            EndGlide();
             if (_isFitted)
                 Fit();
             else
@@ -89,6 +93,7 @@ internal sealed partial class PictureStage : Grid
         PointerWheelChanged += OnWheel;
         Tapped += OnTapped;
         DoubleTapped += OnDoubleTapped;
+        Unloaded += (_, _) => EndGlide();
     }
 
     public event Action<PictureState>? Edited;
@@ -112,6 +117,7 @@ internal sealed partial class PictureStage : Grid
         get => _state;
         set
         {
+            EndGlide();
             var before = Shown;
             var redraw = !ReferenceEquals(_state.Strokes, value.Strokes);
             _state = value;
@@ -136,6 +142,7 @@ internal sealed partial class PictureStage : Grid
             _mode = value;
             _drag = null;
             _drop = null;
+            EndGlide();
             _frame.Visibility = value == PictureMode.Crop ? Visibility.Visible : Visibility.Collapsed;
             Fit();
         }
@@ -161,7 +168,7 @@ internal sealed partial class PictureStage : Grid
         SetSize(width, height);
     }
 
-    public void ZoomBy(double factor) => ZoomTo(_view.Zoom * factor, new PicturePoint(Room.Width / 2, Room.Height / 2));
+    public void ZoomBy(double factor) => ZoomTo((_goal ?? _view).Zoom * factor, new PicturePoint(Room.Width / 2, Room.Height / 2));
 
     public void ToggleFit() => ToggleFit(new PicturePoint(Room.Width / 2, Room.Height / 2));
 
@@ -217,17 +224,52 @@ internal sealed partial class PictureStage : Grid
     {
         if (_width == 0)
             return;
-        var view = _view.ZoomAt(zoom, at, Shown.Width, Shown.Height, Room.Width, Room.Height);
+        var view = (_goal ?? _view).ZoomAt(zoom, at, Shown.Width, Shown.Height, Room.Width, Room.Height);
         _isFitted = view.Zoom <= PictureView.Fit(Shown.Width, Shown.Height, Room.Width, Room.Height).Zoom * 1.001;
-        Move(view);
+        Glide(view);
     }
 
     private void ToggleFit(PicturePoint at)
     {
         if (!_isFitted)
-            Fit();
+        {
+            _isFitted = true;
+            Glide(PictureView.Fit(Shown.Width, Shown.Height, Room.Width, Room.Height));
+        }
         else
-            ZoomTo(_view.Zoom < 0.99 ? 1 : 2, at);
+            ZoomTo((_goal ?? _view).Zoom < 0.99 ? 1 : 2, at);
+    }
+
+    private void Glide(PictureView to)
+    {
+        if (!Motion.IsOn)
+        {
+            Move(to);
+            return;
+        }
+        if (_goal is null)
+            CompositionTarget.Rendering += OnGlide;
+        (_glideFrom, _goal) = (_view, to);
+        _glideTime.Restart();
+    }
+
+    private void OnGlide(object? sender, object e)
+    {
+        var part = _glideTime.Elapsed.TotalMilliseconds / 180;
+        if (part >= 1 || _goal is not { } goal)
+            EndGlide();
+        else
+            Move(PictureView.Between(_glideFrom, goal, 1 - Math.Pow(1 - part, 3)));
+    }
+
+    // Also when something else begins: it must start from a settled view.
+    private void EndGlide()
+    {
+        if (_goal is not { } goal)
+            return;
+        _goal = null;
+        CompositionTarget.Rendering -= OnGlide;
+        Move(goal);
     }
 
     private void Move(PictureView view)
@@ -330,6 +372,7 @@ internal sealed partial class PictureStage : Grid
         var buttons = e.GetCurrentPoint(this).Properties;
         if (_width == 0 || _drag is not null || !(buttons.IsLeftButtonPressed || buttons.IsMiddleButtonPressed || buttons.IsRightButtonPressed))
             return;
+        EndGlide();
         var start = At(e);
         var handle = _mode == PictureMode.Crop && buttons.IsLeftButtonPressed
             ? PictureCrop.HitTest(Map.Apply(_state.Crop), start, HandleReach)
@@ -453,7 +496,7 @@ internal sealed partial class PictureStage : Grid
         if (_drag is not null)
             return;
         var at = At(e);
-        ZoomTo(_view.Zoom * Math.Pow(1.2, e.GetCurrentPoint(this).Properties.MouseWheelDelta / 120.0), new PicturePoint(at.X - Inset, at.Y - Inset));
+        ZoomTo((_goal ?? _view).Zoom * Math.Pow(1.2, e.GetCurrentPoint(this).Properties.MouseWheelDelta / 120.0), new PicturePoint(at.X - Inset, at.Y - Inset));
     }
 
     private void OnTapped(object sender, TappedRoutedEventArgs e)

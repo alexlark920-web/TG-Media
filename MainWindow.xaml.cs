@@ -43,6 +43,8 @@ public sealed partial class MainWindow : Window
     private Action<ExplorerViewMode>? _onViewModeChanged;
     private bool _micaEnabled;
     private StackPanel? _sourceTreeHost;
+    private HashSet<string> _treeKeys = [];
+    private Func<string, bool> _isNewInTree = _ => false;
     private TextBox? _sourceFilterBox;
     private readonly Dictionary<string, (Button Button, Border Indicator, FontIcon Icon, TextBlock Label)> _topNavButtons = [];
     private string _selectedNavKey = "home";
@@ -69,6 +71,7 @@ public sealed partial class MainWindow : Window
     private readonly UISettings _uiSettings = new();
     private readonly Dictionary<string, SolidColorBrush> _brushes = [];
     private AppTheme _theme;
+    private ColorTheme _colorTheme = ColorThemes.Find(null);
     private bool _darkTheme;
     private bool _showingSettings;
     private int _sortIndex;
@@ -122,10 +125,11 @@ public sealed partial class MainWindow : Window
         _chatModes = viewPrefs.ChatModes ?? [];
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
+        _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
         ApplyTheme(_vm.Theme);
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
-        Root.Background = _micaEnabled ? new SolidColorBrush(Colors.Transparent) : Brush("#F6F7FB");
+        Root.Background = ThemeBrush("WindowBrush");
 
         Root.KeyDown += OnRootKeyDown;
         AppWindow.Closing += OnAppWindowClosing;
@@ -260,7 +264,9 @@ public sealed partial class MainWindow : Window
         {
             Background = _micaEnabled ? ThemeBrush("SidebarBrush") : ThemeBrush("CardBrush"),
             BorderBrush = ThemeBrush("BorderBrush"),
-            BorderThickness = new Thickness(0, 1, 1, 0)
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(8, 0, 0, 8)
         };
         sidebar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         sidebar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -282,17 +288,11 @@ public sealed partial class MainWindow : Window
 
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });
 
-        _sourceFilterBox = new TextBox
-        {
-            PlaceholderText = "Фильтр папок и чатов…",
-            FontSize = 13,
-            MinHeight = 36,
-            Padding = new Thickness(12, 8, 12, 8),
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 2, 2)
-        };
+        var filter = BuildSearchField("Фильтр папок и чатов…", 34);
+        filter.Host.Margin = new Thickness(2, 0, 2, 2);
+        _sourceFilterBox = filter.Box;
         _sourceFilterBox.TextChanged += (_, _) => RenderSourceTree();
-        topNav.Children.Add(_sourceFilterBox);
+        topNav.Children.Add(filter.Host);
 
         Grid.SetRow(topNav, 1);
         sidebar.Children.Add(topNav);
@@ -326,11 +326,7 @@ public sealed partial class MainWindow : Window
         _layout.Children.Add(sidebar);
 
         // Main Workspace
-        var main = new Grid
-        {
-            BorderBrush = Brush("#E8EAF0"),
-            BorderThickness = new Thickness(0, 1, 0, 0)
-        };
+        var main = new Grid();
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -385,6 +381,9 @@ public sealed partial class MainWindow : Window
             return;
 
         _sourceTreeHost.Children.Clear();
+        var before = _treeKeys;
+        _treeKeys = [];
+        _isNewInTree = key => _treeKeys.Add(key) && before.Count > 0 && !before.Contains(key);
         if (_sourceTree is null)
         {
             _sourceTreeHost.Children.Add(new TextBlock
@@ -548,14 +547,14 @@ public sealed partial class MainWindow : Window
         var b = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(8 + leftIndent, 6, 8, 6),
-            Background = isActive ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(6)
+            CornerRadius = new CornerRadius(9)
         };
 
-        var grid = new Grid { ColumnSpacing = 8, MinHeight = 20 };
+        var grid = NavRow(b, isActive, new Thickness(8 + leftIndent, 6, 8, 6));
+        grid.ColumnSpacing = 8; grid.MinHeight = 32;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
         if (chevronGlyph is not null)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -604,18 +603,24 @@ public sealed partial class MainWindow : Window
         b.PointerEntered += (_, _) =>
         {
             if (!string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal))
-                b.Background = ThemeBrush("SubtleBrush");
+                grid.Background = ThemeBrush("SubtleBrush");
         };
         b.PointerExited += (_, _) =>
         {
-            b.Background = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal)
+            grid.Background = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal)
                 ? ThemeBrush("AccentSubtleBrush")
                 : new SolidColorBrush(Colors.Transparent);
         };
         AutomationProperties.SetName(b, label);
         b.Click += (_, _) => action();
+        // What has just been unfolded comes out from under its folder.
+        var isNew = _isNewInTree($"{navKey}/{leftIndent}") && leftIndent > 0;
         if (chevronGlyph is null || toggle is null)
+        {
+            if (isNew)
+                Motion.Enter(b, fromY: -10);
             return b;
+        }
 
         // The name opens the folder, the chevron only expands it.
         var chevron = new Button
@@ -634,7 +639,24 @@ public sealed partial class MainWindow : Window
         var host = new Grid();
         host.Children.Add(b);
         host.Children.Add(chevron);
+        if (isNew)
+            Motion.Enter(host, fromY: -10);
         return host;
+    }
+
+    // The row paints itself: the button's own hover colour would cover the selection under the pointer.
+    private Grid NavRow(Button button, bool isActive, Thickness padding)
+    {
+        var clear = new SolidColorBrush(Colors.Transparent);
+        foreach (var state in new[] { "", "PointerOver", "Pressed" })
+            button.Resources[$"ButtonBackground{state}"] = clear;
+        return new Grid
+        {
+            Padding = padding,
+            CornerRadius = button.CornerRadius,
+            Background = isActive ? ThemeBrush("AccentSubtleBrush") : clear,
+            BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(120) }
+        };
     }
 
     private Button NavButton(string navKey, string iconGlyph, string label, Action action)
@@ -643,14 +665,14 @@ public sealed partial class MainWindow : Window
         var b = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(8, 8, 8, 8),
-            Background = isActive ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(6)
+            CornerRadius = new CornerRadius(9)
         };
 
-        var grid = new Grid { ColumnSpacing = 10, MinHeight = 22 };
+        var grid = NavRow(b, isActive, new Thickness(8, 8, 8, 8));
+        grid.ColumnSpacing = 10; grid.MinHeight = 38;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -686,11 +708,11 @@ public sealed partial class MainWindow : Window
         b.PointerEntered += (_, _) =>
         {
             if (!string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal))
-                b.Background = ThemeBrush("SubtleBrush");
+                grid.Background = ThemeBrush("SubtleBrush");
         };
         b.PointerExited += (_, _) =>
         {
-            b.Background = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal)
+            grid.Background = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal)
                 ? ThemeBrush("AccentSubtleBrush")
                 : new SolidColorBrush(Colors.Transparent);
         };
@@ -714,7 +736,7 @@ public sealed partial class MainWindow : Window
         foreach (var (key, pair) in _topNavButtons)
         {
             var active = string.Equals(_selectedNavKey, key, StringComparison.Ordinal);
-            pair.Button.Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+            ((Grid)pair.Button.Content).Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
             pair.Indicator.Opacity = active ? 1 : 0;
             pair.Icon.Foreground = active ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush");
             pair.Label.FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
@@ -759,7 +781,7 @@ public sealed partial class MainWindow : Window
         return icon;
     }
 
-    private static Style AccentButtonStyle => (Style)Application.Current.Resources["AccentButtonStyle"];
+    private static Style AccentButtonStyle => (Style)Application.Current.Resources["AccentPillButtonStyle"];
 
     /// <summary>
     /// Brushes are shared and recolored in place, so a theme or accent change keeps the open folder,
@@ -781,10 +803,20 @@ public sealed partial class MainWindow : Window
         {
             switch (key)
             {
-                case "AccentBrush": return SystemAccent(255);
-                case "AccentSubtleBrush": return SystemAccent(_darkTheme ? (byte)0x33 : (byte)0x1F);
-                case "AccentStrongBgBrush": return SystemAccent(_darkTheme ? (byte)0x4D : (byte)0x33);
+                case "AccentBrush": return Accent(255);
+                case "AccentSubtleBrush": return Accent(_darkTheme ? (byte)0x33 : (byte)0x1F);
+                case "AccentStrongBgBrush": return Accent(_darkTheme ? (byte)0x4D : (byte)0x33);
+                case "WindowBrush" when _micaEnabled && _colorTheme.FollowsWindows: return Colors.Transparent;
+                case "WindowBrush" when _micaEnabled: return ToColor(_colorTheme.Surface("CanvasBrush", _darkTheme) ?? 0, 0xD0); // Mica shines through.
             }
+            if (_colorTheme.Surface(key, _darkTheme) is { } surface)
+                return ToColor(surface, key == "SidebarBrush" && _micaEnabled ? (byte)0xCC : (byte)255);
+        }
+        if (key == "WindowBrush")
+        {
+            key = "CanvasBrush";
+            if (!_accessibility.HighContrast && _colorTheme.Surface(key, _darkTheme) is { } canvas)
+                return ToColor(canvas);
         }
 
         var themeKey = _accessibility.HighContrast
@@ -817,13 +849,18 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    // Same shades WinUI uses for AccentFillColorDefault in each theme.
-    private Windows.UI.Color SystemAccent(byte alpha)
+    // For the Windows theme the same shades WinUI uses for AccentFillColorDefault in each mode.
+    private Windows.UI.Color Accent(byte alpha)
     {
-        var color = _uiSettings.GetColorValue(_darkTheme ? UIColorType.AccentLight2 : UIColorType.AccentDark1);
+        var color = _colorTheme.FollowsWindows
+            ? _uiSettings.GetColorValue(_darkTheme ? UIColorType.AccentLight2 : UIColorType.AccentDark1)
+            : ToColor(_colorTheme.Accent(_darkTheme));
         color.A = alpha;
         return color;
     }
+
+    private static Windows.UI.Color ToColor(uint rgb, byte alpha = 255) =>
+        Microsoft.UI.ColorHelper.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     private void ShowConnect(string? message = null)
     {
@@ -948,32 +985,18 @@ public sealed partial class MainWindow : Window
         var chatMode = modeKey is not null && _chatModes.TryGetValue(modeKey, out var savedMode) && Enum.IsDefined((ChatMode)savedMode)
             ? (ChatMode)savedMode
             : ChatMode.Files;
-        var modeButtons = new Dictionary<ChatMode, ToggleButton>();
+        PillTabs? modeTabs = null; // In the order of ChatMode.
         var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         if (chat is not null)
         {
-            var modes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            foreach (var (mode, glyph, label) in new[]
-            {
-                (ChatMode.Files, "\uE8B7", "Файлы"),
-                (ChatMode.Gallery, "\uE91B", "Галерея"),
-                (ChatMode.Playlist, "\uE8D6", "Плейлист")
-            })
-            {
-                var button = new ToggleButton
-                {
-                    Content = IconLabel(glyph, label),
-                    Height = 34,
-                    CornerRadius = new CornerRadius(17),
-                    Padding = new Thickness(14, 0, 16, 0),
-                    IsChecked = mode == chatMode
-                };
-                AutomationProperties.SetName(button, $"Режим: {label}");
-                modeButtons[mode] = button;
-                modes.Children.Add(button);
-            }
+            modeTabs = new PillTabs(
+            [
+                (IconLabel("\uE8B7", "Файлы"), "Режим: Файлы"),
+                (IconLabel("\uE91B", "Галерея"), "Режим: Галерея"),
+                (IconLabel("\uE8D6", "Плейлист"), "Режим: Плейлист")
+            ], (int)chatMode, ThemeBrush);
             var modeRow = new Grid();
-            modeRow.Children.Add(modes);
+            modeRow.Children.Add(modeTabs);
             modeRow.Children.Add(listenButtons);
             modeRow.SizeChanged += (_, e) =>
             {
@@ -985,63 +1008,47 @@ public sealed partial class MainWindow : Window
 
         // 1. Toolbar (Search, Type Filter, Sort, View Mode) — unified height & rounded corners
         const double toolbarHeight = 38;
-        var toolbarCorner = new CornerRadius(4);
-        var toolbar = new Grid { ColumnSpacing = 8 };
+        var toolbar = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var searchBox = new TextBox
-        {
-            PlaceholderText = isGlobalSearch
-                ? "Название файла или подпись (Enter или «Найти»)…"
-                : "Поиск файлов в этом источнике (Enter или «Найти»)…",
-            FontSize = 13,
-            Height = toolbarHeight,
-            MinHeight = toolbarHeight,
-            CornerRadius = toolbarCorner,
-            Padding = new Thickness(14, 9, 14, 9),
-            VerticalAlignment = VerticalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        toolbar.Children.Add(searchBox);
+        var (searchHost, searchBox, searchBtn) = BuildSearchField(isGlobalSearch
+            ? "Название файла или подпись (Enter)…"
+            : "Поиск файлов в этом источнике (Enter)…", toolbarHeight);
+        toolbar.Children.Add(searchHost);
 
-        var searchBtn = new Button
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        toolbar.Children.Add(filters);
+        toolbar.SizeChanged += (_, e) =>
         {
-            Content = IconLabel("\uE721", "Найти"),
-            Height = toolbarHeight,
-            MinHeight = toolbarHeight,
-            CornerRadius = toolbarCorner,
-            Padding = new Thickness(16, 0, 16, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
+            // In a narrow window the search field gets a line of its own instead of disappearing.
+            var narrow = e.NewSize.Width < 820;
+            Grid.SetColumnSpan(searchHost, narrow ? 2 : 1);
+            Grid.SetRow(filters, narrow ? 1 : 0);
+            Grid.SetColumn(filters, narrow ? 0 : 1);
+            Grid.SetColumnSpan(filters, narrow ? 2 : 1);
         };
-        Grid.SetColumn(searchBtn, 1);
-        toolbar.Children.Add(searchBtn);
 
         var typeFilter = new ComboBox
         {
             Width = 156,
             Height = toolbarHeight,
             MinHeight = toolbarHeight,
-            CornerRadius = toolbarCorner,
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             SelectedIndex = 0
         };
         foreach (var opt in new[] { "Все вложения", "Документы", "Фото и видео", "Аудио" })
             typeFilter.Items.Add(opt);
-        Grid.SetColumn(typeFilter, 2);
-        toolbar.Children.Add(typeFilter);
+        filters.Children.Add(typeFilter);
 
         var sortBox = new ComboBox
         {
             Width = 166,
             Height = toolbarHeight,
             MinHeight = toolbarHeight,
-            CornerRadius = toolbarCorner,
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             SelectedIndex = _sortIndex
@@ -1057,28 +1064,22 @@ public sealed partial class MainWindow : Window
             "Тип файла"
         })
             sortBox.Items.Add(opt);
-        Grid.SetColumn(sortBox, 3);
-        toolbar.Children.Add(sortBox);
+        filters.Children.Add(sortBox);
 
         var viewModeBox = BuildViewModeBox();
-        Grid.SetColumn(viewModeBox, 4);
-        toolbar.Children.Add(viewModeBox);
+        filters.Children.Add(viewModeBox);
         var sendBtn = new Button
         {
             Content = Icon("\uE898", 15),
-            Width = 44,
+            Width = toolbarHeight,
             Height = toolbarHeight,
             Padding = new Thickness(0),
-            CornerRadius = toolbarCorner
+            CornerRadius = new CornerRadius(toolbarHeight / 2)
         };
         AutomationProperties.SetName(sendBtn, "Отправить файлы в этот чат");
         ToolTipService.SetToolTip(sendBtn, "Отправить файлы в этот чат… (Ctrl+V или перетащите их в список)");
         if (chat is not null)
-        {
-            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(sendBtn, 5);
-            toolbar.Children.Add(sendBtn);
-        }
+            filters.Children.Add(sendBtn);
         AddRow(toolbar, GridLength.Auto);
         _searchBox = searchBox;
 
@@ -1664,8 +1665,6 @@ public sealed partial class MainWindow : Window
 
         void SetChatMode(ChatMode mode)
         {
-            foreach (var (key, button) in modeButtons)
-                button.IsChecked = key == mode; // A click on the active button must not switch it off.
             if (mode == chatMode || modeKey is null)
                 return;
             chatMode = mode;
@@ -1675,6 +1674,7 @@ public sealed partial class MainWindow : Window
                 _chatModes[modeKey] = (int)mode;
             SavePreferences();
             ApplyChatMode();
+            Motion.Enter(listHost, fromY: 12);
             _ = FetchNextPageAsync(reset: true);
             fileList.Focus(FocusState.Programmatic);
         }
@@ -1737,8 +1737,8 @@ public sealed partial class MainWindow : Window
         fileList.OpenRequested += Open;
         fileList.MenuRequested += (index, target, position) =>
             BuildFileMenu(page, shown, index).ShowAt(target, position);
-        foreach (var (mode, button) in modeButtons)
-            button.Click += (_, _) => SetChatMode(mode);
+        if (modeTabs is not null)
+            modeTabs.SelectionChanged += index => SetChatMode((ChatMode)index);
         ApplyChatMode();
 
         exportBtn.Click += (_, _) => _ = ExportFilesAsync(SelectedFiles());
@@ -2106,27 +2106,10 @@ public sealed partial class MainWindow : Window
         _pageTitle.Text = "Настройки и данные";
         _pageSubtitle.Text = "Авторизация Telegram, тема оформления и управление кэшем TDLib";
 
+        _content.Children.Add(BuildAppearanceCard());
         var card = Card();
-        var panel = new StackPanel { Spacing = 14, MaxWidth = 780 };
+        var panel = new StackPanel { Spacing = 14, MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
         panel.Children.Add(new TextBlock { Text = "Подключение Telegram", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-
-        var theme = new ComboBox { Header = "Тема", Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var option in new[] { "Как в системе", "Светлая", "Тёмная" })
-            theme.Items.Add(option);
-        theme.SelectedIndex = (int)_theme;
-        var resultThemeError = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8B5E18"), FontSize = 12 };
-        theme.SelectionChanged += (_, _) =>
-        {
-            if (SetTheme((AppTheme)theme.SelectedIndex))
-            {
-                resultThemeError.Text = string.Empty;
-                return;
-            }
-            theme.SelectedIndex = (int)_theme;
-            resultThemeError.Text = "Не удалось сохранить настройку темы.";
-        };
-        panel.Children.Add(theme);
-        panel.Children.Add(resultThemeError);
 
         panel.Children.Add(new TextBlock
         {
@@ -2894,56 +2877,8 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private bool SetTheme(AppTheme theme)
-    {
-        if (_theme == theme)
-            return true;
-
-        try
-        {
-            _vm.SaveTheme(theme);
-        }
-        catch
-        {
-            return false;
-        }
-
-        ApplyTheme(theme);
-        return true;
-    }
-
-    private void ApplyTheme(AppTheme theme)
-    {
-        _theme = theme;
-        Root.RequestedTheme = theme switch
-        {
-            AppTheme.Dark => ElementTheme.Dark,
-            AppTheme.Light => ElementTheme.Light,
-            _ => ElementTheme.Default
-        };
-        AppWindow.TitleBar.PreferredTheme = theme switch
-        {
-            AppTheme.Dark => TitleBarTheme.Dark,
-            AppTheme.Light => TitleBarTheme.Light,
-            _ => TitleBarTheme.UseDefaultAppMode
-        };
-        RefreshThemeColors();
-    }
-
-    private void RefreshThemeColors()
-    {
-        _darkTheme = _theme switch
-        {
-            AppTheme.Dark => true,
-            AppTheme.Light => false,
-            _ => Root.ActualTheme == ElementTheme.Dark
-        };
-        foreach (var (key, brush) in _brushes)
-            brush.Color = ResolveColor(key);
-    }
-
     // Raised on a background thread when the user changes the Windows accent or mode.
-    private void OnSystemColorsChanged(UISettings sender, object args) => DispatcherQueue.TryEnqueue(RefreshThemeColors);
+    private void OnSystemColorsChanged(UISettings sender, object args) => DispatcherQueue.TryEnqueue(() => RefreshThemeColors());
 
     private SolidColorBrush Brush(string hex) => ThemeBrush(hex);
 
@@ -2955,6 +2890,7 @@ public sealed partial class MainWindow : Window
             case "#5148D8": return ResolveColor("AccentBrush");
             case "#EDEBFF": return ResolveColor("AccentSubtleBrush");
             case "#DCD8FF": return ResolveColor("AccentStrongBgBrush");
+            case "#E8EAF0": return ResolveColor("BorderBrush");
         }
 
         if (_darkTheme)

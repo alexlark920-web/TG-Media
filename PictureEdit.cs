@@ -219,6 +219,14 @@ internal readonly record struct PictureView(double Zoom, double X, double Y)
         return new PictureView(zoom, at.X - (at.X - X) * k, at.Y - (at.Y - Y) * k).Keep(width, height, viewWidth, viewHeight);
     }
 
+    /// <summary>A view on the way between two others. The zoom grows evenly to the eye, and one point stands still.</summary>
+    public static PictureView Between(PictureView from, PictureView to, double part)
+    {
+        var zoom = from.Zoom * Math.Pow(to.Zoom / from.Zoom, part);
+        var moved = Math.Abs(to.Zoom - from.Zoom) < 1e-9 ? part : (zoom - from.Zoom) / (to.Zoom - from.Zoom);
+        return new PictureView(zoom, from.X + (to.X - from.X) * moved, from.Y + (to.Y - from.Y) * moved);
+    }
+
     /// <summary>No empty space beside a large picture; a small one stays in the middle.</summary>
     public PictureView Keep(double width, double height, double viewWidth, double viewHeight)
     {

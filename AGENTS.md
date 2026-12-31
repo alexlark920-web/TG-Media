@@ -47,6 +47,8 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `WorkspaceFileActions.cs`, `FileActionRules.cs`, `FileClipboard.cs` — actions on selected files. `TelegramMessages.cs`, `TdlibMessageApi.cs` — sending and deleting; call them only after the user confirmed in a dialog.
 - `dev\DemoTdClient.cs` — Made-up Telegram account for Debug builds (`TEXPLORER_DEMO=1`).
 - `TelegramService.cs` — TDLib authorization state machine, chat/folder/topic discovery, attachment search/pagination, and file download tracking (`updateFile`).
+- `ColorThemes.cs`, `Appearance.cs` — Colour themes and light/dark mode. Take colours only from `ThemeBrush(key)`: shared brushes are recoloured in place. A new theme must pass the contrast tests.
+- `Motion.cs`, `PillTabs.cs` — Animations (always through `Motion`, which respects the Windows setting) and capsule tabs. Buttons and drop-down lists are pills by default (`App.xaml`), list rows are not.
 - `MainViewModel.cs` — Local storage paths (`%LOCALAPPDATA%\TExplorer`), theme persistence, and DPAPI-encrypted credentials & TDLib DB key management.
 - `MainWindow.xaml.cs` — Programmatic WinUI 3 shell, source navigation sidebar, workspace views, settings/auth UI, and file actions.
 - `README.md` — Build/publish instructions (`dotnet publish -c Release -r win-x64 --self-contained true -o .\publish\win-x64`) and API notes.

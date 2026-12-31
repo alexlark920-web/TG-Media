@@ -42,11 +42,13 @@ public sealed partial class MainWindow
         else
             _history.Push(location);
         ShowLocation(location, from);
+        // Going up looks like going back.
+        ShowArrival(from.Path.Contains(location) && from != location ? -1 : 1);
     }
 
-    private void GoBack() => Restore(_history.Back(Exists));
+    private void GoBack() => Restore(_history.Back(Exists), -1);
 
-    private void GoForward() => Restore(_history.Forward(Exists));
+    private void GoForward() => Restore(_history.Forward(Exists), 1);
 
     private void GoUp()
     {
@@ -54,10 +56,12 @@ public sealed partial class MainWindow
             Navigate(parent);
     }
 
-    private void Restore(NavLocation? location)
+    private void Restore(NavLocation? location, int direction)
     {
-        if (location is not null)
-            ShowLocation(location, null);
+        if (location is null)
+            return;
+        ShowLocation(location, null);
+        ShowArrival(direction);
     }
 
     private bool IsConnected => _telegramService is { IsReady: true } && _sourceTree is not null;
@@ -145,6 +149,14 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <param name="direction">1 when going deeper or forward, -1 when going back.</param>
+    private void ShowArrival(int direction)
+    {
+        var page = _workspaceHost.Visibility == Visibility.Visible ? _workspaceHost : (UIElement?)_mainScroll;
+        if (page is not null)
+            Motion.Enter(page, fromX: 28 * direction);
+    }
+
     // ---- Path bar
 
     private FrameworkElement BuildNavigationBar()
@@ -159,7 +171,7 @@ public sealed partial class MainWindow
             var button = new Button
             {
                 Content = Icon(glyph, 14),
-                Width = 36,
+                Width = 34,
                 Height = 34,
                 Padding = new Thickness(0),
                 Background = new SolidColorBrush(Colors.Transparent),
@@ -380,14 +392,8 @@ public sealed partial class MainWindow
         var toolbar = new Grid { ColumnSpacing = 8 };
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var filterBox = new TextBox
-        {
-            PlaceholderText = "Найти папку или чат по названию",
-            FontSize = 13,
-            Height = 38,
-            Padding = new Thickness(14, 9, 14, 9)
-        };
-        toolbar.Children.Add(filterBox);
+        var (filterHost, filterBox, _) = BuildSearchField("Найти папку или чат по названию", 38);
+        toolbar.Children.Add(filterHost);
         var viewModeBox = BuildViewModeBox();
         Grid.SetColumn(viewModeBox, 1);
         toolbar.Children.Add(viewModeBox);

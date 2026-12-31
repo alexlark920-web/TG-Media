@@ -205,12 +205,14 @@ internal sealed record StoredCredentials(int ApiId, string ApiHash);
 internal sealed record TelegramCredentials(int ApiId, string ApiHash);
 
 /// <param name="ChatModes">Chats and topics that are not opened as a plain folder.</param>
+/// <param name="ColorTheme">Id of a theme in <see cref="ColorThemes"/>.</param>
 internal sealed record ViewPreferences(
     int SortIndex,
     int ViewModeIndex,
     Dictionary<string, int>? ChatModes = null,
     int GallerySize = 1,
-    double Volume = 1);
+    double Volume = 1,
+    string? ColorTheme = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

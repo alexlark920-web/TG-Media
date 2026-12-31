@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 7: photo viewer and editor)**
+Last verified against project files: **2026-12-31 (Step 8: colour themes, pills, animations)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -98,11 +98,18 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 7 not verified:** a signed-in account (real sending as a photo), saving through the system dialog, sending the edited picture as a file, opening the editor from global search, a click beside the photo, touch.
 
-**Next:** 8, after the owner's go-ahead.
+**Step 8 changes (2026-12-31)**
+- `ColorThemes.cs` (no WinUI): seven colour themes: as in Windows (default), Telegram, Graphite, Lavender, Mint, Sunset, Rose. Each works in light and dark mode and tints the surfaces. Saved as `ColorTheme` in `view.preferences`; old files and unknown names mean "as in Windows". High contrast is not touched.
+- `Appearance.cs`: light/dark mode, the theme picker in Settings, recolouring. Standard WinUI controls follow the theme too: their accent brushes are recoloured in place (`RecolorControls`).
+- Pills: search fields with a magnifier inside (`BuildSearchField`), buttons, drop-down lists, mode tabs with a gliding highlight (`PillTabs.cs`). The sidebar is a floating rounded panel. List rows and the window stay ordinary.
+- `Motion.cs`: pages glide in from the side you go to, unfolded folders, player bar, viewer, colour changes and photo zoom are smooth. Everything is meant to be instant when animations are off in Windows.
+- In a narrow window the search field gets its own line. Fixed: the selected sidebar item lost its highlight under the pointer.
 
-**Queue (owner's request, 2026-12-31), proposed order:**
-- 8: several colour themes to choose from; pill-shaped search boxes and buttons where it suits, as in Unigram. The owner's picture: search box and the folder tabs are full pills, small round counters, list rows and the window stay ordinary.
-  - Also here (owner, 2026-12-31): smooth flowing animations and a finish of the look slightly in the macOS style.
+**Step 8 verified:** 159 tests, including text contrast of every theme in both modes; Release build starts and closes; with real mouse and keyboard on made-up chats: Mint, Lavender, Sunset and Rose, light and dark, the choice after a restart, three modes, player bar, photo zoom, video, quick preview, delete dialog (cancelled), folder and Back, a 900 px wide window; captured frames show the mode switch and the viewer fading at about 60 frames a second.
+
+**Step 8 not verified:** a signed-in account, Telegram and Graphite themes in the window (contrast tests only), animations switched off in Windows, high contrast, live accent change in Windows, the list of transfers in the new style, slow computers.
+
+**Next:** nothing is queued.
 
 ## 1. Verified Codebase Snapshot
 

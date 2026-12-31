@@ -215,6 +215,19 @@ public sealed class PictureViewTests
     }
 
     [Fact]
+    public void GlidingKeepsThePointUnderThePointer()
+    {
+        var from = PictureView.Fit(1000, 600, 500, 300);
+        var to = from.ZoomAt(2, new(100, 80), 1000, 600, 500, 300);
+        Assert.Equal(from, PictureView.Between(from, to, 0));
+        Assert.Equal(to.X, PictureView.Between(from, to, 1).X, 6);
+        var half = PictureView.Between(from, to, 0.5);
+        Assert.Equal(1, half.Zoom, 6);
+        Assert.Equal((100 - from.X) / from.Zoom, (100 - half.X) / half.Zoom, 6);
+        Assert.Equal(new PictureView(1, 5, 0), PictureView.Between(new(1, 0, 0), new(1, 10, 0), 0.5));
+    }
+
+    [Fact]
     public void DraggingLeavesNoEmptySpaceBesideAPicture() => Assert.Equal(
         new PictureView(1, 0, -300), new PictureView(1, 80, -900).Keep(1000, 600, 500, 300));
 }

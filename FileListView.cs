@@ -685,7 +685,7 @@ internal sealed class FileListItem : ContentControl
         var grid = new Grid();
         grid.Children.Add(_slot);
         grid.Children.Add(_check);
-        _frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Child = grid };
+        _frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = grid };
         Content = _frame;
 
     }
@@ -695,6 +695,7 @@ internal sealed class FileListItem : ContentControl
     public void Bind(IFileListEntry item, FileListAppearance appearance)
     {
         _item = item;
+        _frame.BackgroundTransition = null; // A reused row must not fade from the state of another file.
         _check.VerticalAlignment = appearance.CheckBoxPosition;
         _slot.Child = appearance.BuildContent(item);
         AutomationProperties.SetName(this, item.Name);
@@ -709,6 +710,8 @@ internal sealed class FileListItem : ContentControl
 
     public void Update(bool selected, bool current, bool hover)
     {
+        if (_hover != hover)
+            _frame.BackgroundTransition ??= new BrushTransition { Duration = TimeSpan.FromMilliseconds(120) };
         _hover = hover;
         _selected = selected;
         _current = current;
