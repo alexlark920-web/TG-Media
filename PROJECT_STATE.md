@@ -164,6 +164,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - Signing out deletes the `offline` folder too. After the first login the app opens "Обзор", no longer "Избранное".
 - A playlist loads page by page while scrolling; whole only when it has been downloaded or the sorting needs it. The queue loads its next tracks itself (`GrowQueueAsync`), also when the page is closed. "Перемешать" chooses from the whole playlist: the list (not the files) is loaded to its end while the music plays.
 - Chats, folders and topics open with one click (`FileListView.OpensOnClick`); files keep click to select, double click to open. Hover colours are `HoverBrush`/`HoverOffBrush` with `Motion.Hover()`; never fade from `Colors.Transparent`, it is a transparent white.
+- The newest Release is `artifacts\step9-next` (built while the copy in `artifacts\step9` was in use); move it to `step9` once that copy is closed.
 - Demo switches: `TEXPLORER_DEMO_OFFLINE=1`, `TEXPLORER_DEMO_TRACK=<seconds>` (a bot adds a track).
 - Not checked: a real account, a real start without internet, forum topics offline, the 5 GB question, low disk space.
 
