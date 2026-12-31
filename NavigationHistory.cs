@@ -96,6 +96,8 @@ internal sealed class LatestRequest(CancellationToken owner)
 {
     private CancellationTokenSource? _source;
 
+    public void Cancel() => _source?.Cancel();
+
     public CancellationToken Begin()
     {
         _source?.Cancel();

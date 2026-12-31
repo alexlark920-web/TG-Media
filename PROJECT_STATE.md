@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 4: actions on selected files)**
+Last verified against project files: **2026-12-31 (Step 5: transfers and full-chat sorting)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -53,7 +53,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 **Known gaps:** only the first 100 topics of a forum are loaded.
 
 **Step 4 changes (2026-12-31)**
-- `WorkspaceFileActions.cs`: menu, Ctrl+C, save to a folder, drag out, Delete, and sending by button, Ctrl+V or drop. All act on the whole selection. One long action at a time; its progress, Cancel and result are at the top and survive opening another chat.
+- `WorkspaceFileActions.cs`: menu, Ctrl+C, save to a folder, drag out, Delete, and sending by button, Ctrl+V or drop. All act on the whole selection. Progress, Cancel and result are at the top and survive opening another chat (one at a time then, a list since step 5).
 - Nothing is sent or deleted without a dialog that names the chat and the files. Delete: Cancel is the default button, "for the other side too" is off by default, and the dialog says when a file can only disappear for everyone.
 - Files are sent as documents, without compression, one message each (`TelegramMessages.cs`, `TdlibMessageApi.cs`). TDLib 1.8.71 wants the file in a nested `inputDocument`; a contract test asks the real tdjson.dll about every field.
 - Files handed to other programs get the names shown in the list, through hard links in `outbox` in the data folder; links older than a day are removed at start.
@@ -63,12 +63,24 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 4 not verified:** a signed-in account (real sending and deleting), Windows Explorer itself as source or target, saving to a folder and the "Send files" picker (system dialogs), large files.
 
-**Next:** 5 transfers and full-chat sorting.
+**Step 5 changes (2026-12-31)**
+- `TransferList.cs` (no WinUI): every download, send and delete is an entry with progress, Cancel and a result. Several run at once; groups are sent strictly one after another; three downloads at a time for all groups together.
+- `WorkspaceTransfers.cs`: the line at the top shows the running one, the button next to it opens the whole list. Results stay until removed. Saved groups have "Open folder". Opening, saving and showing a single file can now be cancelled too. A new Ctrl+C cancels the previous copy.
+- Closing the window while something is going on asks first; then everything is cancelled before TDLib stops.
+- `FileSorting.cs`: every order except "newest first" loads the whole chat, with a count, the date reached and Stop. The list is sorted at the end or on Stop, not on every page, so files do not jump. After Stop the status says that only the loaded files are sorted and offers to load the rest. Numbers in names are compared as numbers.
+- Global search sorts only what is loaded and says so.
 
-**Queue (owner's request, 2026-12-31), proposed after step 5:**
+**Step 5 verified:** 83 tests; with real mouse and keyboard on made-up chats: sorting a 420-file channel by size, Stop, loading the rest, leaving while it loads; two copies in a row, leaving the chat, the list, Cancel; two groups sent in a row with a failing file; delete; dragging four files out; cancelling "open in Windows program"; closing during sending, both answers.
+
+**Step 5 not verified:** a signed-in account (speed on a chat with thousands of files, Telegram's request limits), saving to a folder and "Open folder", a finished Ctrl+C after this change (the clipboard code itself did not change), sorting in global search.
+
+**Next:** 6, after the owner's go-ahead.
+
+**Queue (owner's request, 2026-12-31), proposed order:**
 - 6: three modes for a channel or chat: folder with files, photo album / gallery, playlist; a player for the playlist mode (extend the existing one).
 - 7: picture viewer with a basic editor, as in Telegram (the viewer exists, the editor does not). Sending an edited picture needs step 4.
 - 8: several colour themes to choose from; pill-shaped search boxes and buttons where it suits, as in Unigram. The owner's picture: search box and the folder tabs are full pills, small round counters, list rows and the window stay ordinary.
+  - Also here (owner, 2026-12-31): smooth flowing animations and a finish of the look slightly in the macOS style.
 
 ## 1. Verified Codebase Snapshot
 

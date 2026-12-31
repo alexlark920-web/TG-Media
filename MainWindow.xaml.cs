@@ -84,17 +84,6 @@ public sealed partial class MainWindow : Window
     private CancellationTokenSource? _quickLookCts;
     private int _quickLookIndex = -1;
 
-    private enum SortOption
-    {
-        DateDesc,
-        DateAsc,
-        NameAsc,
-        NameDesc,
-        SizeDesc,
-        SizeAsc,
-        KindAsc
-    }
-
     private enum ExplorerViewMode
     {
         Table,
@@ -158,6 +147,8 @@ public sealed partial class MainWindow : Window
             return;
 
         args.Cancel = true;
+        if (!await ConfirmClosingAsync() || _isClosing)
+            return;
         _isClosing = true;
         _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;
         _workspaceCts?.Cancel();
@@ -1088,6 +1079,8 @@ public sealed partial class MainWindow : Window
         var nextGlobalOffset = string.Empty;
         var hasMore = true;
         var isFetching = false;
+        var stoppedLoading = false;
+        var loadedKeys = new HashSet<(long, long, int)>();
 
         IReadOnlyList<TelegramMediaItem> shown = [];
         var pageRequests = new LatestRequest(ct);
@@ -1110,26 +1103,11 @@ public sealed partial class MainWindow : Window
                 headerCheck.IsChecked = count == 0 ? false : count == fileList.Items.Count ? true : null;
         }
 
-        List<TelegramMediaItem> GetSortedItems()
-        {
-            var sort = (SortOption)Math.Max(0, sortBox.SelectedIndex);
-            IEnumerable<TelegramMediaItem> seq = _loadedItems;
-            seq = sort switch
-            {
-                SortOption.DateAsc => seq.OrderBy(x => x.Date),
-                SortOption.NameAsc => seq.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase),
-                SortOption.NameDesc => seq.OrderByDescending(x => x.Name, StringComparer.CurrentCultureIgnoreCase),
-                SortOption.SizeDesc => seq.OrderByDescending(x => x.Size),
-                SortOption.SizeAsc => seq.OrderBy(x => x.Size),
-                SortOption.KindAsc => seq.OrderBy(x => x.Kind, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(x => x.Date),
-                _ => seq.OrderByDescending(x => x.Date)
-            };
-            return seq.ToList();
-        }
+        SortOption CurrentSort() => (SortOption)Math.Max(0, sortBox.SelectedIndex);
 
         void RenderItems()
         {
-            var sorted = GetSortedItems();
+            var sorted = FileSorting.Sort(_loadedItems, CurrentSort());
             RenderHeader();
             shown = sorted;
             fileList.SetItems(sorted);
@@ -1147,7 +1125,7 @@ public sealed partial class MainWindow : Window
             if (_viewMode != ExplorerViewMode.Table)
                 return;
 
-            var currentSort = (SortOption)Math.Max(0, sortBox.SelectedIndex);
+            var currentSort = CurrentSort();
             void ToggleSort(SortOption asc, SortOption desc) => sortBox.SelectedIndex = (int)(currentSort == desc ? asc : desc);
 
             var header = TableGrid();
@@ -1350,15 +1328,70 @@ public sealed partial class MainWindow : Window
             _ => MediaFilterKind.All
         };
 
+        bool SortNeedsWholeChat() => chat is not null && FileSorting.NeedsWholeChat(CurrentSort());
+
+        bool LoadsWholeChat() => SortNeedsWholeChat() && !stoppedLoading;
+
+        void ShowTotals() => infoLine.Text = _loadedItems.Count == 0
+            ? (hasMore
+                ? "На текущих страницах вложений не найдено. Нажмите «Загрузить ещё» или уточните фильтр."
+                : "Вложений по заданным условиям не найдено.")
+            : hasMore && FileSorting.NeedsWholeChat(CurrentSort())
+                ? $"Отсортированы только загруженные файлы: {_loadedItems.Count}. Есть и другие."
+                : $"Найдено вложений: {_loadedItems.Count}{(hasMore ? " (прокрутите вниз для подгрузки)" : " (весь список загружен)")}.";
+
+        void UpdateLoadButton()
+        {
+            var canStop = isFetching && LoadsWholeChat();
+            loadMoreBtn.Content = canStop ? "Остановить" : SortNeedsWholeChat() ? "Загрузить весь чат" : "Загрузить ещё";
+            loadMoreBtn.IsEnabled = canStop || !isFetching;
+            if (canStop || !isFetching)
+                loadMoreBtn.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void FinishLoading()
+        {
+            isFetching = false;
+            RenderItems();
+            ShowTotals();
+            UpdateLoadButton();
+        }
+
+        void StopLoading()
+        {
+            stoppedLoading = true;
+            pageRequests.Cancel();
+            FinishLoading();
+        }
+
+        async Task<TelegramMediaPage?> FetchPageAsync(TelegramService service, CancellationToken pageCt)
+        {
+            TelegramMediaPage page;
+            if (isGlobalSearch)
+                page = await service.SearchGlobalMediaAsync(nextGlobalOffset, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
+            else if (chat is not null)
+                page = await service.SearchChatMediaAsync(chat.Id, topic?.ForumTopicId ?? 0, nextFromMessageId, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
+            else
+                return null;
+
+            pageCt.ThrowIfCancellationRequested();
+            nextGlobalOffset = page.NextSearchOffset;
+            nextFromMessageId = page.NextFromMessageId;
+            return page;
+        }
+
+        // Loads one page, or all of them when the sorting needs the whole chat.
         async Task FetchNextPageAsync(bool reset)
         {
-            if (isFetching && !reset || _telegramService is null)
+            if (isFetching && !reset || _telegramService is not { } service)
                 return;
 
             if (reset)
             {
                 isFetching = false;
+                stoppedLoading = false;
                 _loadedItems.Clear();
+                loadedKeys.Clear();
                 _selectedItems.Clear();
                 nextFromMessageId = 0;
                 nextGlobalOffset = string.Empty;
@@ -1372,72 +1405,42 @@ public sealed partial class MainWindow : Window
 
             var pageCt = pageRequests.Begin();
             isFetching = true;
-            loadMoreBtn.IsEnabled = false;
             infoLine.Text = isGlobalSearch
                 ? "Выполняем глобальный поиск по чатам Telegram…"
                 : "Загружаем вложения из TDLib…";
+            UpdateLoadButton();
 
             try
             {
-                TelegramMediaPage page;
-                if (isGlobalSearch)
+                do
                 {
-                    page = await _telegramService.SearchGlobalMediaAsync(
-                        nextGlobalOffset,
-                        GetSelectedFilter(),
-                        searchBox.Text.Trim(),
-                        pageCt);
-                    pageCt.ThrowIfCancellationRequested();
-                    nextGlobalOffset = page.NextSearchOffset;
-                }
-                else if (chat is not null)
-                {
-                    page = await _telegramService.SearchChatMediaAsync(
-                        chat.Id,
-                        topic?.ForumTopicId ?? 0,
-                        nextFromMessageId,
-                        GetSelectedFilter(),
-                        searchBox.Text.Trim(),
-                        pageCt);
-                    pageCt.ThrowIfCancellationRequested();
-                    nextFromMessageId = page.NextFromMessageId;
-                }
-                else
-                {
-                    return;
-                }
+                    if (await FetchPageAsync(service, pageCt) is not { } page)
+                        return;
+                    hasMore = page.HasMore;
+                    _loadedItems.AddRange(page.Items.Where(i => loadedKeys.Add(i.Key)));
+                    if (!hasMore || !LoadsWholeChat())
+                        break;
 
-                hasMore = page.HasMore;
-                foreach (var item in page.Items)
-                {
-                    if (!_loadedItems.Any(existing => existing.ChatId == item.ChatId && existing.MessageId == item.MessageId && existing.FileId == item.FileId))
-                        _loadedItems.Add(item);
+                    // The list is not sorted again on every page: files would jump under the pointer.
+                    if (fileList.Items.Count == 0 && _loadedItems.Count > 0)
+                        RenderItems();
+                    infoLine.Text = $"Для сортировки загружаем весь чат: {_loadedItems.Count} файлов" +
+                                    (page.Items.Count > 0 ? $", дошли до {page.Items[^1].Date.LocalDateTime:dd.MM.yyyy}…" : "…");
+                    UpdateLoadButton();
                 }
-
-                isFetching = false;
-                infoLine.Text = _loadedItems.Count == 0
-                    ? (hasMore
-                        ? "На текущих страницах вложений не найдено. Нажмите «Загрузить ещё» или уточните фильтр."
-                        : "Вложений по заданным условиям не найдено.")
-                    : $"Найдено вложений: {_loadedItems.Count}{(hasMore ? " (прокрутите вниз для подгрузки)" : " (весь список загружен)")}.";
-                RenderItems();
+                while (true);
+                FinishLoading();
             }
             catch (OperationCanceledException)
             {
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
             {
-                if (!pageCt.IsCancellationRequested)
-                    infoLine.Text = ex.Message;
-            }
-            finally
-            {
-                if (!pageCt.IsCancellationRequested)
-                {
-                    isFetching = false;
-                    loadMoreBtn.IsEnabled = hasMore;
-                    loadMoreBtn.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
-                }
+                if (pageCt.IsCancellationRequested)
+                    return;
+                stoppedLoading = true;
+                FinishLoading();
+                infoLine.Text = _loadedItems.Count == 0 ? ex.Message : $"{ex.Message} Загружено файлов: {_loadedItems.Count}.";
             }
         }
 
@@ -1453,7 +1456,15 @@ public sealed partial class MainWindow : Window
         {
             _sortIndex = Math.Max(0, sortBox.SelectedIndex);
             _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
+            stoppedLoading = false;
             RenderItems();
+            if (_loadedItems.Count == 0 && isGlobalSearch)
+                return; // Nothing has been searched for yet.
+            if (LoadsWholeChat() && hasMore)
+                _ = FetchNextPageAsync(reset: false); // A running request sees the new sorting itself.
+            else if (!isFetching)
+                ShowTotals();
+            UpdateLoadButton();
         };
         viewModeBox.SelectionChanged += (_, _) =>
         {
@@ -1470,6 +1481,8 @@ public sealed partial class MainWindow : Window
                 return;
             _loadedItems.RemoveAll(i => removed.Contains((i.ChatId, i.MessageId)));
             RenderItems();
+            if (!isFetching)
+                ShowTotals();
         }, () => _ = FetchNextPageAsync(reset: true));
         _filePage = page;
         if (chat is not null)
@@ -1486,11 +1499,20 @@ public sealed partial class MainWindow : Window
         fileList.SetAppearance(AppearanceOf(_viewMode));
 
         exportBtn.Click += (_, _) => _ = ExportFilesAsync(SelectedFiles());
-        loadMoreBtn.Click += (_, _) => _ = FetchNextPageAsync(reset: false);
+        loadMoreBtn.Click += (_, _) =>
+        {
+            if (isFetching)
+            {
+                StopLoading();
+                return;
+            }
+            stoppedLoading = false;
+            _ = FetchNextPageAsync(reset: false);
+        };
 
         fileList.NearBottom += () =>
         {
-            if (!isFetching && hasMore)
+            if (!isFetching && hasMore && !SortNeedsWholeChat())
                 _ = FetchNextPageAsync(reset: false);
         };
         _onViewModeChanged = nextMode => viewModeBox.SelectedIndex = (int)nextMode;
@@ -1838,100 +1860,45 @@ public sealed partial class MainWindow : Window
         Foreground = Brush("#697386")
     };
 
-    private async Task DownloadAndOpenAsync(TelegramMediaItem item, TextBlock status)
-    {
-        if (_telegramService is null)
-            return;
-
-        status.Text = $"Скачиваем «{item.Name}»…";
-        var progress = new Progress<TelegramDownloadProgress>(state =>
-        {
-            status.Text = state.TotalBytes > 0
-                ? $"Скачано {FormatSize(state.DownloadedBytes)} из {FormatSize(state.TotalBytes)}…"
-                : $"Скачано {FormatSize(state.DownloadedBytes)}…";
-        });
-
-        try
-        {
-            var path = await _telegramService.DownloadFileAsync(item.FileId, progress, CancellationToken.None);
-            var file = await StorageFile.GetFileFromPathAsync(path);
-            var opened = await Launcher.LaunchFileAsync(file);
-            status.Text = opened
-                ? $"Файл «{item.Name}» открыт."
-                : "Windows не смогла открыть этот тип файла.";
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-        {
-            status.Text = "Не удалось скачать или открыть файл.";
-        }
-    }
+    private Task DownloadAndOpenAsync(TelegramMediaItem item, TextBlock status) =>
+        DownloadOneAsync(item, $"Открытие «{item.Name}»", status, keep: false, async path =>
+            await Launcher.LaunchFileAsync(await StorageFile.GetFileFromPathAsync(path))
+                ? new TransferResult($"Файл «{item.Name}» открыт.")
+                : new TransferResult("Windows не смогла открыть этот тип файла.", HasProblem: true));
 
     private async Task SaveFileAsAsync(TelegramMediaItem item, TextBlock status)
     {
-        if (_telegramService is null)
-            return;
-
+        StorageFile? target;
         try
         {
             var safeName = SanitizeFileName(item.Name);
-            var picker = new FileSavePicker
-            {
-                SuggestedFileName = Path.GetFileNameWithoutExtension(safeName)
-            };
+            var picker = new FileSavePicker { SuggestedFileName = Path.GetFileNameWithoutExtension(safeName) };
             var ext = Path.GetExtension(safeName);
-            if (string.IsNullOrWhiteSpace(ext))
-                ext = ".bin";
-            picker.FileTypeChoices.Add("Файл", [ext]);
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-
-            var targetFile = await picker.PickSaveFileAsync();
-            if (targetFile is null)
-                return;
-
-            status.Text = $"Скачиваем «{item.Name}» для сохранения…";
-            var progress = new Progress<TelegramDownloadProgress>(state =>
-            {
-                status.Text = state.TotalBytes > 0
-                    ? $"Скачиваем «{item.Name}»: {FormatSize(state.DownloadedBytes)} из {FormatSize(state.TotalBytes)}…"
-                    : $"Скачиваем «{item.Name}»: {FormatSize(state.DownloadedBytes)}…";
-            });
-            var cachedPath = await _telegramService.DownloadFileAsync(item.FileId, progress, CancellationToken.None);
-            var destPath = targetFile.Path;
-            await Task.Run(() => File.Copy(cachedPath, destPath, overwrite: true));
-            status.Text = $"Сохранено: {destPath}";
+            picker.FileTypeChoices.Add("Файл", [string.IsNullOrWhiteSpace(ext) ? ".bin" : ext]);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+            target = await picker.PickSaveFileAsync();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            status.Text = $"Не удалось скачать файл: {ex.Message}";
+            status.Text = "Windows не смогла открыть окно сохранения.";
+            return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-        {
-            status.Text = "Не удалось сохранить файл. Проверьте права доступа и свободное место.";
-        }
-        catch
-        {
-            status.Text = "Не удалось сохранить файл.";
-        }
-    }
-
-    private async Task RevealInExplorerAsync(TelegramMediaItem item, TextBlock status)
-    {
-        if (_telegramService is null)
+        if (target is null)
             return;
 
-        try
+        await DownloadOneAsync(item, $"Сохранение «{item.Name}»", status, keep: true, async path =>
         {
-            status.Text = $"Загружаем «{item.Name}» в локальный кэш…";
-            var cachedPath = await _telegramService.DownloadFileAsync(item.FileId, null, CancellationToken.None);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{cachedPath}\"") { UseShellExecute = true });
-            status.Text = $"Файл «{item.Name}» показан в Проводнике.";
-        }
-        catch
-        {
-            status.Text = "Не удалось открыть расположение файла в Проводнике.";
-        }
+            await Task.Run(() => File.Copy(path, target.Path, overwrite: true));
+            return new TransferResult($"Сохранено: {target.Path}", Folder: Path.GetDirectoryName(target.Path));
+        });
     }
+
+    private Task RevealInExplorerAsync(TelegramMediaItem item, TextBlock status) =>
+        DownloadOneAsync(item, $"Показ в Проводнике «{item.Name}»", status, keep: false, path =>
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            return Task.FromResult(new TransferResult($"Файл «{item.Name}» показан в Проводнике."));
+        });
 
     private void ShowSettings()
     {
@@ -2094,6 +2061,7 @@ public sealed partial class MainWindow : Window
                 {
                     _workspaceCts?.Cancel();
                     DisposeActiveMedia();
+                    await _transfers.CancelAllAsync(TimeSpan.FromSeconds(5));
                     if (_telegramService is not null)
                     {
                         UnsubscribeTelegramEvents(_telegramService);

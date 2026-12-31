@@ -41,6 +41,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `tests/TExplorer.Tests` — xUnit tests; app sources are linked, WinUI is not started.
 - `FileListView.cs`, `FileSelection.cs`, `FileGridGeometry.cs`, `MediaTypeRules.cs` — File list of every view mode, its selection and layout logic.
 - `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, lists of folders and chats. Open pages only through `Navigate`.
+- `TransferList.cs`, `WorkspaceTransfers.cs` — every download, send or delete the user starts goes through `_transfers.Add`, so it can be cancelled and is stopped on closing. `FileSorting.cs` — sort orders and which of them need the whole chat.
 - `WorkspaceFileActions.cs`, `FileActionRules.cs`, `FileClipboard.cs` — actions on selected files. `TelegramMessages.cs`, `TdlibMessageApi.cs` — sending and deleting; call them only after the user confirmed in a dialog.
 - `dev\DemoTdClient.cs` — Made-up Telegram account for Debug builds (`TEXPLORER_DEMO=1`).
 - `TelegramService.cs` — TDLib authorization state machine, chat/folder/topic discovery, attachment search/pagination, and file download tracking (`updateFile`).

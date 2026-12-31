@@ -1,6 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using System.Runtime.InteropServices;
 using Windows.ApplicationModel.DataTransfer;
@@ -15,10 +13,7 @@ public sealed partial class MainWindow
 {
     private const string OwnDataMark = "TExplorer.Files";
 
-    private readonly TextBlock _workText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 460 };
-    private readonly Button _workButton = new() { FontSize = 12, Padding = new Thickness(10, 4, 10, 5) };
-    private readonly StackPanel _workBar = new() { Orientation = Orientation.Horizontal, Spacing = 10, Visibility = Visibility.Collapsed };
-    private CancellationTokenSource? _work;
+    private Transfer? _copy;
     private FilePage? _filePage;
     private bool _isAsking;
 
@@ -32,84 +27,6 @@ public sealed partial class MainWindow
         Action Refresh)
     {
         public string Target => Topic is null ? $"«{Chat?.Title}»" : $"«{Chat?.Title}», топик «{Topic.Name}»";
-    }
-
-    // ---- One long action at a time. It goes on when another chat is opened; its text stays until it is closed.
-
-    private FrameworkElement BuildWorkBar()
-    {
-        AutomationProperties.SetAutomationId(_workText, "WorkText");
-        AutomationProperties.SetLiveSetting(_workText, AutomationLiveSetting.Polite);
-        _workBar.Children.Add(_workText);
-        _workBar.Children.Add(_workButton);
-        _workButton.Click += (_, _) =>
-        {
-            if (_work is not null)
-                _work.Cancel();
-            else
-            {
-                _fileList?.Focus(FocusState.Programmatic); // The button is about to disappear with the focus.
-                SetWorkBarVisible(false);
-            }
-        };
-        return _workBar;
-    }
-
-    private void SetWorkBarVisible(bool visible)
-    {
-        _workBar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        _status.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void ShowWork(string text)
-    {
-        _workText.Text = text;
-        ToolTipService.SetToolTip(_workText, text);
-    }
-
-    private bool IsBusy()
-    {
-        if (_work is null)
-            return false;
-        if (_filePage is not null)
-            _filePage.Info.Text = "Сначала дождитесь окончания текущего действия или отмените его вверху.";
-        return true;
-    }
-
-    /// <param name="work">Gets a way to report progress; returns the closing text.</param>
-    private async Task RunWorkAsync(Func<Action<string>, CancellationToken, Task<string>> work)
-    {
-        if (IsBusy())
-            return;
-
-        using var source = new CancellationTokenSource();
-        _work = source;
-        ShowWork("Начинаем…");
-        _workButton.Content = "Отменить";
-        SetWorkBarVisible(true);
-        string result;
-        try
-        {
-            result = await work(text =>
-            {
-                if (_work == source) // A late progress report must not replace the result.
-                    ShowWork(text);
-            }, source.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            result = "Отменено.";
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException or COMException)
-        {
-            result = $"Не получилось: {ex.Message}";
-        }
-        finally
-        {
-            _work = null;
-        }
-        ShowWork(result);
-        _workButton.Content = "Закрыть";
     }
 
     private async Task<bool> AskAsync(string title, UIElement content, string action, bool dangerous = false)
@@ -145,7 +62,7 @@ public sealed partial class MainWindow
         switch (key)
         {
             case VirtualKey.C when ctrl && page.Selected() is { Count: > 0 } items:
-                _ = CopyFilesAsync(items);
+                CopyFiles(items);
                 return true;
             case VirtualKey.Delete when page.Selected() is { Count: > 0 } items:
                 _ = DeleteFilesAsync(page, items);
@@ -180,7 +97,7 @@ public sealed partial class MainWindow
             menu.Items.Add(new MenuFlyoutSeparator());
         }
 
-        Add(single is null ? $"Копировать файлы ({items.Count})" : "Копировать", () => _ = CopyFilesAsync(items), "Ctrl+C");
+        Add(single is null ? $"Копировать файлы ({items.Count})" : "Копировать", () => CopyFiles(items), "Ctrl+C");
         if (single is null)
         {
             Add("Сохранить в папку…", () => _ = ExportFilesAsync(items));
@@ -207,50 +124,59 @@ public sealed partial class MainWindow
 
     // ---- Out of Telegram
 
-    /// <summary>Downloads the files, three at a time, and passes each one on. One bad file does not stop the others.</summary>
+    /// <summary>
+    /// Downloads the files, three at a time, and passes each one on. One bad file does not stop the others.
+    /// The slots are shared, so a small group started later does not wait for all of a large one.
+    /// </summary>
     /// <returns>How many files failed.</returns>
-    private static async Task<int> DownloadAllAsync(
+    private async Task<int> DownloadAllAsync(
         TelegramService service,
         IReadOnlyList<TelegramMediaItem> items,
         Func<int, string, Task> onReady,
-        Action<string> report,
+        Action<string, double?> report,
         CancellationToken ct)
     {
         var received = new long[items.Count];
         var total = items.Sum(i => Math.Max(0, i.Size));
-        var done = 0;
-        var failed = 0;
-        void Report() => report($"Скачиваем: {done} из {items.Count} · {FormatSize(Math.Min(received.Sum(), total))} из {FormatSize(total)}");
-
-        using var slots = new SemaphoreSlim(3);
-        async Task LoadAsync(int i)
+        var (next, done, failed) = (0, 0, 0);
+        void Report()
         {
-            await slots.WaitAsync(ct);
-            try
+            var bytes = Math.Min(received.Sum(), total);
+            report($"Скачиваем: {done} из {items.Count} · {FormatSize(bytes)} из {FormatSize(total)}", total > 0 ? (double)bytes / total : null);
+        }
+
+        async Task WorkAsync()
+        {
+            while (next < items.Count)
             {
-                var progress = new Progress<TelegramDownloadProgress>(p =>
+                var i = next++;
+                await _downloadSlots.WaitAsync(ct);
+                try
                 {
-                    received[i] = p.DownloadedBytes;
+                    var progress = new Progress<TelegramDownloadProgress>(p =>
+                    {
+                        received[i] = p.DownloadedBytes;
+                        Report();
+                    });
+                    var path = await service.DownloadFileAsync(items[i].FileId, progress, ct, priority: 20);
+                    await onReady(i, path);
+                    received[i] = Math.Max(0, items[i].Size);
+                    done++;
                     Report();
-                });
-                var path = await service.DownloadFileAsync(items[i].FileId, progress, ct, priority: 20);
-                await onReady(i, path);
-                received[i] = Math.Max(0, items[i].Size);
-                done++;
-                Report();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
-            {
-                failed++;
-            }
-            finally
-            {
-                slots.Release();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
+                {
+                    failed++;
+                }
+                finally
+                {
+                    _downloadSlots.Release();
+                }
             }
         }
 
         Report();
-        await Task.WhenAll(Enumerable.Range(0, items.Count).Select(LoadAsync));
+        await Task.WhenAll(WorkAsync(), WorkAsync(), WorkAsync());
         return failed;
     }
 
@@ -259,7 +185,7 @@ public sealed partial class MainWindow
     /// them under other names, then the file gets a second name in the outbox folder, without a second copy.
     /// </summary>
     private async Task<(List<string> Files, int Failed)> PrepareFilesAsync(
-        TelegramService service, IReadOnlyList<TelegramMediaItem> items, Action<string> report, CancellationToken ct)
+        TelegramService service, IReadOnlyList<TelegramMediaItem> items, Action<string, double?> report, CancellationToken ct)
     {
         var names = FileNames.MakeUnique(items.Select(i => SanitizeFileName(i.Name)));
         var paths = new string?[items.Count];
@@ -304,23 +230,33 @@ public sealed partial class MainWindow
         }
     }
 
-    private static string WithFailures(string text, int failed) => failed == 0 ? text : $"{text} Не удалось: {failed}.";
+    private static TransferResult WithFailures(string text, int failed, string? folder = null) =>
+        new(failed == 0 ? text : $"{text} Не удалось: {failed}.", failed > 0, folder);
 
-    private Task CopyFilesAsync(IReadOnlyList<TelegramMediaItem> items) => _telegramService is not { } service
-        ? Task.CompletedTask
-        : RunWorkAsync(async (report, ct) =>
+    /// <summary>The name of a single file, or how many there are.</summary>
+    private static string Describe(string action, IEnumerable<string> names, int count) =>
+        count == 1 ? $"{action} «{names.First()}»" : $"{action}, файлов: {count}";
+
+    private void CopyFiles(IReadOnlyList<TelegramMediaItem> items)
+    {
+        if (_telegramService is not { } service)
+            return;
+
+        _copy?.Cancel(); // Only the last copy can end up on the clipboard.
+        _copy = _transfers.Add(TransferKind.Download, Describe("Копирование", items.Select(i => i.Name), items.Count), async (transfer, ct) =>
         {
-            var (files, failed) = await PrepareFilesAsync(service, items, report, ct);
+            var (files, failed) = await PrepareFilesAsync(service, items, transfer.Report, ct);
             ct.ThrowIfCancellationRequested();
             if (files.Count == 0)
-                return "Файлы скачать не удалось, буфер обмена не изменён.";
+                return new TransferResult("Файлы скачать не удалось, буфер обмена не изменён.", HasProblem: true);
             await FileClipboard.SetFilesAsync(files, WinRT.Interop.WindowNative.GetWindowHandle(this));
             return WithFailures($"Скопировано файлов: {files.Count}. Вставьте их в папку: Ctrl+V.", failed);
         });
+    }
 
     private async Task ExportFilesAsync(IReadOnlyList<TelegramMediaItem> items)
     {
-        if (items.Count == 0 || _telegramService is not { } service || IsBusy())
+        if (items.Count == 0 || _telegramService is not { } service)
             return;
 
         var picker = new FolderPicker();
@@ -329,7 +265,7 @@ public sealed partial class MainWindow
         if (await picker.PickSingleFolderAsync() is not { } folder)
             return;
 
-        await RunWorkAsync(async (report, ct) =>
+        _transfers.Add(TransferKind.Download, Describe("Сохранение", items.Select(i => i.Name), items.Count), async (transfer, ct) =>
         {
             var saved = 0;
             try
@@ -337,13 +273,13 @@ public sealed partial class MainWindow
                 var failed = await DownloadAllAsync(service, items, async (i, path) =>
                 {
                     await CopyFileCollisionSafeAsync(path, folder.Path, SanitizeFileName(items[i].Name), ct);
-                    Interlocked.Increment(ref saved);
-                }, report, ct);
-                return WithFailures($"Сохранено файлов: {saved} в «{folder.Path}».", failed);
+                    saved++;
+                }, transfer.Report, ct);
+                return WithFailures($"Сохранено файлов: {saved} в «{folder.Path}».", failed, saved > 0 ? folder.Path : null);
             }
             catch (OperationCanceledException)
             {
-                return $"Сохранение отменено. Уже сохранено: {saved} из {items.Count}.";
+                return new TransferResult($"Сохранение отменено. Уже сохранено: {saved} из {items.Count}.", Folder: saved > 0 ? folder.Path : null);
             }
         });
     }
@@ -362,7 +298,7 @@ public sealed partial class MainWindow
         {
             args.Data.RequestedOperation = DataPackageOperation.Copy;
             args.Data.Properties[OwnDataMark] = true;
-            var (files, failed) = await PrepareFilesAsync(service, items, text => info.Text = text, timeout.Token);
+            var (files, failed) = await PrepareFilesAsync(service, items, (text, _) => info.Text = text, timeout.Token);
             if (failed > 0)
             {
                 args.Cancel = true;
@@ -395,7 +331,7 @@ public sealed partial class MainWindow
 
     private async Task DeleteFilesAsync(FilePage page, IReadOnlyList<TelegramMediaItem> items)
     {
-        if (_telegramService is not { } service || IsBusy())
+        if (_telegramService is not { } service)
             return;
 
         DeletePlan<TelegramMediaItem> plan;
@@ -440,7 +376,7 @@ public sealed partial class MainWindow
             return;
 
         var forEveryone = everyone.IsChecked == true;
-        await RunWorkAsync(async (report, ct) =>
+        _transfers.Add(TransferKind.Delete, Describe("Удаление", plan.Resolve(false).Select(i => i.Item.Name), plan.DeletableCount), async (transfer, ct) =>
         {
             var removed = new HashSet<(long, long)>();
             var failed = 0;
@@ -454,7 +390,7 @@ public sealed partial class MainWindow
                     {
                         await service.DeleteMessagesAsync(group.Key.ChatId, part, group.Key.ForEveryone, CancellationToken.None);
                         removed.UnionWith(part.Select(id => (group.Key.ChatId, id)));
-                        report($"Удаляем: {removed.Count} из {plan.DeletableCount}");
+                        transfer.Report($"Удаляем: {removed.Count} из {plan.DeletableCount}", (double)removed.Count / plan.DeletableCount);
                     }
                     catch (InvalidOperationException)
                     {
@@ -464,7 +400,7 @@ public sealed partial class MainWindow
             }
             page.RemoveMessages(removed);
             var result = WithFailures($"Удалено файлов: {removed.Count}.", failed);
-            return ct.IsCancellationRequested ? $"Удаление остановлено. {result}" : result;
+            return ct.IsCancellationRequested ? result with { Text = $"Удаление остановлено. {result.Text}" } : result;
         });
     }
 
@@ -475,7 +411,7 @@ public sealed partial class MainWindow
         target.AllowDrop = true;
         target.DragOver += (_, e) =>
         {
-            var accepts = _work is null && !_isAsking && _quickLookOverlay is null &&
+            var accepts = !_isAsking && _quickLookOverlay is null &&
                           e.DataView.Contains(StandardDataFormats.StorageItems) && !e.DataView.Properties.ContainsKey(OwnDataMark);
             e.AcceptedOperation = accepts ? DataPackageOperation.Copy : DataPackageOperation.None;
             if (accepts)
@@ -522,8 +458,6 @@ public sealed partial class MainWindow
 
     private async Task PickAndSendFilesAsync(FilePage page)
     {
-        if (IsBusy())
-            return;
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add("*");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
@@ -534,7 +468,7 @@ public sealed partial class MainWindow
 
     private async Task SendFilesAsync(FilePage page, IReadOnlyList<IStorageItem> chosen)
     {
-        if (page.Chat is not { } chat || _telegramService is not { } service || IsBusy())
+        if (page.Chat is not { } chat || _telegramService is not { } service)
             return;
 
         var files = chosen.OfType<StorageFile>().Select(f => f.Path).Where(File.Exists).Select(p => new FileInfo(p)).ToList();
@@ -562,16 +496,23 @@ public sealed partial class MainWindow
         if (!await AskAsync(files.Count == 1 ? "Отправить файл?" : $"Отправить файлы ({files.Count})?", text, "Отправить"))
             return;
 
-        await RunWorkAsync(async (report, ct) =>
+        _transfers.Add(TransferKind.Send, Describe("Отправка", files.Select(f => f.Name), files.Count) + $" в {page.Target}", async (transfer, ct) =>
         {
             var sent = 0;
             var errors = new List<string>();
+            var total = Math.Max(1, files.Sum(f => f.Length));
+            long before = 0;
             try
             {
                 for (var i = 0; i < files.Count; i++)
                 {
-                    var (file, number) = (files[i], i + 1);
-                    void Report(long bytes) => report($"Отправляем {number} из {files.Count}: {file.Name} · {FormatSize(bytes)} из {FormatSize(file.Length)}");
+                    var (file, number, sentBefore) = (files[i], i + 1, before);
+                    before += file.Length;
+                    void Report(long bytes)
+                    {
+                        if (before == sentBefore + file.Length) // Not a late report about the previous file.
+                            transfer.Report($"Отправляем {number} из {files.Count}: {file.Name} · {FormatSize(bytes)} из {FormatSize(file.Length)}", (double)(sentBefore + bytes) / total);
+                    }
                     Report(0);
                     try
                     {
@@ -586,7 +527,7 @@ public sealed partial class MainWindow
             }
             catch (OperationCanceledException)
             {
-                return $"Отправка отменена. Уже отправлено: {sent} из {files.Count}.";
+                return new TransferResult($"Отправка отменена. Уже отправлено: {sent} из {files.Count}.");
             }
             finally
             {
@@ -594,8 +535,8 @@ public sealed partial class MainWindow
                     page.Refresh();
             }
             return errors.Count == 0
-                ? $"Отправлено файлов: {sent} в {page.Target}."
-                : $"Отправлено: {sent} из {files.Count}. Не отправлено: {string.Join("; ", errors)}.";
+                ? new TransferResult($"Отправлено файлов: {sent} в {page.Target}.")
+                : new TransferResult($"Отправлено: {sent} из {files.Count}. Не отправлено: {string.Join("; ", errors)}.", HasProblem: true);
         });
     }
 }

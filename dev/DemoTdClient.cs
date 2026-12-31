@@ -122,6 +122,8 @@ internal sealed class DemoTdClient : ITdClient
             (string)r["input_message_content"]!["document"]!["document"]!["path"]!),
         "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
         "getMessageProperties" => Properties((long)r["chat_id"]!, (long)r["message_id"]!),
+        "downloadFile" when (int)r["file_id"]! is > 300 and < 100_000 && !_downloaded.Contains((int)r["file_id"]!) => DownloadSlowly((int)r["file_id"]!),
+        "cancelDownloadFile" => CancelDownload((int)r["file_id"]!),
         "downloadFile" or "getFile" => Download((int)r["file_id"]!),
         _ => Error(400, "Not available in the demo")
     };
@@ -156,7 +158,7 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
     {
-        var count = chatId switch { SavedId => 230, EmptyId => 0, _ => 60 };
+        var count = chatId switch { SavedId => 230, EmptyId => 0, ChannelId => 420, _ => 60 };
         var messages = _sent.Where(s => s.Value.Chat == chatId).Select(s => s.Key).OrderDescending()
             .Concat(Enumerable.Range(1, count).Select(n => (long)(count - n + 1)))
             .Where(id => !_deleted.Contains((chatId, id)))
@@ -247,6 +249,40 @@ internal sealed class DemoTdClient : ITdClient
         if (!System.IO.File.Exists(PathOf(id)))
             System.IO.File.WriteAllBytes(PathOf(id), TypeOf(id) == "messagePhoto" ? Picture(id) : "demo"u8.ToArray());
         _downloaded.Add(id);
+        return File(id);
+    }
+
+    private readonly HashSet<int> _loading = [];
+
+    private JsonObject CancelDownload(int id)
+    {
+        _loading.Remove(id);
+        return new() { ["@type"] = "ok" };
+    }
+
+    private JsonObject DownloadSlowly(int id)
+    {
+        if (!_loading.Add(id))
+            return File(id);
+        _ = Task.Run(async () =>
+        {
+            for (var step = 1; step <= 20; step++)
+            {
+                await Task.Delay(200);
+                JsonObject file;
+                lock (_lock)
+                {
+                    if (!_loading.Contains(id))
+                        return;
+                    file = step == 20 ? Download(id) : File(id);
+                    if (step == 20)
+                        _loading.Remove(id);
+                }
+                file["local"]!["is_downloading_active"] = step < 20;
+                file["local"]!["downloaded_size"] = (long)file["size"]! * step / 20;
+                UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateFile", ["file"] = file }.ToJsonString());
+            }
+        });
         return File(id);
     }
 
