@@ -12,7 +12,7 @@ public class LanguageCollection;
 public partial class TextsTests : IDisposable
 {
     // Russian texts that are data, not interface: they are compared or searched for.
-    private static readonly string[] DataFiles = ["FolderIcons.cs", "Radio.cs", "MediaTypeRules.cs"];
+    private static readonly string[] DataFiles = ["FolderIcons.cs", "Radio.cs", "Performers.cs", "MediaTypeRules.cs"];
     private static readonly string[] Kinds = ["Изображение", "Видео", "Видеокружок", "Аудио", "Голосовое", "Анимация", "Документ"];
     private static readonly string[] Services = ["Звук", "VK Музыка", "Яндекс Музыка"];
     private static readonly string[] BotWords = ["минус", "минусовка", "караоке", "кавер", "ремикс", "концерт", "живой", "живая", "инструментал", "ошибка:"];

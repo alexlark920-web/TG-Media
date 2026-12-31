@@ -306,7 +306,7 @@ internal sealed class DemoTdClient : ITdClient
             .Select(id => (Id: id, Name: NameOf(id)))
             .Where(m => from == 0 || m.Id < from)
             .Where(m => topicId == 0 || TopicOf(m.Id) == topicId)
-            .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || TypeOf(m.Id) == "messageAudio" && PerformerOf(chatId, m.Id).Contains(query, StringComparison.CurrentCultureIgnoreCase))
             .Where(m => filter switch
             {
                 "searchMessagesFilterDocument" => TypeOf(m.Id) == "messageDocument",
@@ -368,6 +368,15 @@ internal sealed class DemoTdClient : ITdClient
         _ => $"Смета {id}.xlsx"
     };
 
+    // Each music channel has its own circle of made-up performers, and a few are in both.
+    private static readonly string[] Performers =
+    [
+        "Северный Ветер", "Paper Moons", "Лампа и Тень", "Velvet Harbor", "Тихий Океан 9", "Neon Foxes", "Марта Лис", "Glass Rivers", "Осень в Метро", "The Quiet Engines", "Дом у Маяка", "Solar Drift",
+        "Иван Полночь", "Copper Birds", "Белый Шум", "Low Tide Club", "Анна Вереск", "Static Bloom", "Ночной Трамвай", "Echo Parade", "Три Реки", "Ivory Coastline", "Соль", "Kite Theory"
+    ];
+
+    private static string PerformerOf(long chatId, long id) => id % 4 == 0 ? "" : chatId >= -1001 ? $"Исполнитель {id % 3 + 1}" : Performers[(int)(id / 5 * 5 % (chatId == ChannelId ? 16 : 14)) + (chatId == ChannelId ? 0 : 10)];
+
     private JsonObject Message(long chatId, long id, string name)
     {
         var fileId = (int)id;
@@ -388,7 +397,7 @@ internal sealed class DemoTdClient : ITdClient
                 ["audio"] = new JsonObject
                 {
                     ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/wav", ["duration"] = chatId < -1001 ? 200 : TrackSeconds, // Files are short, but the radio wants songs.
-                    ["title"] = id % 4 == 0 ? "" : $"Композиция {id}", ["performer"] = id % 4 == 0 ? "" : $"Исполнитель {id % 3 + 1}",
+                    ["title"] = id % 4 == 0 ? "" : $"Композиция {id}", ["performer"] = PerformerOf(chatId, id),
                     ["album_cover_thumbnail"] = id % 2 == 0 ? new JsonObject { ["file"] = File(50_000 + fileId) } : null
                 }
             },

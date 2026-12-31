@@ -30,6 +30,7 @@ public sealed partial class MainWindow
     {
         _radio = new();
         _radioPool.Clear();
+        _performers = null;
         try { File.Delete(RadioPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SaveRadio(); }
     }
@@ -55,12 +56,19 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Takes music from a few channels until there is enough to choose from.</summary>
-    private async Task<List<TelegramMediaItem>> NextRadioTracksAsync(TelegramService service, int count)
+    /// <param name="isStart">The first track is by a chosen performer, if one is found.</param>
+    private async Task<List<TelegramMediaItem>> NextRadioTracksAsync(TelegramService service, int count, bool isStart = false)
     {
         var picked = new List<TelegramMediaItem>();
         void Take(int rest)
         {
-            foreach (var track in Radio.PickTracks(_radioPool, _radio, count - picked.Count, DateTimeOffset.Now, Random.Shared, rest))
+            if (isStart && picked.Count == 0)
+                Add(Radio.PickTracks(_radioPool.Where(t => Radio.IsByFavorite(_radio, t.Performer)).ToList(), _radio, 1, DateTimeOffset.Now, Random.Shared, rest));
+            Add(Radio.PickTracks(_radioPool, _radio, count - picked.Count, DateTimeOffset.Now, Random.Shared, rest));
+        }
+        void Add(List<RadioTrack<TelegramMediaItem>> tracks)
+        {
+            foreach (var track in tracks)
             {
                 Radio.Remember(_radio, track.Song);
                 _radioPool.Remove(track);
@@ -74,7 +82,7 @@ public sealed partial class MainWindow
                 RadioChannel learned;
                 try
                 {
-                    (learned, var songs) = await service.TakeMusicAsync(channel, Random.Shared, _workspaceLifetime.Token);
+                    (learned, var songs) = await service.TakeMusicAsync(channel, Radio.PickFavorite(_radio, DateTimeOffset.Now, Random.Shared, always: isStart), Random.Shared, _workspaceLifetime.Token);
                     var known = _radioPool.Select(t => t.File.Key).ToHashSet();
                     _radioPool.AddRange(songs.Where(s => !known.Contains(s.Key)).Select(WithLocalCopy).Select(s =>
                     {
@@ -115,7 +123,7 @@ public sealed partial class MainWindow
                 return; // Asked again since then, with another mode.
             await FindRadioChannelsAsync(service, again: false);
             TellRadio(Tr("Подбираем треки…"));
-            var tracks = await NextRadioTracksAsync(service, 5);
+            var tracks = await NextRadioTracksAsync(service, 5, isStart: true);
             if (tracks.Count == 0)
             {
                 TellRadio(_radio.Known.Count == 0 ? Tr("Среди ваших каналов не нашлось музыкальных.") : Tr("Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов."));
@@ -246,7 +254,12 @@ public sealed partial class MainWindow
         var now = AddCard();
         var nowCard = (Border)_content.Children[^1];
 
-        // 3. Where it comes from
+        // 3. Whom the user likes
+        var taste = AddCard(Title(Tr("Любимые исполнители")));
+        var chosen = new StackPanel { Spacing = 14 };
+        taste.Children.Add(chosen);
+
+        // 4. Where it comes from
         var sources = AddCard(Title(Tr("Откуда музыка")));
         var list = new StackPanel { Spacing = 12 };
         sources.Children.Add(list);
@@ -410,9 +423,26 @@ public sealed partial class MainWindow
             }
         }
 
+        string? drawnTaste = null;
+        void RenderTaste()
+        {
+            var names = string.Join(", ", _radio.Favorites.Take(6));
+            var state = $"{_performers?.Count} {_radio.Favorites.Count} {names}";
+            if (state == drawnTaste)
+                return;
+            drawnTaste = state;
+            chosen.Children.Clear();
+            if (_radio.Favorites.Count > 0)
+                chosen.Children.Add(BuildFaces(_radio.Favorites, 44, _workspaceLifetime.Token));
+            chosen.Children.Add(Note(_radio.Favorites.Count == 0 ? Tr("Отметьте несколько исполнителей, и радио сразу начнёт с того, что вам близко.")
+                : _radio.Favorites.Count > 6 ? Tr($"{names} и ещё {_radio.Favorites.Count - 6}") : names));
+            chosen.Children.Add(Pill("\uE77B", _radio.Favorites.Count == 0 ? Tr("Выбрать исполнителей") : Tr("Изменить выбор"), () => _ = ChooseTasteAsync()));
+        }
+
         void Render()
         {
             RenderNow();
+            RenderTaste();
             RenderSources();
         }
         _onRadioChanged = Render;

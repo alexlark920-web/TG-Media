@@ -239,6 +239,14 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - The rules are in `AGENTS.md`, "How the interface behaves". New: press response on every button, icon swaps, a loading line over the file list, the player bar and the music viewer fade out, the answer to "Like" is in the status line so the list below does not jump, names for the viewer's minimise and close buttons.
 - Verified in the demo, dark and light: pressed frames of a button and a sidebar item, hover on eight controls, the loading line at 0.5 s, player opened, shrunk and closed. Not verified: animations switched off in Windows, high contrast, touch.
 
+### Favourite performers (31.12.2026, not released yet)
+- Window "Какая музыка вам близка?": round covers of performers from the user's channels, a few similar channels and the profile, then well-known ones; similar ones move next to a chosen one; search, and any name can be typed in. `Performers.cs` (no WinUI): names, neighbours, search; `WorkspaceTaste.cs`: the window; `FindSongsAsync` in `TelegramRadio.cs`.
+- Offered once by itself after sign-in (`TasteAsked` in `radio.json`), only when at least 5 performers are found and nothing else is open. Later: radio page, card "Любимые исполнители".
+- A chosen performer counts as 4 likes that do not fade; skips still outweigh them. The radio starts with one of them if it finds one, and every other time looks for one of them in a channel (one more `searchChatMessages`).
+- Limit: only channels the radio already knows are searched. Someone who is in none of them does not play.
+- Next, agreed order: look for public channels by the chosen performers; covers (Telegram first, then Cover Art Archive); scrobbling and the Last.fm profile (reading needs a paid Pro of the key owner, said to start on 01.12.2026; terms not read, the site refused); anything that sends track names out is off by default. Spotify Canvas and Apple motion covers: no official access, not planned.
+- Verified: 366 tests; demo: offered once and not after a restart, choosing, taking back, similar ones, search, a typed name, the start from a chosen performer, dark and light, English, a 900x640 window. Not verified: the user's account, the choice while the radio plays, no connection, the Ukrainian texts by a native speaker.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**

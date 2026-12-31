@@ -46,6 +46,12 @@ internal sealed class RadioMemory
     public List<RadioChannel> Known { get; set; } = [];
     public DateTimeOffset FoundAt { get; set; }
 
+    /// <summary>Performers the user has chosen, as they are written.</summary>
+    public List<string> Favorites { get; set; } = [];
+
+    /// <summary>The window with the choice has been offered once.</summary>
+    public bool TasteAsked { get; set; }
+
     /// <summary>Channels that did not answer. They get another chance after a restart.</summary>
     [JsonIgnore] public HashSet<long> Failed { get; } = [];
 
@@ -88,6 +94,7 @@ internal sealed record RadioTrack<TFile>(TFile File, long ChannelId, string Perf
 internal static partial class Radio
 {
     private const int RecentLimit = 400;
+    private const double FavoriteLikes = 4; // A chosen performer starts as if liked so many times. It does not fade.
     private const long IdStep = 1 << 20; // Ids of messages on the server are multiples of it.
 
     /// <summary>How many of the last songs must not come again. Shorter ones are for when there is little music.</summary>
@@ -196,13 +203,39 @@ internal static partial class Radio
     }
 
     /// <summary>1 for something unknown, up to 2 for what is always listened to the end, close to 0 for what is always skipped.</summary>
-    public static double Taste(RadioScore? score, DateTimeOffset now)
+    /// <param name="liked">Likes that do not fade.</param>
+    public static double Taste(RadioScore? score, DateTimeOffset now, double liked = 0)
     {
-        if (score is null)
-            return 1;
-        var faded = score.Fade(now);
-        return 2 * (1 + faded.Liked) / (2 + faded.Liked + faded.Skipped);
+        var faded = score?.Fade(now) ?? new RadioScore(0, 0, now);
+        return 2 * (1 + faded.Liked + liked) / (2 + faded.Liked + liked + faded.Skipped);
     }
+
+    /// <summary>For "A feat. B" what is known about the two together, otherwise the best of what is known about each.</summary>
+    public static double PerformerTaste(RadioMemory memory, string performer, DateTimeOffset now)
+    {
+        double? Of(string name)
+        {
+            var key = PerformerKey(name);
+            var likes = key.Length > 0 && memory.Favorites.Any(f => PerformerKey(f) == key) ? FavoriteLikes : 0;
+            return memory.Performers.GetValueOrDefault(key) is var score && score is null && likes == 0 ? null : Taste(score, now, likes);
+        }
+        return Of(performer) ?? TExplorer.Performers.Parts(performer).Select(Of).Max() ?? 1;
+    }
+
+    public static bool IsByFavorite(RadioMemory memory, string performer) => memory.Favorites.Any(f => TExplorer.Performers.IsBy(performer, PerformerKey(f)));
+
+    /// <summary>The choice can be taken back; what was learned by listening stays.</summary>
+    public static void SetFavorite(RadioMemory memory, string performer, bool isOn)
+    {
+        memory.Favorites.RemoveAll(f => PerformerKey(f) == PerformerKey(performer));
+        if (isOn)
+            memory.Favorites.Add(performer);
+    }
+
+    /// <summary>Whom to look for in the next channel: every other time one of the chosen, less often those who are skipped.</summary>
+    /// <param name="always">For the start: the first thing the user hears should be a chosen one.</param>
+    public static string? PickFavorite(RadioMemory memory, DateTimeOffset now, Random random, bool always = false) =>
+        !always && random.Next(2) == 0 ? null : Draw(memory.Favorites.Select(f => (f, Math.Pow(PerformerTaste(memory, f, now), 2))).ToList(), 1, random).FirstOrDefault();
 
     /// <summary>Channels to take the next tracks from, different ones, by taste and mode.</summary>
     public static List<RadioChannel> PickChannels(RadioMemory memory, int count, DateTimeOffset now, Random random)
@@ -233,7 +266,7 @@ internal static partial class Radio
             var next = Draw(left.Select(t =>
             {
                 var performer = PerformerKey(t.Performer);
-                var taste = Taste(memory.Performers.GetValueOrDefault(performer), now) * Taste(memory.Channels.GetValueOrDefault(t.ChannelId), now);
+                var taste = PerformerTaste(memory, t.Performer, now) * Taste(memory.Channels.GetValueOrDefault(t.ChannelId), now);
                 var again = last is null ? 1 : (last.ChannelId == t.ChannelId ? 0.15 : 1) * (performer.Length > 0 && PerformerKey(last.Performer) == performer ? 0.05 : 1);
                 return (t, taste * taste * again);
             }).ToList(), 1, random)[0];

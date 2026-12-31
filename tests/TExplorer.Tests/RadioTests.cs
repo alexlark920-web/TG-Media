@@ -99,6 +99,42 @@ public class RadioTests
     }
 
     [Fact]
+    public void AChosenPerformerComesMoreOftenUntilItIsSkipped()
+    {
+        var memory = new RadioMemory();
+        Radio.SetFavorite(memory, "Queen", true);
+        Radio.SetFavorite(memory, "queen", true);
+        Assert.Equal("queen", Assert.Single(memory.Favorites));
+
+        Assert.True(Radio.PerformerTaste(memory, "Queen", Now) > 1.5);
+        Assert.Equal(Radio.PerformerTaste(memory, "Queen", Now), Radio.PerformerTaste(memory, "Queen", Now.AddYears(1)), 5);
+        Assert.True(Radio.PerformerTaste(memory, "David Bowie & Queen", Now) > 1.5);
+        Assert.Equal(1, Radio.PerformerTaste(memory, "ABBA", Now));
+
+        for (var i = 0; i < 8; i++)
+            Radio.Learn(memory, 0, "Queen", RadioReaction.Skipped, Now);
+        Assert.True(Radio.PerformerTaste(memory, "Queen", Now) < 1);
+        Radio.SetFavorite(memory, "Queen", false);
+        Assert.Empty(memory.Favorites);
+        Assert.True(Radio.PerformerTaste(memory, "Queen", Now) < 0.3); // What was learned stays.
+    }
+
+    [Fact]
+    public void ChosenPerformersAreLookedForHalfOfTheTime()
+    {
+        var memory = new RadioMemory { Favorites = ["Queen", "ABBA"] };
+        for (var i = 0; i < 30; i++)
+            Radio.Learn(memory, 0, "ABBA", RadioReaction.Skipped, Now);
+        var picked = Enumerable.Range(0, 400).Select(seed => Radio.PickFavorite(memory, Now, new Random(seed))).ToList();
+        Assert.InRange(picked.Count(p => p is null), 150, 250);
+        Assert.True(picked.Count(p => p == "Queen") > 5 * picked.Count(p => p == "ABBA"));
+        Assert.All(Enumerable.Range(0, 50), seed => Assert.NotNull(Radio.PickFavorite(memory, Now, new Random(seed), always: true)));
+        Assert.True(Radio.IsByFavorite(memory, "Queen feat. David Bowie"));
+        Assert.False(Radio.IsByFavorite(memory, "Queensryche"));
+        Assert.Null(Radio.PickFavorite(new RadioMemory(), Now, new Random(1)));
+    }
+
+    [Fact]
     public void TheModeChoosesChannels()
     {
         RadioChannel Own(long id) => new(id, "own", true, 50);
@@ -164,6 +200,7 @@ public class RadioTests
         {
             var memory = new RadioMemory { Mode = RadioMode.New, Muted = [-5], Known = [new(-1, "Музыка", true, 3, 7)], FoundAt = Now };
             Radio.Learn(memory, -1, "Queen", RadioReaction.Liked, Now);
+            Radio.SetFavorite(memory, "Queen", true);
             Radio.Remember(memory, "queen|x");
             memory.Failed.Add(-1);
             memory.Save(path);
@@ -171,6 +208,7 @@ public class RadioTests
             var loaded = RadioMemory.Load(path);
             Assert.Equal((RadioMode.New, 1.0, "queen|x", memory.Known[0]), (loaded.Mode, loaded.Channels[-1].Liked, loaded.Recent[0], loaded.Known[0]));
             Assert.Contains(-5L, loaded.Muted);
+            Assert.Equal(["Queen"], loaded.Favorites);
             Assert.Empty(loaded.Failed);
             File.WriteAllText(path, "{");
             Assert.Empty(RadioMemory.Load(path).Known);

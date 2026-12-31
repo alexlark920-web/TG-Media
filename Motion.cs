@@ -97,6 +97,21 @@ internal static class Motion
         visual.StartAnimation("Scale", scale);
     }
 
+    /// <summary>When its neighbours come or go, the element glides to its new place instead of jumping there.</summary>
+    public static void GlideOnMove(UIElement element)
+    {
+        if (!IsOn)
+            return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var glide = visual.Compositor.CreateVector3KeyFrameAnimation();
+        glide.Target = "Offset";
+        glide.InsertExpressionKeyFrame(1, "this.FinalValue", Ease(visual.Compositor));
+        glide.Duration = TimeSpan.FromMilliseconds(260);
+        var moves = visual.Compositor.CreateImplicitAnimationCollection();
+        moves["Offset"] = glide;
+        visual.ImplicitAnimations = moves;
+    }
+
     /// <summary>Fades an element in when it is added to the window or becomes visible.</summary>
     public static void FadeIn(UIElement element) => ElementCompositionPreview.SetImplicitShowAnimation(element, IsOn ? Fade(element, 0, 1, 180) : null);
 

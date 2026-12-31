@@ -7,6 +7,8 @@ internal sealed partial class TelegramService
 {
     private const int OwnChannelPages = 5;
     private const int SimilarSources = 6;
+    private const int PerformerPages = 3;
+    private const int PerformerChannels = 4;
 
     public async Task<List<RadioChannel>> FindMusicChannelsAsync(IReadOnlySet<long> muted, CancellationToken cancellationToken)
     {
@@ -48,13 +50,59 @@ internal sealed partial class TelegramService
     }
 
     private static bool IsMusic(TelegramMediaItem item) =>
-        item.IsPlayable && Radio.IsSong(item.DurationSeconds) && Radio.HasPerformer(ChatModes.TrackText(item.Name, item.PerformerOrTitle).Performer);
+        item.IsPlayable && Radio.IsSong(item.DurationSeconds) && Radio.HasPerformer(PerformerOf(item));
+
+    private static string PerformerOf(TelegramMediaItem item) => ChatModes.TrackText(item.Name, item.PerformerOrTitle).Performer;
+
+    /// <summary>The latest songs of the user's channels and of a few new ones, to see who plays there.</summary>
+    public async Task<List<TelegramMediaItem>> FindSongsAsync(IReadOnlyList<RadioChannel> known, IReadOnlySet<long> muted, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        var ct = linked.Token;
+        var songs = new List<TelegramMediaItem>();
+        var offset = string.Empty;
+        for (var page = 0; page < PerformerPages; page++)
+        {
+            using var answer = JsonDocument.Parse(await SendTdlibAsync("searchMessages", Radio.BuildFindMusic(offset), ct).ConfigureAwait(false));
+            if (IsError(answer.RootElement, out _) || !answer.RootElement.TryGetProperty("messages", out var messages))
+                throw new InvalidOperationException(Tr("Не удалось найти каналы с музыкой."));
+            foreach (var message in messages.EnumerateArray())
+            {
+                if (TryParseMediaItem(message.GetProperty("chat_id").GetInt64(), string.Empty, message, message.GetProperty("content"), out var item) && IsMusic(item))
+                    songs.Add(item);
+            }
+            offset = Radio.ReadMusic(answer.RootElement).Next;
+            if (offset.Length == 0)
+                break;
+        }
+        foreach (var channel in known.Where(c => c is { IsOwn: false, HasNoMusic: false } && !muted.Contains(c.Id)).OrderByDescending(c => c.NewestId > 0).Take(PerformerChannels))
+        {
+            try
+            {
+                songs.AddRange((await SearchChatMediaAsync(channel.Id, 0, 0, MediaFilterKind.Audio, "", ct).ConfigureAwait(false)).Items.Where(IsMusic));
+            }
+            catch (InvalidOperationException)
+            {
+                // A closed channel: the others are enough.
+            }
+        }
+        return songs.Where(s => !muted.Contains(s.ChatId)).ToList();
+    }
 
     /// <summary>Some music from a random place of a channel.</summary>
+    /// <param name="performer">Whose songs to look for first; when there are none, any music is taken.</param>
     /// <returns>The channel with what has been learned about it, and its songs.</returns>
-    public async Task<(RadioChannel Channel, IReadOnlyList<TelegramMediaItem> Songs)> TakeMusicAsync(RadioChannel channel, Random random, CancellationToken ct)
+    public async Task<(RadioChannel Channel, IReadOnlyList<TelegramMediaItem> Songs)> TakeMusicAsync(RadioChannel channel, string? performer, Random random, CancellationToken ct)
     {
         IReadOnlyList<TelegramMediaItem> songs = [];
+        if (performer is not null)
+        {
+            var key = Radio.PerformerKey(performer);
+            songs = (await SearchChatMediaAsync(channel.Id, 0, 0, MediaFilterKind.Audio, performer, ct).ConfigureAwait(false)).Items
+                .Where(s => IsMusic(s) && Performers.IsBy(PerformerOf(s), key)).ToList();
+            if (songs.Count > 0)
+                return (channel, songs.OrderBy(_ => random.Next()).Take(4).ToList()); // A few: the radio is not about one performer.
+        }
         if (channel.NewestId > 0 && Radio.RandomStart(channel.NewestId, random) is > 0 and var start)
             songs = (await SearchChatMediaAsync(channel.Id, 0, start, MediaFilterKind.Audio, "", ct).ConfigureAwait(false)).Items;
         if (songs.Count == 0)

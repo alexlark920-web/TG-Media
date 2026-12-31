@@ -2703,6 +2703,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        OfferTaste();
         UpdateNavigationBar();
         if (_onSourcesChanged is not null)
             _onSourcesChanged();
