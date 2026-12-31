@@ -505,7 +505,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Chats whose name fits what is being typed, the archive included. They come from memory, so no Enter is needed.</summary>
-    private FrameworkElement BuildFoundChats(TextBox searchBox)
+    private FrameworkElement BuildFoundChats(TextBox searchBox, Button searchButton, CancellationToken ct)
     {
         const int most = 30;
         var title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
@@ -560,6 +560,64 @@ public sealed partial class MainWindow
             title.Text = found.Count > most ? Tr($"Чаты: {found.Count}, показаны первые {most}") : Tr($"Чаты: {found.Count}");
             host.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         };
+
+        // Only for a search that goes to Telegram anyway: typing alone sends nothing out.
+        async Task AddSponsoredAsync()
+        {
+            var query = searchBox.Text.Trim();
+            if (query.Length == 0 || _telegramService is not { IsOffline: false } service)
+                return;
+            List<(Ad Ad, TelegramChat Chat)> sponsored;
+            try
+            {
+                sponsored = await service.FindSponsoredChatsAsync(query, ct);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                return;
+            }
+            if (ct.IsCancellationRequested || searchBox.Text.Trim() != query)
+                return;
+            foreach (var old in row.Children.OfType<Grid>().ToList())
+                row.Children.Remove(old);
+            foreach (var (ad, chat) in sponsored)
+                row.Children.Add(Sponsored(new ShownAd(ad, null, null), chat));
+            if (sponsored.Count > 0 && host.Visibility == Visibility.Collapsed)
+                title.Text = Tr("Чаты");
+            host.Visibility = row.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        Grid Sponsored(ShownAd shown, TelegramChat chat)
+        {
+            var name = new TextBlock { Text = chat.Title, FontSize = 13, MaxWidth = 190, TextWrapping = TextWrapping.Wrap };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, new TextBlock { Text = shown.Ad.Label, FontSize = 12, Foreground = ThemeBrush("MutedBrush") } } };
+            var button = new Button
+            {
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { BuildAvatar(chat, 34), text } },
+                Padding = new Thickness(8, 6, 16, 6),
+                CornerRadius = new CornerRadius(24)
+            };
+            AutomationProperties.SetName(button, Tr($"Открыть рекламу «{chat.Title}»"));
+            button.Click += (_, _) => _ = OpenAdAsync(shown, false, false);
+            var item = new Grid { ColumnSpacing = 2, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } } };
+            item.Children.Add(button);
+            var menu = BuildAdMenu(shown, all =>
+            {
+                foreach (var other in row.Children.OfType<Grid>().Where(g => all || g == item).ToList())
+                    row.Children.Remove(other);
+            });
+            Grid.SetColumn(menu, 1);
+            item.Children.Add(menu);
+            WatchAd(shown, name);
+            return item;
+        }
+
+        searchBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+                _ = AddSponsoredAsync();
+        };
+        searchButton.Click += (_, _) => _ = AddSponsoredAsync();
         return host;
     }
 

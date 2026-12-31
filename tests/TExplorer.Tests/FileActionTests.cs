@@ -97,6 +97,15 @@ public sealed class FileActionTests
         await AssertEveryFieldKnown(client, "getMessage", TdlibMessageApi.BuildGetMessage(1, 2));
         await AssertEveryFieldKnown(client, "getMessages", TdlibMessageApi.BuildGetMessages(1, [2, 3]));
         await AssertEveryFieldKnown(client, "getMessageLink", MessageLinks.BuildGet(-100, 2));
+        await AssertEveryFieldKnown(client, "getChatSponsoredMessages", Ads.BuildGet(-100));
+        await AssertEveryFieldKnown(client, "getVideoMessageAdvertisements", Ads.BuildGetForVideo(-100, 2));
+        await AssertEveryFieldKnown(client, "getSearchSponsoredChats", Ads.BuildFind("queen"));
+        foreach (var source in Enum.GetValues<AdSource>())
+        {
+            var ad = new Ad(source, -100, 5, false, true, "", [], "", "", "", "");
+            foreach (var (method, request) in new[] { Ads.BuildView(ad), Ads.BuildClick(ad, true, false), Ads.BuildReport(ad, "YQ==") })
+                await AssertEveryFieldKnown(client, method, request);
+        }
         await AssertEveryFieldKnown(client, "optimizeStorage", CacheCleaning.BuildOptimizeStorage());
         await AssertEveryFieldKnown(client, "getUser", TdlibChatApi.BuildGetUser(5));
         await AssertEveryFieldKnown(client, "getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(-100, 5));

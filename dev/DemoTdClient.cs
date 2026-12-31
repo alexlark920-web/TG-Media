@@ -254,12 +254,44 @@ internal sealed class DemoTdClient : ITdClient
             (string?)r["input_message_content"]!["document"]?["document"]!["path"] ?? (string)r["input_message_content"]!["photo"]!["photo"]!["path"]!,
             (string)r["input_message_content"]!["@type"]! == "inputMessagePhoto"),
         "forwardMessages" => Forward((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, r["message_ids"]!.AsArray()),
+        "getChatSponsoredMessages" => new() { ["@type"] = "sponsoredMessages", ["messages_between"] = 5, ["messages"] = (long)r["chat_id"]! == ChannelId ? new JsonArray(Sponsored(-3, 376, 2), Sponsored(-1, 391, 5), Sponsored(-2, 0, -1)) : (long)r["chat_id"]! == BotId ? new JsonArray(Sponsored(-4, 0, 1)) : [] },
+        "getVideoMessageAdvertisements" => new()
+        {
+            ["@type"] = "videoMessageAdvertisements", ["start_delay"] = 1, ["between_delay"] = 3,
+            ["advertisements"] = new JsonArray(Enumerable.Range(1, 2).Select(n => (JsonNode)new JsonObject
+            {
+                ["unique_id"] = n, ["title"] = $"Пример рекламы {n}", ["text"] = "Выдуманный текст рекламы поверх видео.", ["min_display_duration"] = 3, ["max_display_duration"] = 20, ["can_be_reported"] = true,
+                ["sponsor"] = new JsonObject { ["url"] = "https://example.com/", ["info"] = "ООО «Пример»" }
+            }).ToArray())
+        },
+        "getSearchSponsoredChats" => new() { ["@type"] = "sponsoredChats", ["chats"] = new JsonArray(new JsonObject { ["unique_id"] = 9, ["chat_id"] = -1010, ["sponsor_info"] = "ООО «Пример»" }) },
+        "viewMessages" or "clickChatSponsoredMessage" or "viewVideoMessageAdvertisement" or "clickVideoMessageAdvertisement" or "viewSponsoredChat" or "openSponsoredChat" => NoteAd(method, r),
+        "reportChatSponsoredMessage" or "reportVideoMessageAdvertisement" or "reportSponsoredChat" => (string)r["option_id"]! == ""
+            ? new() { ["@type"] = "reportSponsoredResultOptionRequired", ["title"] = "Что не так с рекламой?", ["options"] = new JsonArray(new JsonObject { ["id"] = "MQ==", ["text"] = "Обман" }, new JsonObject { ["id"] = "Mg==", ["text"] = "Скрыть рекламу" }) }
+            : new() { ["@type"] = (string)r["option_id"]! == "MQ==" ? "reportSponsoredResultOk" : "reportSponsoredResultPremiumRequired" },
         "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
         "getMessageProperties" => Properties((long)r["chat_id"]!, (long)r["message_id"]!),
         "downloadFile" when (int)r["file_id"]! is > 300 and < 50_000 && !_downloaded.Contains((int)r["file_id"]!) => DownloadSlowly((int)r["file_id"]!),
         "cancelDownloadFile" => CancelDownload((int)r["file_id"]!),
         "downloadFile" or "getFile" => Download((int)r["file_id"]!),
         _ => Error(400, "Not available in the demo")
+    };
+
+    // What the app tells Telegram about advertisements, for a look from outside.
+    private JsonObject NoteAd(string method, JsonObject request)
+    {
+        System.IO.File.AppendAllText(Path.Combine(_files, "ads.txt"), $"{method} {request.ToJsonString()}\n");
+        return new() { ["@type"] = "ok" };
+    }
+
+    private JsonObject Sponsored(long id, int picture, int color) => new()
+    {
+        ["message_id"] = id, ["title"] = $"Пример рекламы {-id}", ["button_text"] = "Перейти на сайт", ["accent_color_id"] = color, ["can_be_reported"] = true, ["is_recommended"] = id == -2,
+        ["additional_info"] = "Выдуманная реклама для проверки программы.",
+        ["sponsor"] = new JsonObject { ["url"] = id == -2 ? "https://t.me/example" : "https://example.com/", ["info"] = "ООО «Пример»", ["photo"] = id == -3 ? Message(ChannelId, 393, "")["content"]!["photo"]!.DeepClone() : null },
+        ["content"] = picture == 0
+            ? new JsonObject { ["@type"] = "messageText", ["text"] = new JsonObject { ["text"] = "Здесь стоит текст рекламы, который оплатил рекламодатель. Он бывает и таким длинным, что в низкой полоске под файлами не помещается в две строки, поэтому его можно раскрыть целиком и прочитать до конца, не покидая списка." } }
+            : new JsonObject(Message(ChannelId, picture, "clip.mp4")["content"]!.AsObject().Where(p => p.Key != "caption").Select(p => new KeyValuePair<string, JsonNode?>(p.Key, p.Value?.DeepClone()))) { ["caption"] = new JsonObject { ["text"] = "Короткий текст рекламы с картинкой." } }
     };
 
     private JsonObject Storage(long? _ = null) => new()

@@ -51,6 +51,7 @@ public sealed partial class MainWindow
             ForgetRadio();
             SavedPlayback.Forget(PlaybackPath);
             Loudness.Forget();
+            _areAdsHidden = false; // That was a choice of the account.
             ForgetMyAudio();
             var message = Tr("Вы вышли из аккаунта.");
             if (outcome == SignOutResult.Done)

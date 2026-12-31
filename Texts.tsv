@@ -772,15 +772,34 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Не удалось открыть сообщение: Telegram не дал на него ссылку.	Could not open the message: Telegram gave no link to it.	Не вдалося відкрити повідомлення: Telegram не дав на нього посилання.
 Повторы	Duplicates	Повтори
 Отметить лишние	Mark the extra ones	Позначити зайві
-В каждой группе останется одна копия: самая большая, а среди равных самая старая	One copy stays in every group: the largest, among equal ones the oldest	У кожній групі залишиться одна копія: найбільша, а серед рівних найстаріша
+В каждой группе останется одна копия: самая большая, а среди равных самая старая	One copy is kept in each group: the largest one, or the oldest if sizes are equal	У кожній групі залишиться одна копія: найбільша, а серед рівних найстаріша
 Копий: {0} · лишнее {1}	Copies: {0} · {1} extra	Копій: {0} · зайве {1}
 Среди загруженного повторов нет.	No duplicates in what is loaded.	Серед завантаженого повторів немає.
 Повторов не нашлось.	No duplicates found.	Повторів не знайшлося.
 Проверено файлов: {0}	Files checked: {0}	Перевірено файлів: {0}
 Групп: {0} · лишних файлов: {1} · {2}	Groups: {0} · extra files: {1} · {2}	Груп: {0} · зайвих файлів: {1} · {2}
- · проверен не весь чат	 · not the whole chat is checked	 · перевірено не весь чат
+ · проверен не весь чат	 · only part of the chat was checked	 · перевірено не весь чат
 Ищем повторы, проверено файлов: 	Looking for duplicates, files checked: 	Шукаємо повтори, перевірено файлів: 
 Мини-плеер поверх окон	Mini player on top	Мініплеєр поверх вікон
 Вернуться в окно программы	Back to the program window	Повернутися до вікна програми
 Ровная громкость	Even volume	Рівна гучність
 Треки из разных каналов звучат одинаково громко: слишком громкие становятся тише. Для этого следующий трек скачивается заранее.	Tracks from different channels sound equally loud: those that are too loud become quieter. For this the next track is downloaded in advance.	Треки з різних каналів звучать однаково гучно: надто гучні стають тихішими. Для цього наступний трек завантажується заздалегідь.
+Рекомендация	Recommended	Рекомендація
+Реклама	Sponsored	Реклама
+Картинка рекламы	Picture of the advertisement	Зображення реклами
+Показать целиком	Show all	Показати повністю
+Ещё о рекламе	More about the advertisement	Більше про рекламу
+О рекламодателе	About the sponsor	Про рекламодавця
+Пожаловаться…	Report…	Поскаржитися…
+Пожаловаться	Report	Поскаржитися
+Жалоба на рекламу	Advertisement report	Скарга на рекламу
+У этой рекламы нет ссылки, которую можно открыть.	This advertisement has no link that can be opened.	Ця реклама не має посилання, яке можна відкрити.
+Открыть ссылку?	Open the link?	Відкрити посилання?
+Спасибо, жалоба отправлена в Telegram.	Thank you, the report has been sent to Telegram.	Дякуємо, скаргу надіслано до Telegram.
+Telegram больше не будет показывать вам рекламу.	Telegram will not show you advertisements any more.	Telegram більше не показуватиме вам рекламу.
+Скрыть рекламу можно только с подпиской Telegram Premium.	Advertisements can be hidden only with a Telegram Premium subscription.	Приховати рекламу можна лише з підпискою Telegram Premium.
+Telegram не принял жалобу: реклама устарела.	Telegram did not accept the report: the advertisement is out of date.	Telegram не прийняв скаргу: реклама застаріла.
+Не удалось отправить жалобу. Попробуйте позже.	Could not send the report. Try again later.	Не вдалося надіслати скаргу. Спробуйте пізніше.
+Скрыть	Hide	Приховати
+Скрыть через {0}	Hide in {0}	Приховати через {0}
+Открыть рекламу «{0}»	Open the advertisement “{0}”	Відкрити рекламу «{0}»

@@ -1113,7 +1113,7 @@ public sealed partial class MainWindow : Window
             filters.Children.Add(sendBtn);
         AddRow(toolbar, GridLength.Auto);
         if (isGlobalSearch)
-            AddRow(BuildFoundChats(searchBox), GridLength.Auto);
+            AddRow(BuildFoundChats(searchBox, searchBtn, ct), GridLength.Auto);
         _searchBox = searchBox;
 
         // 2. Column headers, file list and empty state
@@ -1149,6 +1149,9 @@ public sealed partial class MainWindow : Window
                 (loadingBar.IsIndeterminate, loadingBar.Visibility) = (true, Visibility.Visible);
         };
         AddRow(listHost, new GridLength(1, GridUnitType.Star));
+        // Files, pictures and music have no posts, so an advertisement of the channel stands under them.
+        var adHost = new Border { Margin = new Thickness(0, 4, 0, 10), Visibility = Visibility.Collapsed };
+        AddRow(adHost, GridLength.Auto);
 
         // 3. Status bar. Its height is constant, so selecting a file never moves the list under the pointer.
         var statusBar = new Grid { Height = 40, ColumnSpacing = 12, BorderBrush = ThemeBrush("BorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0) };
@@ -1984,6 +1987,7 @@ public sealed partial class MainWindow : Window
             var isFeed = chatMode == ChatMode.Feed;
             sortBox.Visibility = isFeed ? Visibility.Collapsed : Visibility.Visible;
             fileList.Visibility = sortBox.Visibility;
+            ShowAdBar();
             if (feed is not null)
                 feed.View.Visibility = isFeed ? Visibility.Visible : Visibility.Collapsed;
             if (chat is not null)
@@ -1997,6 +2001,23 @@ public sealed partial class MainWindow : Window
             fileList.SetItems([]);
             _onOfflineChanged?.Invoke();
             fileList.SetAppearance(CurrentAppearance());
+        }
+
+        void ShowAdBar() => adHost.Visibility = adHost.Child is not null && chatMode != ChatMode.Feed ? Visibility.Visible : Visibility.Collapsed;
+
+        async Task AddAdsAsync()
+        {
+            var (ads, between) = await LoadAdsAsync(chat!, ct);
+            if (ct.IsCancellationRequested || ads.Count == 0)
+                return;
+            void Fill(List<ShownAd> left)
+            {
+                Action<bool> Without(ShownAd ad) => all => Fill(all ? [] : left.Where(a => a != ad).ToList());
+                feed!.SetAds(left, between, Without);
+                adHost.Child = left.Count == 0 ? null : BuildAd(left[0], isBar: true, Without(left[0]), ct);
+                ShowAdBar();
+            }
+            Fill(ads);
         }
 
         void Zoom(int direction)
@@ -2116,6 +2137,8 @@ public sealed partial class MainWindow : Window
         // Left before it was shown again: the old view is still the one to come back to.
         _capturePage = () => restore ?? (chatMode == ChatMode.Feed ? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, 0, feed!.Count, feed.Top) : null) ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey);
 
+        if (HasAds(chat) && topic is null)
+            _ = AddAdsAsync();
         if (!isGlobalSearch || restore is { WasSearched: true })
             await FetchNextPageAsync(reset: true);
         else

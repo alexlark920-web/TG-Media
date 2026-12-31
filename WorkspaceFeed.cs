@@ -52,6 +52,10 @@ public sealed partial class MainWindow
         private readonly ItemsRepeater _list = new() { Layout = new StackLayout { Spacing = 12 }, MaxWidth = FeedWidth, Margin = new Thickness(0, 4, 0, 16) };
         private readonly List<WeakReference<Button>> _tracks = []; // Tag: marks the row when its track plays. Posts come and go while scrolling.
         private ScrollViewer? _view;
+        private List<ShownAd> _ads = [];
+        private Dictionary<long, Ad> _places = []; // By the post an advertisement stands before.
+        private int _between;
+        private Func<ShownAd, Action<bool>>? _removed;
 
         public event Action? NearBottom;
 
@@ -67,7 +71,7 @@ public sealed partial class MainWindow
             {
                 if (_view is not null)
                     return _view;
-                _list.ItemTemplate = new DelegateElementFactory(() => new Border(), (element, post) => ((Border)element).Child = BuildPost((FeedPost<TelegramMediaItem>)post));
+                _list.ItemTemplate = new DelegateElementFactory(() => new Border(), (element, post) => ((Border)element).Child = BuildWithAd((FeedPost<TelegramMediaItem>)post));
                 _list.ItemsSource = _posts;
                 _view = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = true, Visibility = Visibility.Collapsed };
                 AutomationProperties.SetName(_view, Tr("Лента"));
@@ -114,6 +118,33 @@ public sealed partial class MainWindow
             Update();
         }
 
+        /// <param name="removed">What to do when the user has reported one.</param>
+        public void SetAds(List<ShownAd> ads, int between, Func<ShownAd, Action<bool>> removed)
+        {
+            (_ads, _between, _removed) = (ads, between, removed);
+            PlaceAds();
+        }
+
+        private void PlaceAds()
+        {
+            var places = Ads.Place(_posts.Select(p => p.Id).ToList(), _ads.Select(a => a.Ad).ToList(), _between);
+            var changed = places.Keys.Concat(_places.Keys).Where(id => places.GetValueOrDefault(id) != _places.GetValueOrDefault(id)).ToHashSet();
+            _places = places;
+            for (var i = 0; i < _posts.Count && changed.Count > 0; i++)
+            {
+                if (changed.Remove(_posts[i].Id))
+                    _posts[i] = _posts[i]; // Built anew.
+            }
+        }
+
+        private FrameworkElement BuildWithAd(FeedPost<TelegramMediaItem> post)
+        {
+            var card = BuildPost(post);
+            if (!_places.TryGetValue(post.Id, out var ad) || _ads.Find(a => a.Ad == ad) is not { } shown)
+                return card;
+            return new StackPanel { Spacing = 12, Children = { window.BuildAd(shown, isBar: false, _removed!(shown), ct), card } };
+        }
+
         // Only the posts that have changed are replaced, so that the page does not jump.
         private void Update()
         {
@@ -131,6 +162,7 @@ public sealed partial class MainWindow
                 else if (!_posts[i].Files.SequenceEqual(posts[i].Files))
                     _posts[i] = posts[i];
             }
+            PlaceAds();
         }
 
         /// <summary>The first visible post and how far it is scrolled past the edge.</summary>
@@ -193,7 +225,7 @@ public sealed partial class MainWindow
             foreach (var file in post.Files.Except(pictures))
                 body.Children.Add(BuildFile(file));
             if (post.Text.Count > 0)
-                body.Children.Add(BuildText(post.Text));
+                body.Children.Add(window.BuildPostText(post.Text));
             if (post.Note.Length > 0)
                 body.Children.Add(new TextBlock { Text = post.Note, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = window.ThemeBrush("MutedBrush"), IsTextSelectionEnabled = true });
 
@@ -201,53 +233,6 @@ public sealed partial class MainWindow
             card.Padding = new Thickness(18, 14, 18, 16);
             card.Child = body;
             return card;
-        }
-
-        private TextBlock BuildText(IReadOnlyList<FeedRun> runs)
-        {
-            var block = new TextBlock { FontSize = 14, LineHeight = 21, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-            Run Plain(FeedRun part)
-            {
-                var run = new Run { Text = part.Text };
-                if (part.Style.HasFlag(FeedStyle.Bold))
-                    run.FontWeight = FontWeights.SemiBold;
-                if (part.Style.HasFlag(FeedStyle.Italic) || part.Style.HasFlag(FeedStyle.Quote))
-                    run.FontStyle = FontStyle.Italic;
-                if (part.Style.HasFlag(FeedStyle.Code))
-                    run.FontFamily = new FontFamily("Consolas");
-                if (part.Style.HasFlag(FeedStyle.Quote))
-                    run.Foreground = window.ThemeBrush("MutedBrush");
-                run.TextDecorations = (part.Style.HasFlag(FeedStyle.Underline) ? TextDecorations.Underline : TextDecorations.None) |
-                                      (part.Style.HasFlag(FeedStyle.Strikethrough) ? TextDecorations.Strikethrough : TextDecorations.None);
-                return run;
-            }
-            foreach (var part in runs)
-            {
-                if (part.Style.HasFlag(FeedStyle.Hidden))
-                {
-                    var cover = new Hyperlink { UnderlineStyle = UnderlineStyle.None, Foreground = window.ThemeBrush("AccentBrush") };
-                    cover.Inlines.Add(new Run { Text = Tr("[скрытый текст]") });
-                    cover.Click += (_, _) =>
-                    {
-                        var at = block.Inlines.IndexOf(cover);
-                        block.Inlines.RemoveAt(at);
-                        block.Inlines.Insert(at, Plain(part));
-                    };
-                    block.Inlines.Add(cover);
-                }
-                else if (part.Url is not null)
-                {
-                    var link = new Hyperlink { NavigateUri = new Uri(part.Url), Foreground = window.ThemeBrush("AccentBrush"), UnderlineStyle = UnderlineStyle.None };
-                    link.Inlines.Add(Plain(part));
-                    ToolTipService.SetToolTip(link, part.Url); // The words may promise another address.
-                    block.Inlines.Add(link);
-                }
-                else
-                {
-                    block.Inlines.Add(Plain(part));
-                }
-            }
-            return block;
         }
 
         private Button Clickable(TelegramMediaItem item, UIElement content, string name)
@@ -374,6 +359,58 @@ public sealed partial class MainWindow
             track.Children.Add(mine);
             return track;
         }
+    }
+
+    /// <param name="onLink">Handles the links instead of the browser.</param>
+    private TextBlock BuildPostText(IReadOnlyList<FeedRun> runs, Action<string>? onLink = null)
+    {
+        var block = new TextBlock { FontSize = 14, LineHeight = 21, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        Run Plain(FeedRun part)
+        {
+            var run = new Run { Text = part.Text };
+            if (part.Style.HasFlag(FeedStyle.Bold))
+                run.FontWeight = FontWeights.SemiBold;
+            if (part.Style.HasFlag(FeedStyle.Italic) || part.Style.HasFlag(FeedStyle.Quote))
+                run.FontStyle = FontStyle.Italic;
+            if (part.Style.HasFlag(FeedStyle.Code))
+                run.FontFamily = new FontFamily("Consolas");
+            if (part.Style.HasFlag(FeedStyle.Quote))
+                run.Foreground = ThemeBrush("MutedBrush");
+            run.TextDecorations = (part.Style.HasFlag(FeedStyle.Underline) ? TextDecorations.Underline : TextDecorations.None) |
+                                  (part.Style.HasFlag(FeedStyle.Strikethrough) ? TextDecorations.Strikethrough : TextDecorations.None);
+            return run;
+        }
+        foreach (var part in runs)
+        {
+            if (part.Style.HasFlag(FeedStyle.Hidden))
+            {
+                var cover = new Hyperlink { UnderlineStyle = UnderlineStyle.None, Foreground = ThemeBrush("AccentBrush") };
+                cover.Inlines.Add(new Run { Text = Tr("[скрытый текст]") });
+                cover.Click += (_, _) =>
+                {
+                    var at = block.Inlines.IndexOf(cover);
+                    block.Inlines.RemoveAt(at);
+                    block.Inlines.Insert(at, Plain(part));
+                };
+                block.Inlines.Add(cover);
+            }
+            else if (part.Url is not null)
+            {
+                var link = new Hyperlink { Foreground = ThemeBrush("AccentBrush"), UnderlineStyle = UnderlineStyle.None };
+                if (onLink is null)
+                    link.NavigateUri = new Uri(part.Url);
+                else
+                    link.Click += (_, _) => onLink(part.Url);
+                link.Inlines.Add(Plain(part));
+                ToolTipService.SetToolTip(link, part.Url); // The words may promise another address.
+                block.Inlines.Add(link);
+            }
+            else
+            {
+                block.Inlines.Add(Plain(part));
+            }
+        }
+        return block;
     }
 
     // ---- The order of the view modes

@@ -264,11 +264,17 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Mini player above other windows (`WorkspaceMiniPlayer.cs`, player menu): the main window is minimized meanwhile; the arrow, Esc, Alt+F4 or the taskbar button lead back. Seen in the demo; dragging with a real mouse and two monitors are not checked.
 - Even volume (`Loudness.cs`, `AudioFile.cs`, `WorkspaceLoudness.cs`, switch in "Музыка", on by default): a track is measured by ITU-R BS.1770 once its file is complete (the first 10 minutes), the player then goes to -14 LUFS smoothly. The player cannot amplify above full volume, so quiet tracks rise only as far as the user's volume leaves room. The next track is downloaded and measured in advance (up to 60 MB). Results: `loudness.json`. Tests: the EBU tones, WAV, MP3, M4A, FLAC. OGG and Opus are not checked; what Windows cannot read plays at the usual level. Not listened to on real music.
 
-### Queue: official sponsored messages (asked for on 01.01.2027, not started)
-- Why: clause 3.3 of https://core.telegram.org/api/terms obliges every client that shows channels to support official sponsored messages and not to interfere with them. After a notice there are 10 days to fix it, then API access ends (4.1, 4.2). TG-Media has no support for them. Suggested: before other new features.
-- Rules: https://core.telegram.org/api/sponsored-messages. Ask each time a channel or a chat with a bot is opened, keep the answer for 5 minutes; in a channel the ad stands after the last post; report a view once the whole text is on screen, and clicks; "Sponsor info" and reporting in the menu; ads over fullscreen channel video and in search have rules of their own. No exemption for Premium is stated there.
-- TDLib 1.8.71 contains the names `getChatSponsoredMessages`, `clickChatSponsoredMessage`, `reportChatSponsoredMessage`, `viewSponsoredMessage`; the signatures are not checked yet. Test channel: https://t.me/SecretAdTestChannel.
-- To decide with the user: where the ad stands in the modes files, gallery and playlist, which have no posts, and on the radio, which plays channels without opening them.
+### Official sponsored messages (01.01.2027)
+- Why: clause 3.3 of https://core.telegram.org/api/terms obliges every client that shows channels to support them and not to interfere. Rules: https://core.telegram.org/api/sponsored-messages. So there is no switch and no close button; an ad goes away only after the user's own report.
+- `Ads.cs` (reading, requests, placement, timing of ads over a video, tests in `AdTests.cs`), `TelegramAds.cs` (TDLib), `WorkspaceAds.cs` (screens). All requests are checked against the bundled TDLib 1.8.71.
+- Where: in a channel's feed above the newest post (newest is first here) and then every `messages_between` posts; in files, gallery and playlist, and in chats with bots, as a low bar under the list; in search as a labelled chat, only after Enter; over a video of a channel as a small box that can be hidden after the minimum time.
+- A view is reported once the whole text is on screen (`messageSourceChatHistory` is required: TDLib drops views from other sources). Links ask first, except Telegram's own hosts.
+- Radio plays channels without opening them, the rules do not mention that: no ads there.
+- Trap: `AttachMediaStreamAsync` calls `StopMedia`, which clears `_activeMediaElement`; compare `element.MediaPlayer` with `_mediaPlayer` instead.
+- Seen in the demo with made-up ads: feed, bar, bot, search, video, views, clicks, question before a link, sponsor info, report. Seen twice in one launch and not reproduced in three later ones: opening a video hid the player bar but no viewer appeared, cause unknown. Not verified: the user's account and real ads. Test channel that always has one: https://t.me/SecretAdTestChannel (the user has to join it themself).
+
+### Queue: a lighter sidebar (asked for on 01.01.2027, layout to be chosen by the user)
+- The same chat stands in its Telegram folder(s), in its section by type and on the page "Обзор", which repeats all sections. Every copy is highlighted.
 
 ## 1. Verified Codebase Snapshot
 

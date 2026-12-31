@@ -425,6 +425,8 @@ public sealed partial class MainWindow
                 mpe.SetMediaPlayer(_mediaPlayer);
             else
                 _ = AttachMediaStreamAsync(item, mpe, streamBadgeText, null, streamErrorHint, localCts.Token);
+            if (_adInViewer?.Media?.Key != item.Key)
+                _ = ShowVideoAdsAsync(item, mpe, localCts.Token);
         }
         else if (isAudio && _telegramService is not null)
         {
@@ -781,7 +783,13 @@ public sealed partial class MainWindow
             Height = 34,
             Style = AccentButtonStyle
         };
-        openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, quickStatus);
+        if (_adInViewer is { } ad && ad.Media?.Key == item.Key)
+        {
+            openBtn.Content = ad.Ad.ButtonText.Length > 0 ? ad.Ad.ButtonText : Tr("Открыть");
+            openBtn.Click += (_, _) => _ = OpenAdAsync(ad, isMedia: true, isFullscreen: true);
+        }
+        else
+            openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, quickStatus);
         actionBtns.Children.Add(quickStatus);
         actionBtns.Children.Add(saveBtn);
         actionBtns.Children.Add(openBtn);
