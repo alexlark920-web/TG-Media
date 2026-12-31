@@ -2,12 +2,14 @@ using System.Globalization;
 
 namespace TExplorer;
 
-/// <summary>What a chat is used as: a folder with files, a photo album or a music playlist.</summary>
+/// <summary>What a chat is used as: a folder with files, a photo album, a music playlist or a feed of posts.
+/// The numbers are kept in the preferences.</summary>
 internal enum ChatMode
 {
     Files,
     Gallery,
-    Playlist
+    Playlist,
+    Feed
 }
 
 /// <summary>A titled part of a list. It lasts until the next one starts.</summary>
@@ -15,7 +17,22 @@ internal sealed record FileSection(int Start, string Title);
 
 internal static class ChatModes
 {
-    private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+    public static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+
+    /// <param name="saved">May be old or damaged: unknown modes are dropped, missing ones are added at the end.</param>
+    public static List<ChatMode> Order(IEnumerable<int>? saved) =>
+        (saved ?? []).Select(m => (ChatMode)m).Where(Enum.IsDefined).Concat(Enum.GetValues<ChatMode>()).Distinct().ToList();
+
+    public static List<ChatMode> Move(IReadOnlyList<ChatMode> order, ChatMode mode, int to)
+    {
+        var moved = order.Where(m => m != mode).ToList();
+        moved.Insert(Math.Clamp(to, 0, moved.Count), mode);
+        return moved;
+    }
+
+    /// <summary>The mode chosen for this chat, otherwise the first one.</summary>
+    public static ChatMode Of(IReadOnlyDictionary<string, int> chosen, string? chat, IReadOnlyList<ChatMode> order) =>
+        chat is null ? ChatMode.Files : chosen.TryGetValue(chat, out var mode) && Enum.IsDefined((ChatMode)mode) ? (ChatMode)mode : order[0];
 
     /// <summary>Splits files that are already sorted by date into months.</summary>
     public static List<FileSection> Months(IReadOnlyList<DateTime> dates)

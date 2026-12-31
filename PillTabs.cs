@@ -58,6 +58,11 @@ internal sealed partial class PillTabs : Grid
             };
             AutomationProperties.SetName(button, name);
             button.Click += (_, _) => Select(index);
+            button.ContextRequested += (_, e) =>
+            {
+                MenuRequested?.Invoke(index, button);
+                e.Handled = MenuRequested is not null;
+            };
             _buttons.Add(button);
             _row.Children.Add(button);
         }
@@ -65,6 +70,7 @@ internal sealed partial class PillTabs : Grid
     }
 
     public event Action<int>? SelectionChanged;
+    public event Action<int, FrameworkElement>? MenuRequested;
 
     private void Select(int index)
     {

@@ -229,7 +229,7 @@ internal sealed class DemoTdClient : ITdClient
         "getStorageStatisticsFast" => new() { ["@type"] = "storageStatisticsFast", ["files_size"] = _storage },
         "getStorageStatistics" => Storage(),
         "optimizeStorage" => Storage(_storage = 40L << 20),
-        "getUser" => new() { ["@type"] = "user", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! is BotId or MusicBotId ? "userTypeBot" : "userTypeRegular", ["is_inline"] = (long)r["user_id"]! == MusicBotId } },
+        "getUser" => new() { ["@type"] = "user", ["first_name"] = "Анна", ["last_name"] = "Смирнова", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! is BotId or MusicBotId ? "userTypeBot" : "userTypeRegular", ["is_inline"] = (long)r["user_id"]! == MusicBotId } },
         "getSupergroup" => new()
         {
             ["@type"] = "supergroup",
@@ -370,15 +370,59 @@ internal sealed class DemoTdClient : ITdClient
             content["audio"]!["file_name"] = "placeholder.mp3";
             content["caption"] = new JsonObject { ["text"] = reason };
         }
+        // The channel is a feed with real posts: 30-34 and 21-22 are albums, some messages have no file at all.
+        var isPost = chatId == ChannelId && id < 100_000;
+        var post = isPost ? id % 40 : -1;
+        if (post is >= 30 and <= 34 or 21 or 22)
+        {
+            var (w, h) = (id % 3) switch { 0 => (800, 1200), 1 => (1280, 800), _ => (1000, 1000) };
+            content = new() { ["@type"] = "messagePhoto", ["photo"] = new JsonObject { ["sizes"] = new JsonArray(new JsonObject { ["photo"] = File(50_000 + fileId), ["width"] = w, ["height"] = h }) } };
+            content["caption"] = Formatted(post is 30 or 21 ? "Пять кадров со вчерашней съёмки. Полные размеры лежат в архиве." : "");
+        }
+        else if (post == 39)
+        {
+            var text = "Новый макет главной\n\nПоменяли сетку и **отступы**, старый вариант ~~не удаляем~~. Подробности на странице проекта и на example.com/notes.\n\nОтвет к задачке: ||сорок два||.";
+            content = new() { ["@type"] = "messageText", ["text"] = Formatted(text) };
+        }
+        else if (post == 36)
+            content = new() { ["@type"] = "messagePoll", ["poll"] = new JsonObject { ["question"] = Formatted("Какой вариант берём?"), ["options"] = new JsonArray(new JsonObject { ["text"] = Formatted("Светлый"), ["vote_percentage"] = 64 }, new JsonObject { ["text"] = Formatted("Тёмный"), ["vote_percentage"] = 36 }) } };
+        else if (post == 35)
+            content = new() { ["@type"] = "messageChatJoinByLink" };
         return new()
         {
             ["@type"] = "message",
+            ["is_channel_post"] = chatId is ChannelId or NewsId,
+            ["is_outgoing"] = id % 3 == 0 && chatId is not (ChannelId or NewsId),
+            ["sender_id"] = new JsonObject { ["@type"] = "messageSenderUser", ["user_id"] = PersonId },
+            ["media_album_id"] = post is >= 30 and <= 34 ? $"{id - post + 30}" : post is 21 or 22 ? $"{id - post + 21}" : "0",
+            ["forward_info"] = post == 38 ? new JsonObject { ["origin"] = new JsonObject { ["@type"] = "messageOriginChannel", ["chat_id"] = NewsId } } : null,
             ["id"] = id,
             ["chat_id"] = chatId,
             ["date"] = id > 100_000 ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 1_790_000_000 + id * 7_200,
             ["topic_id"] = chatId == ForumId ? new JsonObject { ["@type"] = "messageTopicForum", ["forum_topic_id"] = TopicOf(id) } : null,
             ["content"] = content
         };
+    }
+
+    // **bold**, ~~crossed out~~, ||hidden|| and two links.
+    private static JsonObject Formatted(string marked)
+    {
+        var entities = new JsonArray();
+        var text = marked;
+        foreach (var (mark, type) in new[] { ("**", "Bold"), ("~~", "Strikethrough"), ("||", "Spoiler") })
+        {
+            var from = text.IndexOf(mark, StringComparison.Ordinal);
+            if (from < 0)
+                continue;
+            var to = text.IndexOf(mark, from + 2, StringComparison.Ordinal);
+            text = text.Remove(to, 2).Remove(from, 2);
+            entities.Add(new JsonObject { ["offset"] = from, ["length"] = to - from - 2, ["type"] = new JsonObject { ["@type"] = "textEntityType" + type } });
+        }
+        if (text.IndexOf("странице проекта", StringComparison.Ordinal) is > 0 and var page)
+            entities.Add(new JsonObject { ["offset"] = page, ["length"] = 16, ["type"] = new JsonObject { ["@type"] = "textEntityTypeTextUrl", ["url"] = "https://example.com/project" } });
+        if (text.IndexOf("example.com/notes", StringComparison.Ordinal) is > 0 and var link)
+            entities.Add(new JsonObject { ["offset"] = link, ["length"] = 17, ["type"] = new JsonObject { ["@type"] = "textEntityTypeUrl" } });
+        return new() { ["text"] = text, ["entities"] = entities };
     }
 
     private JsonObject File(int id)

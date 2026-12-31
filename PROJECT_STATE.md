@@ -183,7 +183,12 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - YouTube tracks are fragmented MP4. While such a file is still downloading, Windows fails with `SourceNotSupported` if a read returns less than asked, so the stream waits for the whole range (`StreamWindow`).
 - So a stub is shown with its reason and is neither played nor downloaded. The order of the results: the song itself before other versions, then the chance to load, which the app learns per service and quality (`BotRecords` in the preferences, fading by half a day by day). `dev\BotProbe.cs` logs raw answers (`TEXPLORER_BOT_PROBE`, Debug only).
 
-Queue, agreed with the user: (1) more bots with priorities, results in one list; measure on the user's own list of tracks; (2) a feed view for channels; (3) changing the order of the view modes, the first one being the default; (4) creating private channels from the app, each with its mode (playlist, album, cloud folder), only after a confirmation; ask whether "по скриптам" means a batch from a list; (5) English and Ukrainian interface, chosen in the settings.
+Queue, agreed with the user: (1) creating private channels from the app, each with its mode (playlist, album, cloud folder), only after a confirmation; ask whether "по скриптам" means a batch from a list; (2) more bots with priorities, results in one list; measure on the user's own list of tracks; (3) English and Ukrainian interface, chosen in the settings; (4) the recommended newsfeed of Telegram, see below.
+
+### Feed and order of modes (31.12.2026)
+- Fourth mode of a chat, "Лента": posts with formatted text, links (web addresses only), albums in even rows, files, polls. `Feed.cs` (no WinUI) groups messages and arranges pictures, `TelegramFeed.cs` loads, `WorkspaceFeed.cs` shows. Newest first; older posts load while scrolling; Back returns to the same post. Service messages are left out. The feed needs a connection.
+- The order of modes is kept in `ModeOrder`; the first one is for chats without a choice of their own. It is changed in the settings or by a right click on a tab.
+- Newsfeed of Telegram in TDLib 1.8.71: `getNewsfeed`, `getRecommendedNewsfeed`, `searchRecommendedNewsfeed`, interests, hidden channels. Only if the option `is_newsfeed_available`; with `need_premium_for_newsfeed` only for Premium. Never work around it.
 
 ## 1. Verified Codebase Snapshot
 

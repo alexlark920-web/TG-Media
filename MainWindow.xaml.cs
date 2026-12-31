@@ -75,6 +75,7 @@ public sealed partial class MainWindow : Window
     private int _sortIndex;
     private ExplorerViewMode _viewMode;
     private Dictionary<string, int> _chatModes = [];
+    private List<ChatMode> _modeOrder = ChatModes.Order(null);
     private int _gallerySize = 1;
     private Action<int>? _onZoom;
 
@@ -122,6 +123,7 @@ public sealed partial class MainWindow : Window
             ? (ExplorerViewMode)viewPrefs.ViewModeIndex
             : ExplorerViewMode.Table;
         _chatModes = viewPrefs.ChatModes ?? [];
+        _modeOrder = ChatModes.Order(viewPrefs.ModeOrder);
         _foldedSections = [.. viewPrefs.FoldedSections ?? []];
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
@@ -949,29 +951,21 @@ public sealed partial class MainWindow : Window
 
         // 0. What the chat is used as: files, photos or music
         var modeKey = chat is null ? null : ModeKey(chat, topic);
-        var chatMode = modeKey is not null && _chatModes.TryGetValue(modeKey, out var savedMode) && Enum.IsDefined((ChatMode)savedMode)
-            ? (ChatMode)savedMode
-            : ChatMode.Files;
-        PillTabs? modeTabs = null; // In the order of ChatMode.
+        var chatMode = ChatModes.Of(_chatModes, modeKey, _modeOrder);
+        var modeTabs = new ContentControl();
         var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var addHost = new StackPanel { Orientation = Orientation.Horizontal };
         var offlineHost = new StackPanel();
         _onOfflineChanged = null;
         if (chat is not null)
         {
-            modeTabs = new PillTabs(
-            [
-                (IconLabel("\uE8B7", "Файлы"), "Режим: Файлы"),
-                (IconLabel("\uE91B", "Галерея"), "Режим: Галерея"),
-                (IconLabel("\uE8D6", "Плейлист"), "Режим: Плейлист")
-            ], (int)chatMode, ThemeBrush);
             var modeRow = new Grid();
             modeRow.Children.Add(modeTabs);
             modeRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { offlineHost, listenButtons, addHost } });
             modeRow.SizeChanged += (_, e) =>
             {
                 foreach (var label in listenButtons.Children.Concat(offlineHost.Children).Concat(addHost.Children).OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
-                    label.Visibility = e.NewSize.Width < (listenButtons.Visibility == Visibility.Visible ? 860 : 640) ? Visibility.Collapsed : Visibility.Visible;
+                    label.Visibility = e.NewSize.Width < (listenButtons.Visibility == Visibility.Visible ? 960 : 740) ? Visibility.Collapsed : Visibility.Visible;
             };
             AddRow(modeRow, GridLength.Auto);
         }
@@ -988,6 +982,7 @@ public sealed partial class MainWindow : Window
             ? "Найти чат или файл. Файлы ищутся по Enter"
             : (topic is null ? "Найти файл в этом чате: имя или подпись, затем Enter" : "Найти файл в этом топике: имя или подпись, затем Enter"), toolbarHeight);
         toolbar.Children.Add(searchHost);
+        var filePlaceholder = searchBox.PlaceholderText;
 
         var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var viewModeBox = BuildViewModeBox();
@@ -1121,8 +1116,12 @@ public sealed partial class MainWindow : Window
         IReadOnlyList<TelegramMediaItem> shown = [];
         var pageRequests = new LatestRequest(ct);
         CheckBox? headerCheck = null;
+        TelegramMediaItem? picked = null; // The file of the feed whose menu is being built.
+        var feed = chat is null ? null : new FeedView(this, OpenFromFeed, ShowFeedMenu, (element, item) => MakeDraggable(element, item), ct);
+        if (feed is not null)
+            listHost.Children.Insert(1, feed.View);
 
-        List<TelegramMediaItem> SelectedFiles() => fileList.SelectedItems.Cast<TelegramMediaItem>().ToList();
+        List<TelegramMediaItem> SelectedFiles() => chatMode == ChatMode.Feed ? picked is null ? [] : [picked] : fileList.SelectedItems.Cast<TelegramMediaItem>().ToList();
 
         void UpdateSelection()
         {
@@ -1145,6 +1144,13 @@ public sealed partial class MainWindow : Window
 
         void RenderItems()
         {
+            if (chatMode == ChatMode.Feed)
+            {
+                shown = feed!.Files;
+                emptyText.Text = searched.Trim().Length > 0 ? "Ничего не найдено." : "Здесь пока нет сообщений.";
+                emptyText.Visibility = feed.PostCount == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
+                return;
+            }
             var sorted = FileSorting.Sort(_loadedItems, CurrentSort());
             RenderHeader();
             shown = sorted;
@@ -1500,7 +1506,7 @@ public sealed partial class MainWindow : Window
         };
 
         // A channel may hold years of music: the playlist is loaded while scrolling, and whole only when it has been downloaded.
-        bool WantsWholeChat() => chat is not null && (FileSorting.NeedsWholeChat(CurrentSort()) ||
+        bool WantsWholeChat() => chat is not null && chatMode != ChatMode.Feed && (FileSorting.NeedsWholeChat(CurrentSort()) ||
             chatMode == ChatMode.Playlist && _offline.Find(chat.Id, topic?.ForumTopicId ?? 0, (int)MediaFilterKind.Audio) is { IsComplete: true });
 
         QueueTail? Tail() => chat is not null && hasMore && !FileSorting.NeedsWholeChat(CurrentSort())
@@ -1513,7 +1519,9 @@ public sealed partial class MainWindow : Window
 
         void ShowTotals() => infoLine.Text = (isLocal ? "Нет связи, показано скачанное · " : "") + Totals();
 
-        string Totals() => chatMode == ChatMode.Playlist && _loadedItems.Count > 0
+        string Totals() => chatMode == ChatMode.Feed
+            ? feed!.PostCount == 0 ? string.Empty : $"Постов: {feed.PostCount}{(hasMore ? " · есть ещё" : "")}"
+            : chatMode == ChatMode.Playlist && _loadedItems.Count > 0
             ? $"Треков: {_loadedItems.Count(i => i.IsPlayable)} · {ChatModes.TotalTime(_loadedItems.Where(i => i.IsPlayable).Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · есть ещё" : "")}"
             : _loadedItems.Count == 0
             ? (hasMore
@@ -1588,6 +1596,11 @@ public sealed partial class MainWindow : Window
         {
             if (isFetching && !reset || _telegramService is not { } service)
                 return;
+            if (chatMode == ChatMode.Feed)
+            {
+                await FetchFeedAsync(service, reset);
+                return;
+            }
 
             if (reset)
             {
@@ -1652,6 +1665,79 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        async Task FetchFeedAsync(TelegramService service, bool reset)
+        {
+            if (reset)
+            {
+                stoppedLoading = false;
+                searched = searchBox.Text;
+                wasSearched = true;
+                if (searched != restore?.Query)
+                    restore = null;
+                _loadedItems.Clear();
+                loadedKeys.Clear();
+                _selectedItems.Clear();
+                nextFromMessageId = 0;
+                hasMore = true;
+                feed!.Clear();
+                emptyText.Visibility = Visibility.Collapsed;
+            }
+            if (!hasMore)
+                return;
+
+            var pageCt = pageRequests.Begin();
+            isFetching = true;
+            infoLine.Text = "Загружаем ленту…";
+            UpdateLoadButton();
+            var problem = string.Empty;
+            try
+            {
+                do
+                {
+                    var request = service.GetFeedAsync(chat!.Id, topic?.ForumTopicId ?? 0, nextFromMessageId, searched.Trim(), pageCt);
+                    if (service.IsOffline || !await service.AnswersAsync(request, pageCt))
+                        throw new InvalidOperationException("Нет связи с Telegram. Скачанные файлы видны в других режимах.");
+                    var (messages, next, more) = await request;
+                    pageCt.ThrowIfCancellationRequested();
+                    (nextFromMessageId, hasMore) = (next, more);
+                    feed!.Add(messages.Select(m => m.File is null ? m : m with { File = WithLocalCopy(m.File) }).ToList());
+                }
+                while (hasMore && restore is { } state && feed.Count < state.Count);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
+            {
+                if (pageCt.IsCancellationRequested)
+                    return;
+                stoppedLoading = true;
+                problem = ex.Message;
+            }
+            isFetching = false;
+            RenderItems();
+            ShowTotals();
+            UpdateLoadButton();
+            if (problem.Length > 0)
+            {
+                infoLine.Text = problem;
+                emptyText.Text = problem;
+            }
+            if (restore?.Top is { } top)
+                feed.ScrollTo(top);
+            restore = null;
+        }
+
+        void OpenFromFeed(TelegramMediaItem item) => Open(shown.ToList().IndexOf(item));
+
+        void ShowFeedMenu(TelegramMediaItem item, FrameworkElement target, Windows.Foundation.Point at)
+        {
+            picked = item;
+            BuildFileMenu(_filePage!, shown, shown.ToList().IndexOf(item)).ShowAt(target, at);
+            picked = null; // The menu has taken it; the keys must not act on a file that is not marked in any way.
+        }
+
         // Wire controls
         searchBox.Text = restore?.Query ?? string.Empty;
         typeFilter.SelectedIndex = Math.Clamp(restore?.TypeIndex ?? 0, 0, typeFilter.Items.Count - 1);
@@ -1687,6 +1773,8 @@ public sealed partial class MainWindow : Window
 
         void Open(int index)
         {
+            if (index < 0)
+                return;
             if (!shown[index].IsPlayable)
             {
                 infoLine.Text = shown[index].Problem;
@@ -1694,6 +1782,11 @@ public sealed partial class MainWindow : Window
             }
             if (chatMode == ChatMode.Playlist)
                 PlayFrom(shown, index, modeKey, Tail());
+            else if (chatMode == ChatMode.Feed && IsAudioItem(shown[index]))
+            {
+                var tracks = shown.Where(IsAudioItem).ToList();
+                PlayFrom(tracks, tracks.IndexOf(shown[index]), null, null);
+            }
             else if (chatMode == ChatMode.Gallery)
                 _ = ShowQuickLookAsync(shown, index, keepTypedPlaylist: true); // Photos and videos in one row, as they are shown.
             else
@@ -1716,10 +1809,7 @@ public sealed partial class MainWindow : Window
             if (mode == chatMode || modeKey is null)
                 return;
             chatMode = mode;
-            if (mode == ChatMode.Files)
-                _chatModes.Remove(modeKey);
-            else
-                _chatModes[modeKey] = (int)mode;
+            _chatModes[modeKey] = (int)mode;
             SavePreferences();
             ApplyChatMode();
             Motion.Enter(listHost, fromY: 12);
@@ -1732,6 +1822,13 @@ public sealed partial class MainWindow : Window
             var filesOnly = chatMode == ChatMode.Files ? Visibility.Visible : Visibility.Collapsed;
             typeFilter.Visibility = filesOnly;
             viewModeBox.Visibility = filesOnly;
+            var isFeed = chatMode == ChatMode.Feed;
+            sortBox.Visibility = isFeed ? Visibility.Collapsed : Visibility.Visible;
+            fileList.Visibility = sortBox.Visibility;
+            if (feed is not null)
+                feed.View.Visibility = isFeed ? Visibility.Visible : Visibility.Collapsed;
+            if (chat is not null)
+                searchBox.PlaceholderText = isFeed ? "Найти в ленте: слово из текста, затем Enter" : filePlaceholder;
             listenButtons.Visibility = chatMode == ChatMode.Playlist ? Visibility.Visible : Visibility.Collapsed;
             addHost.Visibility = listenButtons.Visibility;
             _onViewModeChanged = chatMode == ChatMode.Files ? nextMode => viewModeBox.SelectedIndex = (int)nextMode : null;
@@ -1771,12 +1868,18 @@ public sealed partial class MainWindow : Window
         {
             if (ct.IsCancellationRequested)
                 return;
+            feed?.Remove(removed.Where(r => r.Item1 == chat!.Id).Select(r => r.Item2).ToHashSet());
             _loadedItems.RemoveAll(i => removed.Contains((i.ChatId, i.MessageId)));
             RenderItems();
             if (!isFetching)
                 ShowTotals();
         }, () => _ = FetchNextPageAsync(reset: true), Open, () => chatMode == ChatMode.Playlist, added =>
         {
+            if (chatMode == ChatMode.Feed && !ct.IsCancellationRequested && added.Count > 0)
+            {
+                _ = FetchNextPageAsync(reset: true);
+                return;
+            }
             if (ct.IsCancellationRequested || isFetching || searched.Length > 0 || !added.Any(i => loadedKeys.Add(i.Key)))
                 return;
             var known = _loadedItems.Select(i => i.Key).ToHashSet();
@@ -1789,7 +1892,7 @@ public sealed partial class MainWindow : Window
         if (chat is not null)
         {
             AttachFileDrop(listHost, page);
-            offlineHost.Children.Add(BuildOfflineButton(page, () => chatMode == ChatMode.Files ? MediaFilterKind.All : GetSelectedFilter()));
+            offlineHost.Children.Add(BuildOfflineButton(page, () => chatMode is ChatMode.Files or ChatMode.Feed ? MediaFilterKind.All : GetSelectedFilter()));
             if (chat.CanPost)
                 addHost.Children.Add(BuildAddTracksButton(page));
             sendBtn.Click += (_, _) => _ = PickAndSendFilesAsync(page);
@@ -1800,8 +1903,30 @@ public sealed partial class MainWindow : Window
         fileList.OpenRequested += Open;
         fileList.MenuRequested += (index, target, position) =>
             BuildFileMenu(page, shown, index).ShowAt(target, position);
-        if (modeTabs is not null)
-            modeTabs.SelectionChanged += index => SetChatMode((ChatMode)index);
+        if (chat is not null)
+            BuildModeTabs();
+        void BuildModeTabs()
+        {
+            var tabs = new PillTabs(_modeOrder.Select(m => ((object)IconLabel(ModeLabel(m).Glyph, ModeLabel(m).Name), $"Режим: {ModeLabel(m).Name}")), _modeOrder.IndexOf(chatMode), ThemeBrush);
+            tabs.SelectionChanged += index => SetChatMode(_modeOrder[index]);
+            tabs.MenuRequested += (index, target) =>
+            {
+                var mode = _modeOrder[index];
+                var menu = new MenuFlyout();
+                foreach (var (text, to) in new[] { ("Сделать первым", 0), ("Сдвинуть влево", index - 1), ("Сдвинуть вправо", index + 1) })
+                {
+                    var entry = new MenuFlyoutItem { Text = text, IsEnabled = to >= 0 && to < _modeOrder.Count && to != index };
+                    entry.Click += (_, _) =>
+                    {
+                        MoveMode(mode, to);
+                        BuildModeTabs();
+                    };
+                    menu.Items.Add(entry);
+                }
+                menu.ShowAt(target);
+            };
+            modeTabs.Content = tabs;
+        }
         ApplyChatMode();
 
         forwardBtn.Click += (_, _) => _ = ForwardFilesAsync(page, SelectedFiles());
@@ -1817,15 +1942,18 @@ public sealed partial class MainWindow : Window
             _ = FetchNextPageAsync(reset: false);
         };
 
-        fileList.NearBottom += () =>
+        void LoadMore()
         {
             if (!isFetching && hasMore && !stoppedLoading)
                 _ = FetchNextPageAsync(reset: false);
-        };
+        }
+        fileList.NearBottom += LoadMore;
+        if (feed is not null)
+            feed.NearBottom += LoadMore;
         _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
 
         // Left before it was shown again: the old view is still the one to come back to.
-        _capturePage = () => restore ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey);
+        _capturePage = () => restore ?? (chatMode == ChatMode.Feed ? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, 0, feed!.Count, feed.Top) : null) ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey);
 
         if (!isGlobalSearch || restore is { WasSearched: true })
             await FetchNextPageAsync(reset: true);
@@ -1979,7 +2107,7 @@ public sealed partial class MainWindow : Window
         return btn;
     }
 
-    private async Task LoadThumbnailIntoImageAsync(TelegramMediaItem item, Image target, CancellationToken ct)
+    private async Task LoadThumbnailIntoImageAsync(TelegramMediaItem item, Image target, CancellationToken ct, int decodeWidth = 400)
     {
         var key = (item.ChatId, item.MessageId, item.FileId);
         if (!_miniThumbCache.ContainsKey(key) && !string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
@@ -2018,7 +2146,7 @@ public sealed partial class MainWindow : Window
             {
                 // Without a connection a photo is its own preview; decoded small, it takes little memory.
                 target.Source = item.ThumbnailFileId == item.FileId
-                    ? new BitmapImage { DecodePixelWidth = 400, UriSource = new Uri(thumbPath) }
+                    ? new BitmapImage { DecodePixelWidth = decodeWidth, UriSource = new Uri(thumbPath) }
                     : new BitmapImage(new Uri(thumbPath));
             }
         }
@@ -2172,6 +2300,7 @@ public sealed partial class MainWindow : Window
         ResetQrUiState();
         _content.Children.Clear();
         _content.Children.Add(BuildAppearanceCard());
+        _content.Children.Add(BuildModeOrderCard());
 
         StackPanel AddCard(string title)
         {

@@ -99,6 +99,9 @@ internal sealed partial class TelegramService
                         await DeleteMessagesAsync(saved, ids, forEveryone: true, _lifetime.Token);
                         Log($"deleted {ids.Count}");
                         break;
+                    case "option":
+                        Log(await SendTdlibAsync("getOption", new JsonObject { ["name"] = argument }, _lifetime.Token));
+                        break;
                     case "download":
                         Log(Short(await SendTdlibAsync("downloadFile", new JsonObject { ["file_id"] = int.Parse(argument), ["priority"] = 16, ["offset"] = 0, ["limit"] = 0, ["synchronous"] = true }, _lifetime.Token)));
                         break;

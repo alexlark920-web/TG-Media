@@ -451,5 +451,5 @@ public sealed partial class MainWindow
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList()));
 }
