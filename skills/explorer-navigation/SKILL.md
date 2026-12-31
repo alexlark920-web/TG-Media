@@ -23,9 +23,9 @@ Replace static placeholder text in the left navigation rail with a live, collaps
 
 - Detect forum supergroups via `supergroup.is_forum == true` (from `updateSupergroup` / `getSupergroup`).
 - When expanding or opening a forum chat:
-  - Call `getForumTopics` (`chat_id`, `query: ""`, `offset_date: 0`, `offset_message_id: 0`, `offset_message_thread_id: 0`, `limit: 100`).
-  - Render each topic (`info.message_thread_id`, `info.name`) as a child folder node under the chat in the tree and in the main file list.
-  - Selecting a topic scopes `searchChatMessages` with `"message_thread_id": topic.message_thread_id`.
+  - Call `getForumTopics` (`chat_id`, `query: ""`, `offset_date: 0`, `offset_message_id: 0`, `offset_forum_topic_id: 0`, `limit: 100`).
+  - Render each topic (`info.forum_topic_id`, `info.name`) as a child folder node under the chat in the tree and in the main file list.
+  - Selecting a topic scopes `searchChatMessages` with `"topic_id": { "@type": "messageTopicForum", "forum_topic_id": … }`.
 
 ## 3. Explorer Workspace Chrome
 

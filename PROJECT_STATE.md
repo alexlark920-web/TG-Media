@@ -1,12 +1,37 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-26 (Post-Launch UI & TDLib Folder Name Fixes — Published win-x64)**
+Last verified against project files: **2026-12-31 (Step 1: build, forum topics, WinUI styles, system theme)**
+
+## 0. Current Work: familiar file-manager logic (not an Explorer clone)
+
+Branch `feature/explorer-foundation`. `publish\win-x64` is still the 2026-12-26 01:32 build and is older than the sources; do not overwrite it without the owner's request. Test builds go to `artifacts\`.
+
+Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotnet.exe"`):
+- Build: `& $dn build TExplorer.csproj -c Release -r win-x64`
+- Tests: `& $dn test tests\TExplorer.Tests\TExplorer.Tests.csproj`
+- Run without touching the real session: set `$env:TEXPLORER_DATA_DIR` to an empty folder before starting the exe.
+
+**Step 1 changes (2026-12-31)**
+- The sources did not compile: wrong argument name and a nonexistent `MediaTransportControls.IsFullWindowButtonVisible` in `MediaPlayerOverlay.cs`. Fixed. WinUI has no switch for that button, so the compact audio player may show it.
+- Forum topics used field names that TDLib 1.8.71 ignores (`message_thread_id`): the topic list came back empty. Moved to `TdlibTopicApi.cs` with `forum_topic_id` / `topic_id`.
+- `App.xaml` lacked `XamlControlsResources`, so controls had no WinUI styles. Added; custom control radii removed.
+- Theme: System / Light / Dark (default System, saved choices are kept). Accent comes from Windows. Brushes are recolored in place, so a theme change no longer rebuilds the window.
+- Sidebar: inactive items no longer stay bold; buttons have accessible names.
+- Streaming audio/video player and Ctrl+wheel view switching (written 2026-12-26 after the last publish) are now part of a compiling build.
+
+**Verified:** Release build 0 warnings / 0 errors; 12 tests, including a field check against the real `tdjson.dll`; the window with an empty profile: Home, Settings, all three themes, typed text kept on theme change, clean exit.
+
+**Not verified:** anything that needs a signed-in account (forum topics with live data, file views with the new styles, player, export, drag); live accent change in Windows; high contrast.
+
+**Known gaps:** only the first 100 topics of a forum are loaded.
+
+**Next:** step 2, selection and keyboard in all four views. Then 3 navigation, 4 file actions, 5 transfers and full-chat sorting.
 
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**
   - `TExplorer.csproj` targets `net10.0-windows10.0.19041.0` (`win-x64`) and references `tdlib.native.win-x64` (1.8.71), `Microsoft.WindowsAppSDK` (2.7.0), `QRCoder` (1.6.0), and `System.Security.Cryptography.ProtectedData` (10.0.0).
-  - NuGet packages restored (`dotnet restore`), Release build verified (`0 warnings, 0 errors`), and self-contained publish updated in `publish\win-x64\` (`TExplorer.exe`, `TExplorer.dll`, `tdjson.dll`, `QRCoder.dll`).
+  - (2026-12-26, build of 01:32) NuGet packages restored (`dotnet restore`), Release build verified (`0 warnings, 0 errors`), and self-contained publish updated in `publish\win-x64\` (`TExplorer.exe`, `TExplorer.dll`, `tdjson.dll`, `QRCoder.dll`).
   - `build.bat` restored in repo root and stale `TExplorer_Stage5_Source.zip` removed.
 - **Post-Launch Fixes from Screenshot Feedback (2026-12-26):**
   - `TelegramService.cs`: fixed `ExtractFolderTitle` to read TDLib 1.8.32+ `chatFolderInfo.name` (`chatFolderName.text.text`) before falling back to legacy `title`, resolving `"Папка (N)"` folder labels.

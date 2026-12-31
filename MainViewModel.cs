@@ -7,9 +7,10 @@ namespace TExplorer;
 
 public sealed class MainViewModel
 {
-    private readonly string _dataDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "TExplorer");
+    /// <summary>Overrides the data folder, so a development run never touches the real session.</summary>
+    internal const string DataDirectoryVariable = "TEXPLORER_DATA_DIR";
+
+    private readonly string _dataDirectory;
     private readonly string _credentialPath;
     private readonly string _themePath;
     private readonly string _databaseKeyPath;
@@ -17,21 +18,30 @@ public sealed class MainViewModel
 
     public string DataDirectory => _dataDirectory;
 
-    public bool DarkTheme
+    public AppTheme Theme
     {
         get
         {
             try
             {
-                return File.ReadAllText(_themePath).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase);
+                return File.ReadAllText(_themePath).Trim().ToLowerInvariant() switch
+                {
+                    "dark" => AppTheme.Dark,
+                    "light" => AppTheme.Light,
+                    _ => AppTheme.System
+                };
             }
-            catch (IOException) { return false; }
-            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return AppTheme.System; }
+            catch (UnauthorizedAccessException) { return AppTheme.System; }
         }
     }
 
-    public MainViewModel()
+    public MainViewModel(string? dataDirectory = null)
     {
+        dataDirectory ??= Environment.GetEnvironmentVariable(DataDirectoryVariable);
+        _dataDirectory = string.IsNullOrWhiteSpace(dataDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TExplorer")
+            : Path.GetFullPath(dataDirectory);
         _credentialPath = Path.Combine(_dataDirectory, "credentials.dat");
         _themePath = Path.Combine(_dataDirectory, "theme.preference");
         _databaseKeyPath = Path.Combine(_dataDirectory, "tdlib.key");
@@ -40,13 +50,13 @@ public sealed class MainViewModel
 
     public bool HasSavedCredentials() => File.Exists(_credentialPath);
 
-    public void SaveTheme(bool dark)
+    public void SaveTheme(AppTheme theme)
     {
         Directory.CreateDirectory(_dataDirectory);
         var tempPath = _themePath + ".tmp";
         try
         {
-            File.WriteAllText(tempPath, dark ? "dark" : "light");
+            File.WriteAllText(tempPath, theme.ToString().ToLowerInvariant());
             File.Move(tempPath, _themePath, overwrite: true);
         }
         finally
@@ -182,6 +192,13 @@ public sealed class MainViewModel
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
+}
+
+public enum AppTheme
+{
+    System,
+    Light,
+    Dark
 }
 
 internal sealed record StoredCredentials(int ApiId, string ApiHash);

@@ -191,7 +191,7 @@ public sealed partial class MainWindow
         _activeMediaItem = item;
         ShowMiniPlayerBar(item);
 
-        await AttachMediaStreamAsync(item, element: null, bufferText: null, bufferBar: null, errorHost: null, CancellationToken.None);
+        await AttachMediaStreamAsync(item, element: null, bufferText: null, bufferBar: null, errorHint: null, CancellationToken.None);
     }
 
     private void MinimizeAudioToMiniPlayer()
@@ -558,7 +558,6 @@ public sealed partial class MainWindow
                 Stretch = Stretch.Uniform
             };
             mpe.TransportControls.IsZoomButtonVisible = true;
-            mpe.TransportControls.IsFullWindowButtonVisible = true;
             _activeMediaElement = mpe;
             stageHost.Children.Add(mpe);
 
@@ -703,7 +702,6 @@ public sealed partial class MainWindow
                 Height = 56
             };
             mpe.TransportControls.IsCompact = true;
-            mpe.TransportControls.IsFullWindowButtonVisible = false;
             mpe.TransportControls.IsZoomButtonVisible = false;
             _activeMediaElement = mpe;
             Grid.SetRow(mpe, 2);
@@ -945,8 +943,7 @@ public sealed partial class MainWindow
             Content = IconLabel("\uE8E5", "Открыть в Windows"),
             Height = 34,
             CornerRadius = new CornerRadius(9),
-            Background = ThemeBrush("AccentBrush"),
-            Foreground = Brush("#FFFFFF")
+            Style = AccentButtonStyle
         };
         openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, quickStatus);
         actionBtns.Children.Add(quickStatus);

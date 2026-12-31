@@ -26,8 +26,7 @@ description: TDLib P/Invoke transport, startup synchronization, attachment searc
     - `"offset"`: `0`
     - `"limit"`: `100` (TDLib max; TDLib may return fewer items even when more exist — stop paging only when `messages.Length == 0`)
     - `"filter"`: `{ "@type": "searchMessagesFilterDocument" }` (or `"searchMessagesFilterPhotoAndVideo"`, `"searchMessagesFilterAudio"`, `"searchMessagesFilterVoiceNote"`)
-    - `"message_thread_id"`: `long` (`0` for main chat; forum topic `message_thread_id` when inside a topic)
-    - `"saved_messages_topic_id"`: `long` (`0` unless filtering Saved Messages topics)
+    - `"topic_id"`: `null` for the whole chat, or `{ "@type": "messageTopicForum", "forum_topic_id": int }` inside a topic (build it with `TdlibTopicApi`; the older `message_thread_id` field is silently ignored by 1.8.71)
 - **Boundary deduplication:** When `from_message_id != 0` and `offset == 0`, TDLib can return the boundary message `from_message_id` again. Always skip `message.id == fromMessageId` while advancing `oldestMessageId = Math.Min(oldestMessageId, message.id)`.
 
 ## 3. Rate Limits & Error Handling

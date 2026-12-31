@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Sources are linked, not referenced: the logic is tested without starting WinUI. -->
+    <Compile Include="..\..\MainViewModel.cs" Link="App\MainViewModel.cs" />
+    <Compile Include="..\..\TdJsonClient.cs" Link="App\TdJsonClient.cs" />
+    <Compile Include="..\..\TdlibTopicApi.cs" Link="App\TdlibTopicApi.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <PackageReference Include="tdlib.native.win-x64" Version="1.8.71" />
+  </ItemGroup>
+</Project>

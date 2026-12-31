@@ -639,46 +639,19 @@ internal sealed partial class TelegramService : IAsyncDisposable
     public async Task<IReadOnlyList<TelegramForumTopic>> GetForumTopicsAsync(long chatId, CancellationToken cancellationToken = default)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        var resp = await SendTdlibAsync("getForumTopics", new
-        {
-            chat_id = chatId,
-            query = string.Empty,
-            offset_date = 0,
-            offset_message_id = 0,
-            offset_message_thread_id = 0,
-            limit = 100
-        }, linked.Token).ConfigureAwait(false);
+        var resp = await SendTdlibAsync("getForumTopics", TdlibTopicApi.BuildGetForumTopics(chatId), linked.Token).ConfigureAwait(false);
 
         using var doc = JsonDocument.Parse(resp);
         var root = doc.RootElement;
         if (root.TryGetProperty("@type", out var typeEl) && typeEl.GetString() == "error")
             throw new InvalidOperationException("Не удалось загрузить темы форума.");
 
-        if (!root.TryGetProperty("topics", out var topicsEl) || topicsEl.ValueKind != JsonValueKind.Array)
-            return [];
-
-        var topics = new List<TelegramForumTopic>();
-        foreach (var topicEl in topicsEl.EnumerateArray())
-        {
-            if (!topicEl.TryGetProperty("info", out var infoEl))
-                continue;
-            if (!infoEl.TryGetProperty("message_thread_id", out var threadIdEl) || !threadIdEl.TryGetInt64(out var threadId))
-                continue;
-            var name = infoEl.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
-                ? nameEl.GetString() ?? $"Топик #{threadId}"
-                : $"Топик #{threadId}";
-            var color = infoEl.TryGetProperty("icon", out var iconEl) && iconEl.TryGetProperty("color", out var colorEl) && colorEl.TryGetInt32(out var c)
-                ? c
-                : 0;
-            topics.Add(new TelegramForumTopic(chatId, threadId, name, color));
-        }
-
-        return topics;
+        return TdlibTopicApi.ParseForumTopics(chatId, root);
     }
 
     public async Task<TelegramMediaPage> SearchChatMediaAsync(
         long chatId,
-        long messageThreadId,
+        int forumTopicId,
         long fromMessageId,
         MediaFilterKind filterKind,
         string query,
@@ -696,18 +669,10 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var maxSweeps = filterKind == MediaFilterKind.All ? 4 : 1;
         for (var sweep = 0; sweep < maxSweeps; sweep++)
         {
-            var resp = await SendTdlibAsync("searchChatMessages", new JsonObject
-            {
-                ["chat_id"] = chatId,
-                ["query"] = query ?? string.Empty,
-                ["sender_id"] = null,
-                ["from_message_id"] = cursor,
-                ["offset"] = 0,
-                ["limit"] = 100,
-                ["filter"] = BuildSearchFilter(filterKind),
-                ["message_thread_id"] = messageThreadId,
-                ["saved_messages_topic_id"] = 0
-            }, ct).ConfigureAwait(false);
+            var resp = await SendTdlibAsync(
+                "searchChatMessages",
+                TdlibTopicApi.BuildSearchChatMessages(chatId, forumTopicId, cursor, query, BuildSearchFilter(filterKind)),
+                ct).ConfigureAwait(false);
 
             using var doc = JsonDocument.Parse(resp);
             var root = doc.RootElement;
@@ -883,9 +848,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         if (!message.TryGetProperty("id", out var msgIdEl) || !msgIdEl.TryGetInt64(out var messageId))
             return false;
 
-        var threadId = message.TryGetProperty("message_thread_id", out var thEl) && thEl.TryGetInt64(out var parsedTh)
-            ? parsedTh
-            : 0;
+        var forumTopicId = TdlibTopicApi.ReadForumTopicId(message);
 
         if (!content.TryGetProperty("@type", out var typeEl))
             return false;
@@ -1040,7 +1003,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             chatId,
             chatTitle,
             messageId,
-            threadId,
+            forumTopicId,
             fileId,
             name,
             kind,
@@ -1457,8 +1420,6 @@ internal sealed record TelegramChat(
     long SupergroupId = 0,
     int UnreadCount = 0);
 
-internal sealed record TelegramForumTopic(long ChatId, long MessageThreadId, string Name, int IconColor);
-
 internal sealed record TelegramSourceTree(
     IReadOnlyList<TelegramChat> MainChats,
     IReadOnlyList<TelegramChat> ArchiveChats,
@@ -1477,7 +1438,7 @@ internal sealed record TelegramMediaItem(
     long ChatId,
     string ChatTitle,
     long MessageId,
-    long MessageThreadId,
+    int ForumTopicId,
     int FileId,
     string Name,
     string Kind,

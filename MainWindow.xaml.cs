@@ -2,6 +2,7 @@ using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -39,7 +40,7 @@ public sealed partial class MainWindow : Window
     private bool _micaEnabled;
     private StackPanel? _sourceTreeHost;
     private TextBox? _sourceFilterBox;
-    private readonly Dictionary<string, (Button Button, Border Indicator)> _topNavButtons = [];
+    private readonly Dictionary<string, (Button Button, Border Indicator, FontIcon Icon, TextBlock Label)> _topNavButtons = [];
     private string _selectedNavKey = "home";
     private StackPanel? _authActions;
     private TextBlock? _authErrorText;
@@ -61,6 +62,9 @@ public sealed partial class MainWindow : Window
     private TextBlock? _settingsResult;
     private StackPanel? _cacheStatsHost;
 
+    private readonly UISettings _uiSettings = new();
+    private readonly Dictionary<string, SolidColorBrush> _brushes = [];
+    private AppTheme _theme;
     private bool _darkTheme;
     private bool _showingSettings;
     private int _sortIndex;
@@ -115,13 +119,14 @@ public sealed partial class MainWindow : Window
             _micaEnabled = false;
         }
 
-        _darkTheme = _vm.DarkTheme;
         var viewPrefs = _vm.ReadViewPreferences();
         _sortIndex = Math.Clamp(viewPrefs.SortIndex, 0, (int)SortOption.KindAsc);
         _viewMode = Enum.IsDefined(typeof(ExplorerViewMode), viewPrefs.ViewModeIndex)
             ? (ExplorerViewMode)viewPrefs.ViewModeIndex
             : ExplorerViewMode.Table;
-        Root.RequestedTheme = _darkTheme ? ElementTheme.Dark : ElementTheme.Light;
+        ApplyTheme(_vm.Theme);
+        Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
+        _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
         Root.Background = _micaEnabled ? new SolidColorBrush(Colors.Transparent) : Brush("#F6F7FB");
 
         Root.KeyDown += OnRootKeyDown;
@@ -141,6 +146,7 @@ public sealed partial class MainWindow : Window
 
         args.Cancel = true;
         _isClosing = true;
+        _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;
         _workspaceCts?.Cancel();
         DisposeActiveMedia();
 
@@ -281,7 +287,6 @@ public sealed partial class MainWindow : Window
             PlaceholderText = "Фильтр папок и чатов…",
             FontSize = 13,
             MinHeight = 36,
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(12, 8, 12, 8),
             VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(2, 0, 2, 2)
@@ -548,7 +553,7 @@ public sealed partial class MainWindow : Window
             {
                 foreach (var topic in topics)
                 {
-                    var topicBtn = TreeItemButton($"topic:{chat.Id}:{topic.MessageThreadId}", "\uE8BD", topic.Name, indent + 20, () =>
+                    var topicBtn = TreeItemButton($"topic:{chat.Id}:{topic.ForumTopicId}", "\uE8BD", topic.Name, indent + 20, () =>
                         _ = OpenChatWorkspaceAsync(chat, folderName, topic));
                     _sourceTreeHost.Children.Add(topicBtn);
                 }
@@ -641,6 +646,7 @@ public sealed partial class MainWindow : Window
                 ? ThemeBrush("AccentSubtleBrush")
                 : new SolidColorBrush(Colors.Transparent);
         };
+        AutomationProperties.SetName(b, label);
         b.Click += (_, _) => action();
         return b;
     }
@@ -702,8 +708,9 @@ public sealed partial class MainWindow : Window
                 ? ThemeBrush("AccentSubtleBrush")
                 : new SolidColorBrush(Colors.Transparent);
         };
+        AutomationProperties.SetName(b, label);
         b.Click += (_, _) => action();
-        _topNavButtons[navKey] = (b, indicator);
+        _topNavButtons[navKey] = (b, indicator, icon, text);
         return b;
     }
 
@@ -723,6 +730,8 @@ public sealed partial class MainWindow : Window
             var active = string.Equals(_selectedNavKey, key, StringComparison.Ordinal);
             pair.Button.Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
             pair.Indicator.Opacity = active ? 1 : 0;
+            pair.Icon.Foreground = active ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush");
+            pair.Label.FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
         }
     }
 
@@ -741,8 +750,34 @@ public sealed partial class MainWindow : Window
         return icon;
     }
 
-    private Brush ThemeBrush(string key)
+    private static Style AccentButtonStyle => (Style)Application.Current.Resources["AccentButtonStyle"];
+
+    /// <summary>
+    /// Brushes are shared and recolored in place, so a theme or accent change keeps the open folder,
+    /// the selection and running exports.
+    /// </summary>
+    private SolidColorBrush ThemeBrush(string key)
     {
+        if (!_brushes.TryGetValue(key, out var brush))
+            _brushes[key] = brush = new SolidColorBrush(ResolveColor(key));
+        return brush;
+    }
+
+    private Windows.UI.Color ResolveColor(string key)
+    {
+        if (key[0] == '#')
+            return ResolveHexColor(key);
+
+        if (!_accessibility.HighContrast)
+        {
+            switch (key)
+            {
+                case "AccentBrush": return SystemAccent(255);
+                case "AccentSubtleBrush": return SystemAccent(_darkTheme ? (byte)0x33 : (byte)0x1F);
+                case "AccentStrongBgBrush": return SystemAccent(_darkTheme ? (byte)0x4D : (byte)0x33);
+            }
+        }
+
         var themeKey = _accessibility.HighContrast
             ? "HighContrast"
             : _darkTheme ? "Dark" : "Light";
@@ -750,30 +785,35 @@ public sealed partial class MainWindow : Window
         if (Application.Current.Resources.ThemeDictionaries.TryGetValue(themeKey, out var dictObj) &&
             dictObj is ResourceDictionary dict &&
             dict.TryGetValue(key, out var brushObj) &&
-            brushObj is Brush brush)
+            brushObj is SolidColorBrush brush)
         {
-            return brush;
+            return brush.Color;
         }
 
-        return key switch
+        return ResolveHexColor(key switch
         {
-            "AccentBrush" => Brush("#5148D8"),
-            "AccentSubtleBrush" => Brush("#EDEBFF"),
-            "AccentStrongBgBrush" => Brush("#DCD8FF"),
-            "CanvasBrush" => Brush("#F6F7FB"),
-            "SidebarBrush" => Brush("#CCFFFFFF"),
-            "CardBrush" => Brush("#FFFFFF"),
-            "CardHoverBrush" => Brush("#F3F5FA"),
-            "SubtleBrush" => Brush("#EEF1F7"),
-            "BorderBrush" => Brush("#E5E8F0"),
-            "MutedBrush" => Brush("#697386"),
-            "SecondaryBrush" => Brush("#515B6D"),
-            "SubtleTextBrush" => Brush("#8992A3"),
-            "WarningTextBrush" => Brush("#8B5E18"),
-            "WarningBgBrush" => Brush("#FFF5E4"),
-            "SuccessBrush" => Brush("#1B7F4B"),
-            _ => Brush("#FFFFFF")
-        };
+            "CanvasBrush" => "#F6F7FB",
+            "SidebarBrush" => "#CCFFFFFF",
+            "CardBrush" => "#FFFFFF",
+            "CardHoverBrush" => "#F3F5FA",
+            "SubtleBrush" => "#EEF1F7",
+            "BorderBrush" => "#E5E8F0",
+            "MutedBrush" => "#697386",
+            "SecondaryBrush" => "#515B6D",
+            "SubtleTextBrush" => "#8992A3",
+            "WarningTextBrush" => "#8B5E18",
+            "WarningBgBrush" => "#FFF5E4",
+            "SuccessBrush" => "#1B7F4B",
+            _ => "#FFFFFF"
+        });
+    }
+
+    // Same shades WinUI uses for AccentFillColorDefault in each theme.
+    private Windows.UI.Color SystemAccent(byte alpha)
+    {
+        var color = _uiSettings.GetColorValue(_darkTheme ? UIColorType.AccentLight2 : UIColorType.AccentDark1);
+        color.A = alpha;
+        return color;
     }
 
     private void ShowConnect(string? message = null)
@@ -819,10 +859,8 @@ public sealed partial class MainWindow : Window
         var connect = new Button
         {
             Content = "Настройки подключения и вход",
-            Background = Brush("#5148D8"),
-            Foreground = Brush("#FFFFFF"),
-            Padding = new Thickness(16, 10, 16, 10),
-            CornerRadius = new CornerRadius(8)
+            Style = AccentButtonStyle,
+            Padding = new Thickness(16, 10, 16, 10)
         };
         connect.Click += (_, _) => ShowSettings();
         actionsRow.Children.Add(connect);
@@ -832,8 +870,7 @@ public sealed partial class MainWindow : Window
             var globalBtn = new Button
             {
                 Content = "Открыть глобальный поиск",
-                Padding = new Thickness(16, 10, 16, 10),
-                CornerRadius = new CornerRadius(8)
+                Padding = new Thickness(16, 10, 16, 10)
             };
             globalBtn.Click += (_, _) => _ = OpenGlobalSearchAsync();
             actionsRow.Children.Add(globalBtn);
@@ -915,7 +952,7 @@ public sealed partial class MainWindow : Window
         _activeWorkspace = (false, chat, folderName, topic);
         _onScrollNearBottom = null;
         SetSelectedNav(topic is not null
-            ? $"topic:{chat.Id}:{topic.MessageThreadId}"
+            ? $"topic:{chat.Id}:{topic.ForumTopicId}"
             : chat.IsSavedMessages ? "saved" : $"chat:{chat.Id}");
         _workspaceCts?.Cancel();
         _workspaceCts = new CancellationTokenSource();
@@ -924,7 +961,7 @@ public sealed partial class MainWindow : Window
         _pageTitle.Text = topic is null ? chat.Title : $"{chat.Title} / {topic.Name}";
         _pageSubtitle.Text = topic is null
             ? "Вложения чата · индексация через TDLib searchChatMessages"
-            : $"Топик форума (thread #{topic.MessageThreadId})";
+            : $"Топик форума (#{topic.ForumTopicId})";
         _content.Children.Clear();
         _loadedItems.Clear();
         _selectedItems.Clear();
@@ -1002,7 +1039,7 @@ public sealed partial class MainWindow : Window
 
         // 2. Toolbar (Search, Type Filter, Sort, View Mode) — unified height & rounded corners
         const double toolbarHeight = 38;
-        var toolbarCorner = new CornerRadius(10);
+        var toolbarCorner = new CornerRadius(4);
         var toolbar = new Grid { ColumnSpacing = 8 };
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1116,15 +1153,13 @@ public sealed partial class MainWindow : Window
         batchGrid.Children.Add(selectionLabel);
 
         var batchButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var selectAllBtn = new Button { Content = "Выбрать все", Height = 32, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 0, 12, 0) };
-        var clearSelBtn = new Button { Content = "Снять", Height = 32, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 0, 12, 0) };
+        var selectAllBtn = new Button { Content = "Выбрать все", Height = 32, Padding = new Thickness(12, 0, 12, 0) };
+        var clearSelBtn = new Button { Content = "Снять", Height = 32, Padding = new Thickness(12, 0, 12, 0) };
         var exportBtn = new Button
         {
             Content = "Экспортировать в папку…",
-            Background = ThemeBrush("AccentBrush"),
-            Foreground = Brush("#FFFFFF"),
+            Style = AccentButtonStyle,
             Height = 32,
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14, 0, 14, 0)
         };
         var cancelExportBtn = new Button
@@ -1132,7 +1167,6 @@ public sealed partial class MainWindow : Window
             Content = "Отменить экспорт",
             Visibility = Visibility.Collapsed,
             Height = 32,
-            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(12, 0, 12, 0)
         };
         batchButtons.Children.Add(selectAllBtn);
@@ -1156,7 +1190,6 @@ public sealed partial class MainWindow : Window
             Content = "Загрузить следующую порцию",
             HorizontalAlignment = HorizontalAlignment.Left,
             Height = 36,
-            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 0, 16, 0),
             Visibility = isGlobalSearch ? Visibility.Collapsed : Visibility.Visible
         };
@@ -1954,7 +1987,7 @@ public sealed partial class MainWindow : Window
                 {
                     page = await _telegramService.SearchChatMediaAsync(
                         chat.Id,
-                        topic?.MessageThreadId ?? 0,
+                        topic?.ForumTopicId ?? 0,
                         nextFromMessageId,
                         GetSelectedFilter(),
                         searchBox.Text.Trim(),
@@ -2611,22 +2644,20 @@ public sealed partial class MainWindow : Window
         var panel = new StackPanel { Spacing = 14, MaxWidth = 780 };
         panel.Children.Add(new TextBlock { Text = "Подключение Telegram", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
-        var theme = new ToggleSwitch
-        {
-            Header = "Тёмная тема",
-            IsOn = _darkTheme,
-            OnContent = "Включена",
-            OffContent = "Выключена",
-            HorizontalAlignment = HorizontalAlignment.Left
-        };
+        var theme = new ComboBox { Header = "Тема", Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var option in new[] { "Как в системе", "Светлая", "Тёмная" })
+            theme.Items.Add(option);
+        theme.SelectedIndex = (int)_theme;
         var resultThemeError = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8B5E18"), FontSize = 12 };
-        theme.Toggled += (_, _) =>
+        theme.SelectionChanged += (_, _) =>
         {
-            if (!SetTheme(theme.IsOn))
+            if (SetTheme((AppTheme)theme.SelectedIndex))
             {
-                theme.IsOn = _darkTheme;
-                resultThemeError.Text = "Не удалось сохранить настройку темы.";
+                resultThemeError.Text = string.Empty;
+                return;
             }
+            theme.SelectedIndex = (int)_theme;
+            resultThemeError.Text = "Не удалось сохранить настройку темы.";
         };
         panel.Children.Add(theme);
         panel.Children.Add(resultThemeError);
@@ -2653,8 +2684,7 @@ public sealed partial class MainWindow : Window
         var connect = new Button
         {
             Content = "Войти в Telegram",
-            Background = Brush("#5148D8"),
-            Foreground = Brush("#FFFFFF"),
+            Style = AccentButtonStyle,
             Padding = new Thickness(16, 9, 16, 9)
         };
         btnRow.Children.Add(save);
@@ -2725,7 +2755,8 @@ public sealed partial class MainWindow : Window
                 Content = "Локальные кэшированные копии файлов будут удалены с диска (с защитой 60 сек для активных файлов). Облачные файлы в Telegram и ваша сессия останутся нетронутыми.",
                 PrimaryButtonText = "Очистить",
                 CloseButtonText = "Отмена",
-                XamlRoot = Root.XamlRoot
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = Root.ActualTheme
             };
             if (await dialog.ShowAsync() == ContentDialogResult.Primary)
                 await RefreshCacheStatsUiAsync(clean: true);
@@ -2751,7 +2782,8 @@ public sealed partial class MainWindow : Window
                 Content = "API-ключи, зашифрованная база TDLib и кэш будут удалены с этого ПК.",
                 PrimaryButtonText = "Удалить",
                 CloseButtonText = "Отмена",
-                XamlRoot = Root.XamlRoot
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = Root.ActualTheme
             };
             if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             {
@@ -3032,8 +3064,7 @@ public sealed partial class MainWindow : Window
         var button = new Button
         {
             Content = "Продолжить",
-            Background = Brush("#5148D8"),
-            Foreground = Brush("#FFFFFF"),
+            Style = AccentButtonStyle,
             Padding = new Thickness(14, 8, 14, 8)
         };
         Button? secondaryBtn = null;
@@ -3387,42 +3418,69 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private bool SetTheme(bool dark)
+    private bool SetTheme(AppTheme theme)
     {
-        if (_darkTheme == dark)
+        if (_theme == theme)
             return true;
 
         try
         {
-            _vm.SaveTheme(dark);
+            _vm.SaveTheme(theme);
         }
         catch
         {
             return false;
         }
 
-        _darkTheme = dark;
-        Root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
-        Root.Background = _micaEnabled ? new SolidColorBrush(Colors.Transparent) : Brush("#F6F7FB");
-        BuildShell();
-        if (_showingSettings)
-            ShowSettings();
-        else if (_activeWorkspace is { } ws)
-        {
-            if (ws.IsGlobal)
-                _ = OpenGlobalSearchAsync();
-            else if (ws.Chat is not null)
-                _ = OpenChatWorkspaceAsync(ws.Chat, ws.FolderName, ws.Topic);
-            else
-                ShowConnect();
-        }
-        else
-            ShowConnect();
+        ApplyTheme(theme);
         return true;
     }
 
-    private SolidColorBrush Brush(string hex)
+    private void ApplyTheme(AppTheme theme)
     {
+        _theme = theme;
+        Root.RequestedTheme = theme switch
+        {
+            AppTheme.Dark => ElementTheme.Dark,
+            AppTheme.Light => ElementTheme.Light,
+            _ => ElementTheme.Default
+        };
+        AppWindow.TitleBar.PreferredTheme = theme switch
+        {
+            AppTheme.Dark => TitleBarTheme.Dark,
+            AppTheme.Light => TitleBarTheme.Light,
+            _ => TitleBarTheme.UseDefaultAppMode
+        };
+        RefreshThemeColors();
+    }
+
+    private void RefreshThemeColors()
+    {
+        _darkTheme = _theme switch
+        {
+            AppTheme.Dark => true,
+            AppTheme.Light => false,
+            _ => Root.ActualTheme == ElementTheme.Dark
+        };
+        foreach (var (key, brush) in _brushes)
+            brush.Color = ResolveColor(key);
+    }
+
+    // Raised on a background thread when the user changes the Windows accent or mode.
+    private void OnSystemColorsChanged(UISettings sender, object args) => DispatcherQueue.TryEnqueue(RefreshThemeColors);
+
+    private SolidColorBrush Brush(string hex) => ThemeBrush(hex);
+
+    private Windows.UI.Color ResolveHexColor(string hex)
+    {
+        // Literal accent shades from older markup follow the system accent too.
+        switch (hex.ToUpperInvariant())
+        {
+            case "#5148D8": return ResolveColor("AccentBrush");
+            case "#EDEBFF": return ResolveColor("AccentSubtleBrush");
+            case "#DCD8FF": return ResolveColor("AccentStrongBgBrush");
+        }
+
         if (_darkTheme)
         {
             hex = hex.ToUpperInvariant() switch
@@ -3435,9 +3493,6 @@ public sealed partial class MainWindow : Window
                 "#E8EAF0" or "#ECEEF3" => "#3A3D46",
                 "#8992A3" => "#9AA3B4",
                 "#515B6D" => "#C0C7D4",
-                "#EDEBFF" => "#292743",
-                "#DCD8FF" => "#3C385E",
-                "#5148D8" => "#8D85FF",
                 "#FFF5E4" => "#3B3021",
                 "#EEF1F7" => "#292C34",
                 "#8B5E18" => "#E7C27D",
@@ -3447,17 +3502,17 @@ public sealed partial class MainWindow : Window
 
         if (hex.Length == 7)
         {
-            return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(
+            return Microsoft.UI.ColorHelper.FromArgb(
                 255,
                 Convert.ToByte(hex[1..3], 16),
                 Convert.ToByte(hex[3..5], 16),
-                Convert.ToByte(hex[5..7], 16)));
+                Convert.ToByte(hex[5..7], 16));
         }
 
-        return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(
+        return Microsoft.UI.ColorHelper.FromArgb(
             Convert.ToByte(hex[1..3], 16),
             Convert.ToByte(hex[3..5], 16),
             Convert.ToByte(hex[5..7], 16),
-            Convert.ToByte(hex[7..9], 16)));
+            Convert.ToByte(hex[7..9], 16));
     }
 }
