@@ -75,7 +75,6 @@ public sealed partial class MainWindow : Window
 
     // Active workspace state
     private CancellationTokenSource? _workspaceCts;
-    private (bool IsGlobal, TelegramChat? Chat, string? FolderName, TelegramForumTopic? Topic)? _activeWorkspace;
     private readonly List<TelegramMediaItem> _loadedItems = [];
     private readonly Dictionary<(long ChatId, long MessageId, int FileId), TelegramMediaItem> _selectedItems = [];
     private readonly Dictionary<(long ChatId, long MessageId, int FileId), BitmapImage> _miniThumbCache = [];
@@ -136,6 +135,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing += OnAppWindowClosing;
 
         BuildShell();
+        AttachNavigationInput();
 #if DEBUG
         if (DemoTdClient.IsRequested)
         {
@@ -276,21 +276,10 @@ public sealed partial class MainWindow : Window
         // Quick access + instant sidebar filter
         _topNavButtons.Clear();
         var topNav = new StackPanel { Spacing = 3, Margin = new Thickness(12, 0, 12, 8) };
-        topNav.Children.Add(NavButton("home", "\uE80F", "Обзор", () => ShowConnect()));
-        topNav.Children.Add(NavButton("global", "\uE721", "Глобальный поиск", () =>
-        {
-            if (_telegramService is not null && _telegramService.IsReady)
-                _ = OpenGlobalSearchAsync();
-            else
-                ShowConnect("Подключите аккаунт Telegram для глобального поиска по всем чатам.");
-        }));
+        topNav.Children.Add(NavButton("home", "\uE80F", "Обзор", () => Navigate(NavLocation.Home)));
+        topNav.Children.Add(NavButton("global", "\uE721", "Глобальный поиск", () => Navigate(new NavLocation(NavKind.GlobalSearch))));
         topNav.Children.Add(NavButton("saved", "\uE734", "Избранное", () =>
-        {
-            if (_telegramService?.SavedMessagesChatId is long savedId)
-                _ = OpenChatWorkspaceAsync(new TelegramChat(savedId, "Избранное", ChatCategory.SavedMessages, true), null, null);
-            else
-                ShowConnect("Подключите аккаунт, чтобы открыть Избранное.");
-        }));
+            Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
 
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });
 
@@ -329,7 +318,7 @@ public sealed partial class MainWindow : Window
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(0, 10, 0, 0)
         };
-        foot.Children.Add(NavButton("settings", "\uE713", "Настройки и данные", ShowSettings));
+        foot.Children.Add(NavButton("settings", "\uE713", "Настройки и данные", () => Navigate(new NavLocation(NavKind.Settings))));
         Grid.SetRow(foot, 3);
         sidebar.Children.Add(foot);
         ApplyActiveNavHighlight();
@@ -346,11 +335,9 @@ public sealed partial class MainWindow : Window
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var top = new Grid { Margin = new Thickness(28, 14, 32, 10) };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var top = new StackPanel { Margin = new Thickness(24, 12, 32, 6), Spacing = 10 };
 
-        var heading = new StackPanel { Spacing = 2 };
+        var heading = new StackPanel { Spacing = 2, Margin = new Thickness(4, 0, 0, 4) };
         _pageTitle.Text = "Ваша медиатека";
         _pageTitle.FontSize = 24;
         _pageTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
@@ -359,7 +346,7 @@ public sealed partial class MainWindow : Window
         _pageSubtitle.Foreground = ThemeBrush("MutedBrush");
         heading.Children.Add(_pageTitle);
         heading.Children.Add(_pageSubtitle);
-        top.Children.Add(heading);
+        _heading = heading;
 
         _status.Text = "Не подключено";
         _status.FontSize = 12;
@@ -367,8 +354,9 @@ public sealed partial class MainWindow : Window
         _status.VerticalAlignment = VerticalAlignment.Center;
         _status.MaxWidth = 340;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
-        Grid.SetColumn(_status, 1);
-        top.Children.Add(_status);
+        top.Children.Add(BuildNavigationBar());
+        top.Children.Add(heading);
+        UpdateNavigationBar();
         main.Children.Add(top);
 
         _content.Spacing = 14;
@@ -378,7 +366,7 @@ public sealed partial class MainWindow : Window
             Content = _content,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
-        _workspaceHost.Margin = new Thickness(28, 8, 32, 8);
+        _workspaceHost.Margin = new Thickness(28, 4, 32, 8);
         _workspaceHost.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnWorkspacePointerWheelChanged), handledEventsToo: true);
         Grid.SetRow(_workspaceHost, 1);
         main.Children.Add(_workspaceHost);
@@ -430,18 +418,19 @@ public sealed partial class MainWindow : Window
 
                 var isExpanded = _expandedFolderIds.Contains(folder.Id) || !string.IsNullOrEmpty(filter);
                 var chevron = isExpanded ? "\uE70D" : "\uE76C";
-                var folderBtn = TreeItemButton($"folder:{folder.Id}", "\uE8B7", $"{folder.Title} ({folderChats.Count})", 0, () =>
-                {
-                    if (!_expandedFolderIds.Remove(folder.Id))
-                        _expandedFolderIds.Add(folder.Id);
-                    RenderSourceTree();
-                }, chevronGlyph: chevron);
-                _sourceTreeHost.Children.Add(folderBtn);
+                var folderKey = $"folder:{folder.Id}";
+                _sourceTreeHost.Children.Add(TreeItemButton(folderKey, "\uE8B7", $"{folder.Title} ({folderChats.Count})", 0,
+                    () => Navigate(new NavLocation(NavKind.Folder, folder.Id)), chevron, () =>
+                    {
+                        if (!_expandedFolderIds.Remove(folder.Id))
+                            _expandedFolderIds.Add(folder.Id);
+                        RenderSourceTree();
+                    }));
 
                 if (isExpanded)
                 {
                     foreach (var chat in folderChats)
-                        AddChatTreeNode(chat, folder.Title, indent: 16);
+                        AddChatTreeNode(chat, new NavLocation(NavKind.Chat, folder.Id, chat.Id), indent: 16);
                 }
             }
         }
@@ -454,7 +443,7 @@ public sealed partial class MainWindow : Window
         {
             AddTreeSectionHeader($"КАНАЛЫ ({channels.Count})");
             foreach (var ch in channels)
-                AddChatTreeNode(ch, null, indent: 0);
+                AddChatTreeNode(ch, new NavLocation(NavKind.Chat, ChatId: ch.Id), indent: 0);
         }
 
         // 3. Groups & Forums
@@ -465,7 +454,7 @@ public sealed partial class MainWindow : Window
         {
             AddTreeSectionHeader($"ГРУППЫ И ФОРУМЫ ({groups.Count})");
             foreach (var grp in groups)
-                AddChatTreeNode(grp, null, indent: 0);
+                AddChatTreeNode(grp, new NavLocation(NavKind.Chat, ChatId: grp.Id), indent: 0);
         }
 
         // 4. Private & Bots
@@ -476,7 +465,7 @@ public sealed partial class MainWindow : Window
         {
             AddTreeSectionHeader($"ЛИЧНЫЕ И БОТЫ ({privates.Count})");
             foreach (var p in privates)
-                AddChatTreeNode(p, null, indent: 0);
+                AddChatTreeNode(p, new NavLocation(NavKind.Chat, ChatId: p.Id), indent: 0);
         }
 
         // 5. Archive
@@ -485,9 +474,20 @@ public sealed partial class MainWindow : Window
             .ToList();
         if (archive.Count > 0)
         {
-            AddTreeSectionHeader($"АРХИВ ({archive.Count})");
-            foreach (var arch in archive)
-                AddChatTreeNode(arch, "Архив", indent: 0);
+            var isExpanded = _archiveExpanded || !string.IsNullOrEmpty(filter);
+            var archiveNode = TreeItemButton("archive", "\uE7B8", $"Архив ({archive.Count})", 0,
+                () => Navigate(new NavLocation(NavKind.Archive)), isExpanded ? "\uE70D" : "\uE76C", () =>
+                {
+                    _archiveExpanded = !_archiveExpanded;
+                    RenderSourceTree();
+                });
+            archiveNode.Margin = new Thickness(0, 12, 0, 0);
+            _sourceTreeHost.Children.Add(archiveNode);
+            if (isExpanded)
+            {
+                foreach (var arch in archive)
+                    AddChatTreeNode(arch, new NavLocation(NavKind.Chat, ChatId: arch.Id, FromArchive: true), indent: 16);
+            }
         }
 
         if (_sourceTreeHost.Children.Count == 0 && !string.IsNullOrEmpty(filter))
@@ -515,72 +515,32 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private void AddChatTreeNode(TelegramChat chat, string? folderName, int indent)
+    private void AddChatTreeNode(TelegramChat chat, NavLocation location, int indent)
     {
         if (_sourceTreeHost is null)
             return;
 
-        if (chat.IsForum)
+        if (!chat.IsForum)
         {
-            var expanded = _expandedForumChatIds.Contains(chat.Id);
-            var chevron = expanded ? "\uE70D" : "\uE76C";
-            var btn = TreeItemButton($"chat:{chat.Id}", "\uE8F2", $"{chat.Title} [Форум]", indent, async () =>
-            {
-                if (_expandedForumChatIds.Remove(chat.Id))
-                {
-                    RenderSourceTree();
-                    return;
-                }
-
-                _expandedForumChatIds.Add(chat.Id);
-                if (!_forumTopicsCache.ContainsKey(chat.Id) && _telegramService is not null)
-                {
-                    _status.Text = $"Загружаем топики форума «{chat.Title}»…";
-                    try
-                    {
-                        var topics = await _telegramService.GetForumTopicsAsync(chat.Id);
-                        _forumTopicsCache[chat.Id] = topics;
-                        _status.Text = $"Загружено топиков: {topics.Count}";
-                    }
-                    catch
-                    {
-                        _expandedForumChatIds.Remove(chat.Id);
-                        _status.Text = $"Не удалось загрузить топики форума «{chat.Title}». Нажмите снова, чтобы повторить.";
-                    }
-                }
-                RenderSourceTree();
-                await OpenChatWorkspaceAsync(chat, folderName, null);
-            }, chevronGlyph: chevron);
-            _sourceTreeHost.Children.Add(btn);
-
-            if (expanded && _forumTopicsCache.TryGetValue(chat.Id, out var topics))
-            {
-                foreach (var topic in topics)
-                {
-                    var topicBtn = TreeItemButton($"topic:{chat.Id}:{topic.ForumTopicId}", "\uE8BD", topic.Name, indent + 20, () =>
-                        _ = OpenChatWorkspaceAsync(chat, folderName, topic));
-                    _sourceTreeHost.Children.Add(topicBtn);
-                }
-            }
+            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), chat.Title, indent, () => Navigate(location)));
+            return;
         }
-        else
+
+        var expanded = _expandedForumChatIds.Contains(chat.Id);
+        _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), chat.Title, indent,
+            () => Navigate(location), expanded ? "\uE70D" : "\uE76C", () => ToggleForum(chat)));
+
+        if (expanded && _forumTopicsCache.TryGetValue(chat.Id, out var topics))
         {
-            var iconGlyph = chat.Category switch
+            foreach (var topic in topics)
             {
-                ChatCategory.SavedMessages => "\uE734",
-                ChatCategory.Channel => "\uE789",
-                ChatCategory.GroupOrForum => "\uE716",
-                ChatCategory.Archive => "\uE8F1",
-                _ => "\uE77B"
-            };
-            var navKey = chat.IsSavedMessages ? "saved" : $"chat:{chat.Id}";
-            var btn = TreeItemButton(navKey, iconGlyph, chat.Title, indent, () =>
-                _ = OpenChatWorkspaceAsync(chat, folderName, null));
-            _sourceTreeHost.Children.Add(btn);
+                var topicLocation = location with { Kind = NavKind.Topic, TopicId = topic.ForumTopicId };
+                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), "\uE8BD", topic.Name, indent + 20, () => Navigate(topicLocation)));
+            }
         }
     }
 
-    private Button TreeItemButton(string navKey, string iconGlyph, string label, int leftIndent, Action action, string? chevronGlyph = null)
+    private FrameworkElement TreeItemButton(string navKey, string iconGlyph, string label, int leftIndent, Action action, string? chevronGlyph = null, Action? toggle = null)
     {
         var isActive = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal);
         var b = new Button
@@ -614,10 +574,10 @@ public sealed partial class MainWindow : Window
         var col = 1;
         if (chevronGlyph is not null)
         {
-            var chev = Icon(chevronGlyph, 10, ThemeBrush("SubtleTextBrush"));
-            chev.Margin = new Thickness(0, 1, 0, 0);
-            Grid.SetColumn(chev, col++);
-            grid.Children.Add(chev);
+            // Only a place for the separate chevron button below.
+            var gap = new Border { Width = 10 };
+            Grid.SetColumn(gap, col++);
+            grid.Children.Add(gap);
         }
 
         var icon = Icon(iconGlyph, 14, isActive ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush"));
@@ -652,7 +612,27 @@ public sealed partial class MainWindow : Window
         };
         AutomationProperties.SetName(b, label);
         b.Click += (_, _) => action();
-        return b;
+        if (chevronGlyph is null || toggle is null)
+            return b;
+
+        // The name opens the folder, the chevron only expands it.
+        var chevron = new Button
+        {
+            Content = Icon(chevronGlyph, 10, ThemeBrush("SubtleTextBrush")),
+            Width = 22,
+            Padding = new Thickness(0),
+            Margin = new Thickness(13 + leftIndent, 3, 0, 3),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = new Thickness(0)
+        };
+        AutomationProperties.SetName(chevron, $"Раскрыть или свернуть «{label}»");
+        chevron.Click += (_, _) => toggle();
+        var host = new Grid();
+        host.Children.Add(b);
+        host.Children.Add(chevron);
+        return host;
     }
 
     private Button NavButton(string navKey, string iconGlyph, string label, Action action)
@@ -846,7 +826,6 @@ public sealed partial class MainWindow : Window
     private void ShowConnect(string? message = null)
     {
         _showingSettings = false;
-        _activeWorkspace = null;
         ShowWorkspaceHost(false);
         SetSelectedNav("home");
         ResetQrUiState();
@@ -888,7 +867,7 @@ public sealed partial class MainWindow : Window
             Style = AccentButtonStyle,
             Padding = new Thickness(16, 10, 16, 10)
         };
-        connect.Click += (_, _) => ShowSettings();
+        connect.Click += (_, _) => Navigate(new NavLocation(NavKind.Settings));
         actionsRow.Children.Add(connect);
 
         if (_telegramService is not null && _telegramService.IsReady)
@@ -898,7 +877,7 @@ public sealed partial class MainWindow : Window
                 Content = "Открыть глобальный поиск",
                 Padding = new Thickness(16, 10, 16, 10)
             };
-            globalBtn.Click += (_, _) => _ = OpenGlobalSearchAsync();
+            globalBtn.Click += (_, _) => Navigate(new NavLocation(NavKind.GlobalSearch));
             actionsRow.Children.Add(globalBtn);
         }
 
@@ -942,75 +921,7 @@ public sealed partial class MainWindow : Window
         _content.Children.Add(featuresCard);
     }
 
-    private async Task OpenGlobalSearchAsync()
-    {
-        if (_telegramService is null)
-            return;
-
-        _showingSettings = false;
-        _activeWorkspace = (true, null, null, null);
-        SetSelectedNav("global");
-        _workspaceCts?.Cancel();
-        _workspaceCts = new CancellationTokenSource();
-        var ct = _workspaceCts.Token;
-
-        _pageTitle.Text = "Глобальный поиск по вложениям";
-        _pageSubtitle.Text = "Поиск файлов, документов, медиа и аудио по всем доступным чатам Telegram";
-        _content.Children.Clear();
-        _loadedItems.Clear();
-        _selectedItems.Clear();
-
-        await RenderExplorerWorkspaceAsync(
-            breadcrumbs: [("Источники", null), ("Глобальный поиск", null)],
-            isGlobalSearch: true,
-            chat: null,
-            topic: null,
-            ct: ct);
-    }
-
-    private async Task OpenChatWorkspaceAsync(TelegramChat chat, string? folderName, TelegramForumTopic? topic)
-    {
-        if (_telegramService is null)
-            return;
-
-        _showingSettings = false;
-        _activeWorkspace = (false, chat, folderName, topic);
-        SetSelectedNav(topic is not null
-            ? $"topic:{chat.Id}:{topic.ForumTopicId}"
-            : chat.IsSavedMessages ? "saved" : $"chat:{chat.Id}");
-        _workspaceCts?.Cancel();
-        _workspaceCts = new CancellationTokenSource();
-        var ct = _workspaceCts.Token;
-
-        _pageTitle.Text = topic is null ? chat.Title : $"{chat.Title} / {topic.Name}";
-        _pageSubtitle.Text = topic is null
-            ? "Вложения чата · индексация через TDLib searchChatMessages"
-            : $"Топик форума (#{topic.ForumTopicId})";
-        _content.Children.Clear();
-        _loadedItems.Clear();
-        _selectedItems.Clear();
-
-        var crumbs = new List<(string Label, Action? Navigate)>
-        {
-            ("Источники", () => ShowConnect())
-        };
-        if (!string.IsNullOrWhiteSpace(folderName))
-            crumbs.Add((folderName, null));
-
-        crumbs.Add((chat.Title, topic is null ? null : () => _ = OpenChatWorkspaceAsync(chat, folderName, null)));
-        if (topic is not null)
-            crumbs.Add((topic.Name, null));
-
-        await RenderExplorerWorkspaceAsync(
-            breadcrumbs: crumbs,
-            isGlobalSearch: false,
-            chat: chat,
-            topic: topic,
-            ct: ct);
-    }
-
     private async Task RenderExplorerWorkspaceAsync(
-        IReadOnlyList<(string Label, Action? Navigate)> breadcrumbs,
         bool isGlobalSearch,
         TelegramChat? chat,
         TelegramForumTopic? topic,
@@ -1030,49 +941,7 @@ public sealed partial class MainWindow : Window
             _workspaceHost.Children.Add(element);
         }
 
-        // 1. Breadcrumb bar
-        var crumbBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        for (var i = 0; i < breadcrumbs.Count; i++)
-        {
-            if (i > 0)
-                crumbBar.Children.Add(new TextBlock { Text = "›", Foreground = Brush("#8992A3"), VerticalAlignment = VerticalAlignment.Center });
-
-            var (label, nav) = breadcrumbs[i];
-            if (nav is not null)
-            {
-                var linkBtn = new Button
-                {
-                    Content = label,
-                    Padding = new Thickness(6, 3, 6, 3),
-                    Background = new SolidColorBrush(Colors.Transparent),
-                    BorderThickness = new Thickness(0),
-                    Foreground = Brush("#5148D8"),
-                    FontSize = 13
-                };
-                linkBtn.Click += (_, _) => nav();
-                crumbBar.Children.Add(linkBtn);
-            }
-            else
-            {
-                crumbBar.Children.Add(new TextBlock
-                {
-                    Text = label,
-                    FontSize = 13,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 3, 4, 3)
-                });
-            }
-        }
-        var crumbScroll = new ScrollViewer
-        {
-            Content = crumbBar,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-        AddRow(crumbScroll, GridLength.Auto);
-
-        // 2. Toolbar (Search, Type Filter, Sort, View Mode) — unified height & rounded corners
+        // 1. Toolbar (Search, Type Filter, Sort, View Mode) — unified height & rounded corners
         const double toolbarHeight = 38;
         var toolbarCorner = new CornerRadius(4);
         var toolbar = new Grid { ColumnSpacing = 8 };
@@ -1149,26 +1018,13 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(sortBox, 3);
         toolbar.Children.Add(sortBox);
 
-        var viewModeBox = new ComboBox
-        {
-            Width = 168,
-            Height = toolbarHeight,
-            MinHeight = toolbarHeight,
-            CornerRadius = toolbarCorner,
-            VerticalAlignment = VerticalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        viewModeBox.Items.Add(IconLabel("\uE8FD", "Таблица"));
-        viewModeBox.Items.Add(IconLabel("\uE8A9", "Список"));
-        viewModeBox.Items.Add(IconLabel("\uECA5", "Ярлыки"));
-        viewModeBox.Items.Add(IconLabel("\uE80A", "Сетка"));
-        viewModeBox.SelectedIndex = (int)_viewMode;
+        var viewModeBox = BuildViewModeBox();
         Grid.SetColumn(viewModeBox, 4);
         toolbar.Children.Add(viewModeBox);
         AddRow(toolbar, GridLength.Auto);
         _searchBox = searchBox;
 
-        // 3. Column headers, file list and empty state
+        // 2. Column headers, file list and empty state
         var headerHost = new Border { Padding = new Thickness(1, 0, 1, 0) };
         AddRow(headerHost, GridLength.Auto);
 
@@ -1189,7 +1045,7 @@ public sealed partial class MainWindow : Window
         listHost.Children.Add(emptyText);
         AddRow(listHost, new GridLength(1, GridUnitType.Star));
 
-        // 4. Status bar. Its height is constant, so selecting a file never moves the list under the pointer.
+        // 3. Status bar. Its height is constant, so selecting a file never moves the list under the pointer.
         var statusBar = new Grid { Height = 40, ColumnSpacing = 12, BorderBrush = ThemeBrush("BorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0) };
         statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1218,12 +1074,14 @@ public sealed partial class MainWindow : Window
         var hasMore = true;
         var isFetching = false;
 
+        IReadOnlyList<TelegramMediaItem> shown = [];
+        var pageRequests = new LatestRequest(ct);
         CheckBox? headerCheck = null;
 
         void UpdateSelection()
         {
             _selectedItems.Clear();
-            foreach (var item in fileList.SelectedItems)
+            foreach (var item in fileList.SelectedItems.Cast<TelegramMediaItem>())
                 _selectedItems[(item.ChatId, item.MessageId, item.FileId)] = item;
 
             var count = _selectedItems.Count;
@@ -1256,6 +1114,7 @@ public sealed partial class MainWindow : Window
         {
             var sorted = GetSortedItems();
             RenderHeader();
+            shown = sorted;
             fileList.SetItems(sorted);
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
                 ? "Введите запрос выше или выберите тип файла для поиска вложений по всем чатам."
@@ -1306,10 +1165,10 @@ public sealed partial class MainWindow : Window
 
         FileListAppearance AppearanceOf(ExplorerViewMode mode) => mode switch
         {
-            ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, BuildListItem),
-            ExplorerViewMode.Tiles => new(280, 72, 6, VerticalAlignment.Center, BuildTile),
-            ExplorerViewMode.Grid => new(180, 196, 8, VerticalAlignment.Top, BuildGridCard),
-            _ => new(0, 44, 2, VerticalAlignment.Center, BuildTableRow)
+            ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, e => BuildListItem((TelegramMediaItem)e)),
+            ExplorerViewMode.Tiles => new(280, 72, 6, VerticalAlignment.Center, e => BuildTile((TelegramMediaItem)e)),
+            ExplorerViewMode.Grid => new(180, 196, 8, VerticalAlignment.Top, e => BuildGridCard((TelegramMediaItem)e)),
+            _ => new(0, 44, 2, VerticalAlignment.Center, e => BuildTableRow((TelegramMediaItem)e))
         };
 
         TextBlock Muted(string text, double size = 12) => new()
@@ -1474,11 +1333,12 @@ public sealed partial class MainWindow : Window
 
         async Task FetchNextPageAsync(bool reset)
         {
-            if (isFetching || _telegramService is null)
+            if (isFetching && !reset || _telegramService is null)
                 return;
 
             if (reset)
             {
+                isFetching = false;
                 _loadedItems.Clear();
                 _selectedItems.Clear();
                 nextFromMessageId = 0;
@@ -1491,6 +1351,7 @@ public sealed partial class MainWindow : Window
             if (!hasMore)
                 return;
 
+            var pageCt = pageRequests.Begin();
             isFetching = true;
             loadMoreBtn.IsEnabled = false;
             infoLine.Text = isGlobalSearch
@@ -1506,7 +1367,8 @@ public sealed partial class MainWindow : Window
                         nextGlobalOffset,
                         GetSelectedFilter(),
                         searchBox.Text.Trim(),
-                        ct);
+                        pageCt);
+                    pageCt.ThrowIfCancellationRequested();
                     nextGlobalOffset = page.NextSearchOffset;
                 }
                 else if (chat is not null)
@@ -1517,7 +1379,8 @@ public sealed partial class MainWindow : Window
                         nextFromMessageId,
                         GetSelectedFilter(),
                         searchBox.Text.Trim(),
-                        ct);
+                        pageCt);
+                    pageCt.ThrowIfCancellationRequested();
                     nextFromMessageId = page.NextFromMessageId;
                 }
                 else
@@ -1545,13 +1408,17 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
             {
-                infoLine.Text = ex.Message;
+                if (!pageCt.IsCancellationRequested)
+                    infoLine.Text = ex.Message;
             }
             finally
             {
-                isFetching = false;
-                loadMoreBtn.IsEnabled = hasMore;
-                loadMoreBtn.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
+                if (!pageCt.IsCancellationRequested)
+                {
+                    isFetching = false;
+                    loadMoreBtn.IsEnabled = hasMore;
+                    loadMoreBtn.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
+                }
             }
         }
 
@@ -1571,24 +1438,18 @@ public sealed partial class MainWindow : Window
         };
         viewModeBox.SelectionChanged += (_, _) =>
         {
-            var nextMode = Enum.IsDefined(typeof(ExplorerViewMode), viewModeBox.SelectedIndex)
-                ? (ExplorerViewMode)viewModeBox.SelectedIndex
-                : ExplorerViewMode.Table;
-            if (nextMode == _viewMode)
+            if (!TakeViewMode(viewModeBox))
                 return;
-            _viewMode = nextMode;
-            _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
-            _status.Text = $"Вид: {GetViewModeLabel(nextMode)}";
             RenderHeader();
             UpdateSelection();
-            fileList.SetAppearance(AppearanceOf(nextMode));
+            fileList.SetAppearance(AppearanceOf(_viewMode));
         };
 
         fileList.SelectionChanged += UpdateSelection;
-        fileList.PreviewRequested += index => _ = ShowQuickLookAsync(fileList.Items, index);
-        fileList.OpenRequested += index => OpenItem(fileList.Items, index, infoLine);
+        fileList.PreviewRequested += index => _ = ShowQuickLookAsync(shown, index);
+        fileList.OpenRequested += index => OpenItem(shown, index, infoLine);
         fileList.MenuRequested += (index, target, position) =>
-            BuildItemContextFlyout(fileList.Items[index], fileList.Items, index, infoLine, isGlobalSearch).ShowAt(target, position);
+            BuildItemContextFlyout(shown[index], shown, index, infoLine, isGlobalSearch).ShowAt(target, position);
         fileList.SetAppearance(AppearanceOf(_viewMode));
 
         CancellationTokenSource? batchExportCts = null;
@@ -1699,6 +1560,8 @@ public sealed partial class MainWindow : Window
         _workspaceHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (_mainScroll is not null)
             _mainScroll.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        if (_heading is not null)
+            _heading.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
         if (visible)
             return;
         _workspaceHost.Children.Clear();
@@ -1748,7 +1611,7 @@ public sealed partial class MainWindow : Window
         if (isGlobalSearch && _sourceTree is not null && _sourceTree.AllChatsById.TryGetValue(item.ChatId, out var sourceChat))
         {
             var jumpItem = new MenuFlyoutItem { Text = $"Перейти в чат «{sourceChat.Title}»" };
-            jumpItem.Click += (_, _) => _ = OpenChatWorkspaceAsync(sourceChat, null, null);
+            jumpItem.Click += (_, _) => Navigate(new NavLocation(NavKind.Chat, ChatId: sourceChat.Id));
             flyout.Items.Add(jumpItem);
         }
 
@@ -1809,14 +1672,6 @@ public sealed partial class MainWindow : Window
         IsChecked = isChecked,
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Center
-    };
-
-    private static string GetViewModeLabel(ExplorerViewMode mode) => mode switch
-    {
-        ExplorerViewMode.List => "Список",
-        ExplorerViewMode.Tiles => "Ярлыки",
-        ExplorerViewMode.Grid => "Сетка",
-        _ => "Таблица"
     };
 
     private static readonly ExplorerViewMode[] ViewModeZoomOrder =
@@ -2051,6 +1906,11 @@ public sealed partial class MainWindow : Window
             {
                 _searchBox.Focus(FocusState.Keyboard);
                 _searchBox.SelectAll();
+                e.Handled = true;
+            }
+            else if (e.Key == VirtualKey.Back && e.OriginalSource is not (TextBox or PasswordBox))
+            {
+                GoBack();
                 e.Handled = true;
             }
             return;
@@ -2368,6 +2228,8 @@ public sealed partial class MainWindow : Window
                     _expandedFolderIds.Clear();
                     _expandedForumChatIds.Clear();
                     _pendingPostLoginNavigate = false;
+                    _history.Reset(new NavLocation(NavKind.Settings));
+                    UpdateNavigationBar();
                     RenderSourceTree();
                     _authActions?.Children.Clear();
                     if (_authErrorText is not null) _authErrorText.Text = string.Empty;
@@ -2539,8 +2401,15 @@ public sealed partial class MainWindow : Window
         if (_pendingPostLoginNavigate && _telegramService?.SavedMessagesChatId is long savedId)
         {
             _pendingPostLoginNavigate = false;
-            _ = OpenChatWorkspaceAsync(new TelegramChat(savedId, "Избранное", ChatCategory.SavedMessages, true), null, null);
+            Navigate(new NavLocation(NavKind.Chat, ChatId: savedId), replace: _history.Current.Kind == NavKind.Settings);
+            return;
         }
+
+        UpdateNavigationBar();
+        if (_onSourcesChanged is not null)
+            _onSourcesChanged();
+        else if (_history.Current.Kind == NavKind.Home && !_showingSettings && IsConnected)
+            ShowLocation(NavLocation.Home, null);
     });
 
     private void SetTelegramStatus(string text) => DispatcherQueue.TryEnqueue(() => _status.Text = text);
@@ -2556,7 +2425,7 @@ public sealed partial class MainWindow : Window
     private void ShowAuthorizationInput(string state) => DispatcherQueue.TryEnqueue(() =>
     {
         if (!_showingSettings)
-            ShowSettings();
+            Navigate(new NavLocation(NavKind.Settings));
 
         if (_authActions is null || _telegramService is null)
             return;
@@ -2729,7 +2598,7 @@ public sealed partial class MainWindow : Window
     private void ShowQrCode(string link) => DispatcherQueue.TryEnqueue(async () =>
     {
         if (!_showingSettings)
-            ShowSettings();
+            Navigate(new NavLocation(NavKind.Settings));
 
         if (_authActions is null || _telegramService is null)
             return;

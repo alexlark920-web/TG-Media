@@ -13,13 +13,21 @@ using Windows.UI.Core;
 
 namespace TExplorer;
 
+/// <summary>Anything the list can show: a file, a chat or a folder.</summary>
+internal interface IFileListEntry
+{
+    (long, long, int) Key { get; }
+    string Name { get; }
+    string Kind { get; }
+}
+
 /// <summary>How one view mode looks: item size and the content of an item.</summary>
 internal sealed record FileListAppearance(
     double MinItemWidth,
     double ItemHeight,
     double Gap,
     VerticalAlignment CheckBoxPosition,
-    Func<TelegramMediaItem, UIElement> BuildContent);
+    Func<IFileListEntry, UIElement> BuildContent);
 
 /// <summary>
 /// The file list of every view mode: virtualized items, mouse and keyboard selection, rubber band.
@@ -39,7 +47,7 @@ internal sealed class FileListView : ContentControl
     private readonly DispatcherTimer _autoScroll = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private readonly Dictionary<int, FileListItem> _realized = [];
 
-    private IReadOnlyList<TelegramMediaItem> _items = [];
+    private IReadOnlyList<IFileListEntry> _items = [];
     private FileListAppearance? _appearance;
     private bool _showCurrent;
     private int _hoverIndex = -1;
@@ -107,6 +115,12 @@ internal sealed class FileListView : ContentControl
         GotFocus += (_, _) => UpdateVisuals();
         LostFocus += (_, _) => UpdateVisuals();
         Unloaded += (_, _) => _autoScroll.Stop();
+        // A page that has just opened is ready for the keyboard.
+        Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            Focus(FocusState.Programmatic);
+            ScrollToCurrent();
+        });
     }
 
     public event Action? SelectionChanged;
@@ -118,9 +132,9 @@ internal sealed class FileListView : ContentControl
     /// <summary>True while something above the list, such as the viewer, owns the keyboard.</summary>
     public Func<bool> IsKeyboardSuspended { get; set; } = () => false;
 
-    public IReadOnlyList<TelegramMediaItem> Items => _items;
+    public IReadOnlyList<IFileListEntry> Items => _items;
     public int SelectedCount => _selection.Count;
-    public IEnumerable<TelegramMediaItem> SelectedItems => _selection.SelectedIndexes.Select(i => _items[i]);
+    public IEnumerable<IFileListEntry> SelectedItems => _selection.SelectedIndexes.Select(i => _items[i]);
 
     private FileGridGeometry Geometry => _layout.GeometryFor(_items.Count, _repeater.ActualWidth);
 
@@ -135,13 +149,21 @@ internal sealed class FileListView : ContentControl
         ScrollToCurrent();
     }
 
-    public void SetItems(IReadOnlyList<TelegramMediaItem> items)
+    public void SetItems(IReadOnlyList<IFileListEntry> items)
     {
         CancelGesture();
         _items = items;
-        _selection.SetItems(items.Select(i => (i.ChatId, i.MessageId, i.FileId)).ToList());
+        _selection.SetItems(items.Select(i => i.Key).ToList());
         _realized.Clear();
         _repeater.ItemsSource = items;
+        OnSelectionChanged();
+    }
+
+    /// <summary>Selects an item before the list is on screen; it is scrolled into view once it is.</summary>
+    public void SelectOnLoad(int index)
+    {
+        _showCurrent = true;
+        _selection.Click(index);
         OnSelectionChanged();
     }
 
@@ -552,7 +574,7 @@ internal sealed class FileListView : ContentControl
         public UIElement GetElement(ElementFactoryGetArgs args)
         {
             var item = _free.Count > 0 ? _free.Pop() : new FileListItem(owner, owner._brush);
-            item.Bind((TelegramMediaItem)args.Data, owner._appearance!);
+            item.Bind((IFileListEntry)args.Data, owner._appearance!);
             return item;
         }
 
@@ -588,7 +610,7 @@ internal sealed class FileListItem : ContentControl
     private readonly Border _slot = new();
     private readonly Border _frame;
     private readonly CheckBox _check;
-    private TelegramMediaItem? _item;
+    private IFileListEntry? _item;
     private bool _hover;
     private bool _selected;
     private bool _current;
@@ -628,7 +650,7 @@ internal sealed class FileListItem : ContentControl
 
     public int Index { get; set; } = -1;
 
-    public void Bind(TelegramMediaItem item, FileListAppearance appearance)
+    public void Bind(IFileListEntry item, FileListAppearance appearance)
     {
         _item = item;
         _check.VerticalAlignment = appearance.CheckBoxPosition;

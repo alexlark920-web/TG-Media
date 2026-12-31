@@ -10,7 +10,7 @@ namespace TExplorer;
 /// </summary>
 internal sealed class DemoTdClient : ITdClient
 {
-    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3;
+    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4;
     private const int UnavailableFileId = 5;
 
     private readonly string _files;
@@ -36,8 +36,10 @@ internal sealed class DemoTdClient : ITdClient
 
     public async Task<string> SendAsync(string method, object? parameters = null, CancellationToken cancellationToken = default)
     {
-        await Task.Delay(40, cancellationToken); // TDLib never answers synchronously either.
         var request = parameters as JsonObject ?? JsonSerializer.SerializeToNode(parameters)?.AsObject() ?? [];
+        // Never synchronous, like TDLib. Topics and the channel are slow on purpose, to leave a page while it loads.
+        var slow = method == "getForumTopics" || method == "searchChatMessages" && (long?)request["chat_id"] == ChannelId;
+        await Task.Delay(slow ? 1500 : 40, cancellationToken);
         return Answer(method, request).ToJsonString();
     }
 
@@ -71,6 +73,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId],
         "chatListFolder" => [ForumId, ChannelId],
+        "chatListArchive" => [ArchivedId],
         _ => []
     };
 
@@ -78,7 +81,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         ["@type"] = "chat",
         ["id"] = id,
-        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", _ => "Demo" },
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", ArchivedId => "Старый проект", _ => "Demo" },
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
             : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id }

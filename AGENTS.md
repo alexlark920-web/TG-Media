@@ -40,6 +40,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `MediaPlayerOverlay.cs`, `TdlibStreamingStream.cs` — Quick Look overlay, audio/video player and streaming from TDLib.
 - `tests/TExplorer.Tests` — xUnit tests; app sources are linked, WinUI is not started.
 - `FileListView.cs`, `FileSelection.cs`, `FileGridGeometry.cs`, `MediaTypeRules.cs` — File list of every view mode, its selection and layout logic.
+- `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, lists of folders and chats. Open pages only through `Navigate`.
 - `dev\DemoTdClient.cs` — Made-up Telegram account for Debug builds (`TEXPLORER_DEMO=1`).
 - `TelegramService.cs` — TDLib authorization state machine, chat/folder/topic discovery, attachment search/pagination, and file download tracking (`updateFile`).
 - `MainViewModel.cs` — Local storage paths (`%LOCALAPPDATA%\TExplorer`), theme persistence, and DPAPI-encrypted credentials & TDLib DB key management.

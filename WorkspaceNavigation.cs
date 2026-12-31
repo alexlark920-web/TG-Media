@@ -1,0 +1,571 @@
+using Microsoft.UI;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
+
+namespace TExplorer;
+
+// Where the user is and how to get elsewhere: history, path bar and the pages that list folders and chats.
+public sealed partial class MainWindow
+{
+    private readonly NavigationHistory _history = new(NavLocation.Home);
+    private readonly StackPanel _pathBar = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private readonly HashSet<long> _loadingForumIds = [];
+    private StackPanel? _heading;
+    private Button? _backButton;
+    private Button? _forwardButton;
+    private Button? _upButton;
+    private Action? _onSourcesChanged;
+    private bool _archiveExpanded;
+
+    /// <summary>A folder or chat shown as an item of a list.</summary>
+    private sealed record SourceEntry(NavLocation Location, string Name, string Kind, string Glyph) : IFileListEntry
+    {
+        public (long, long, int) Key => (((long)Location.Kind << 32) | (uint)Location.FolderId, Location.ChatId, Location.TopicId);
+    }
+
+    private void Navigate(NavLocation location, bool replace = false)
+    {
+        if (NeedsAccount(location) && !IsConnected)
+        {
+            ShowConnect("Подключите аккаунт Telegram, чтобы открыть этот раздел.");
+            return;
+        }
+
+        var from = _history.Current;
+        if (replace)
+            _history.Replace(location);
+        else
+            _history.Push(location);
+        ShowLocation(location, from);
+    }
+
+    private void GoBack() => Restore(_history.Back(Exists));
+
+    private void GoForward() => Restore(_history.Forward(Exists));
+
+    private void GoUp()
+    {
+        if (_quickLookOverlay is null && _history.Current.Parent is { } parent)
+            Navigate(parent);
+    }
+
+    private void Restore(NavLocation? location)
+    {
+        if (location is not null)
+            ShowLocation(location, null);
+    }
+
+    private bool IsConnected => _telegramService is { IsReady: true } && _sourceTree is not null;
+
+    private static bool NeedsAccount(NavLocation location) => location.Kind is not (NavKind.Home or NavKind.Settings);
+
+    private bool Exists(NavLocation location) => !NeedsAccount(location) || IsConnected && location.Kind switch
+    {
+        NavKind.Folder => FindFolder(location.FolderId) is not null,
+        NavKind.Chat => FindChat(location.ChatId) is not null,
+        NavKind.Topic => FindTopic(location) is not null,
+        _ => true
+    };
+
+    private TelegramChatFolder? FindFolder(int id) => _sourceTree?.Folders.FirstOrDefault(f => f.Id == id);
+
+    private TelegramChat? FindChat(long id) =>
+        id == _telegramService?.SavedMessagesChatId ? new TelegramChat(id, "Избранное", ChatCategory.SavedMessages, true)
+        : _sourceTree?.AllChatsById.GetValueOrDefault(id);
+
+    private TelegramForumTopic? FindTopic(NavLocation location) =>
+        _forumTopicsCache.GetValueOrDefault(location.ChatId)?.FirstOrDefault(t => t.ForumTopicId == location.TopicId);
+
+    private string NameOf(NavLocation location) => location.Kind switch
+    {
+        NavKind.Home => "Обзор",
+        NavKind.Settings => "Настройки и данные",
+        NavKind.GlobalSearch => "Глобальный поиск",
+        NavKind.Folder => FindFolder(location.FolderId)?.Title ?? "Папка",
+        NavKind.Archive => "Архив",
+        NavKind.Topic => FindTopic(location)?.Name ?? "Топик",
+        _ => FindChat(location.ChatId)?.Title ?? "Чат"
+    };
+
+    private string NavKeyOf(NavLocation location) => location.Kind switch
+    {
+        NavKind.Home => "home",
+        NavKind.Settings => "settings",
+        NavKind.GlobalSearch => "global",
+        NavKind.Folder => $"folder:{location.FolderId}",
+        NavKind.Archive => "archive",
+        NavKind.Topic => $"topic:{location.ChatId}:{location.TopicId}",
+        _ => location.ChatId == _telegramService?.SavedMessagesChatId ? "saved" : $"chat:{location.ChatId}"
+    };
+
+    /// <param name="from">The place left by going up; it gets selected in the list, as in Explorer.</param>
+    private void ShowLocation(NavLocation location, NavLocation? from)
+    {
+        if (_quickLookOverlay is not null)
+            CloseQuickLook();
+        _onSourcesChanged = null;
+        UpdateNavigationBar();
+
+        switch (location.Kind)
+        {
+            case NavKind.Settings:
+                ShowSettings();
+                return;
+            case NavKind.Home when !IsConnected:
+                ShowConnect();
+                return;
+        }
+
+        _showingSettings = false;
+        _workspaceCts?.Cancel();
+        _workspaceCts = new CancellationTokenSource();
+        SetSelectedNav(NavKeyOf(location));
+        _content.Children.Clear();
+        _loadedItems.Clear();
+        _selectedItems.Clear();
+
+        switch (location.Kind)
+        {
+            case NavKind.GlobalSearch:
+                _ = RenderExplorerWorkspaceAsync(true, null, null, _workspaceCts.Token);
+                break;
+            case NavKind.Chat or NavKind.Topic when FindChat(location.ChatId) is { } chat:
+                _ = RenderExplorerWorkspaceAsync(false, chat, FindTopic(location), _workspaceCts.Token);
+                if (chat.IsForum)
+                    _ = ExpandForumAsync(chat); // After the page is open: a slow answer must not bring the user back here.
+                break;
+            default:
+                RenderSourceList(location, from);
+                break;
+        }
+    }
+
+    // ---- Path bar
+
+    private FrameworkElement BuildNavigationBar()
+    {
+        var bar = new Grid { ColumnSpacing = 10 };
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        Button NavigationButton(string glyph, string name, string keys, Action action)
+        {
+            var button = new Button
+            {
+                Content = Icon(glyph, 14),
+                Width = 36,
+                Height = 34,
+                Padding = new Thickness(0),
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0)
+            };
+            AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, $"{name} ({keys})");
+            button.Click += (_, _) => action();
+            return button;
+        }
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        buttons.Children.Add(_backButton = NavigationButton("\uE72B", "Назад", "Alt+←", GoBack));
+        buttons.Children.Add(_forwardButton = NavigationButton("\uE72A", "Вперёд", "Alt+→", GoForward));
+        buttons.Children.Add(_upButton = NavigationButton("\uE74A", "Вверх", "Alt+↑", GoUp));
+        bar.Children.Add(buttons);
+
+        var pathScroll = new ScrollViewer
+        {
+            Content = _pathBar,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalScrollMode = ScrollMode.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollMode = ScrollMode.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+        // A long path shows its end: the current place matters most.
+        _pathBar.SizeChanged += (_, _) => pathScroll.ChangeView(double.MaxValue, null, null, disableAnimation: true);
+        Grid.SetColumn(pathScroll, 1);
+        bar.Children.Add(pathScroll);
+
+        Grid.SetColumn(_status, 2);
+        bar.Children.Add(_status);
+        return bar;
+    }
+
+    private void UpdateNavigationBar()
+    {
+        if (_backButton is null || _forwardButton is null || _upButton is null)
+            return;
+        _backButton.IsEnabled = _history.CanGoBack;
+        _forwardButton.IsEnabled = _history.CanGoForward;
+        _upButton.IsEnabled = _history.Current.Parent is not null;
+
+        _pathBar.Children.Clear();
+        foreach (var location in _history.Current.Path)
+        {
+            if (location == _history.Current)
+            {
+                _pathBar.Children.Add(new TextBlock
+                {
+                    Text = NameOf(location),
+                    FontSize = 14,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(6, 0, 6, 1)
+                });
+                continue;
+            }
+
+            var link = new Button
+            {
+                Content = NameOf(location),
+                FontSize = 14,
+                Padding = new Thickness(6, 4, 6, 5),
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Foreground = ThemeBrush("MutedBrush")
+            };
+            link.Click += (_, _) => Navigate(location);
+            _pathBar.Children.Add(link);
+            _pathBar.Children.Add(Icon("\uE76C", 9, ThemeBrush("SubtleTextBrush")));
+        }
+    }
+
+    private void AttachNavigationInput()
+    {
+        void AddShortcut(VirtualKey key, Action action)
+        {
+            var shortcut = new KeyboardAccelerator { Key = key, Modifiers = VirtualKeyModifiers.Menu };
+            shortcut.Invoked += (_, e) =>
+            {
+                e.Handled = true;
+                if (_quickLookOverlay is null)
+                    action();
+            };
+            Root.KeyboardAccelerators.Add(shortcut);
+        }
+
+        Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        AddShortcut(VirtualKey.Left, GoBack);
+        AddShortcut(VirtualKey.Right, GoForward);
+        AddShortcut(VirtualKey.Up, GoUp);
+
+        Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            var button = e.GetCurrentPoint(Root).Properties.PointerUpdateKind;
+            if (_quickLookOverlay is not null)
+                return;
+            if (button == PointerUpdateKind.XButton1Pressed)
+                GoBack();
+            else if (button == PointerUpdateKind.XButton2Pressed)
+                GoForward();
+        }), handledEventsToo: true);
+    }
+
+    // ---- Forums in the sidebar
+
+    private async Task ExpandForumAsync(TelegramChat chat)
+    {
+        _expandedForumChatIds.Add(chat.Id);
+        if (_forumTopicsCache.ContainsKey(chat.Id) || _telegramService is null)
+        {
+            RenderSourceTree();
+            return;
+        }
+        if (!_loadingForumIds.Add(chat.Id))
+            return;
+
+        try
+        {
+            _forumTopicsCache[chat.Id] = await _telegramService.GetForumTopicsAsync(chat.Id);
+        }
+        catch
+        {
+            _expandedForumChatIds.Remove(chat.Id);
+            _status.Text = $"Не удалось загрузить топики форума «{chat.Title}». Раскройте его снова, чтобы повторить.";
+        }
+        finally
+        {
+            _loadingForumIds.Remove(chat.Id);
+        }
+        RenderSourceTree();
+    }
+
+    private void ToggleForum(TelegramChat chat)
+    {
+        if (_expandedForumChatIds.Remove(chat.Id))
+            RenderSourceTree();
+        else
+            _ = ExpandForumAsync(chat);
+    }
+
+    // ---- Folders and chats as a list
+
+    private static string GlyphOf(TelegramChat chat) => chat.Category switch
+    {
+        ChatCategory.SavedMessages => "\uE734",
+        ChatCategory.Channel => "\uE789",
+        _ when chat.IsForum => "\uE8F2",
+        ChatCategory.GroupOrForum => "\uE716",
+        ChatCategory.Archive => "\uE8F1",
+        _ => "\uE77B"
+    };
+
+    private static string KindOf(TelegramChat chat) => chat.Category switch
+    {
+        ChatCategory.SavedMessages => "Избранное",
+        ChatCategory.Channel => "Канал",
+        _ when chat.IsForum => "Форум",
+        ChatCategory.GroupOrForum => "Группа",
+        _ => "Личный чат"
+    };
+
+    private IReadOnlyList<SourceEntry> EntriesOf(NavLocation location)
+    {
+        if (_sourceTree is null)
+            return [];
+
+        SourceEntry Entry(TelegramChat chat) => new(
+            new NavLocation(NavKind.Chat, location.FolderId, chat.Id, FromArchive: location.Kind == NavKind.Archive),
+            chat.Title, KindOf(chat), GlyphOf(chat));
+
+        switch (location.Kind)
+        {
+            case NavKind.Folder:
+                return (FindFolder(location.FolderId)?.IncludedChatIds ?? [])
+                    .Select(FindChat).OfType<TelegramChat>().Select(Entry).ToList();
+            case NavKind.Archive:
+                return _sourceTree.ArchiveChats.Select(Entry).ToList();
+        }
+
+        var entries = new List<SourceEntry>();
+        if (_telegramService?.SavedMessagesChatId is long savedId && FindChat(savedId) is { } saved)
+            entries.Add(Entry(saved));
+        entries.AddRange(_sourceTree.Folders.Select(f =>
+            new SourceEntry(new NavLocation(NavKind.Folder, f.Id), f.Title, $"Папка · {CountOf(f.IncludedChatIds.Count)}", "\uE8B7")));
+        if (_sourceTree.ArchiveChats.Count > 0)
+            entries.Add(new SourceEntry(new NavLocation(NavKind.Archive), "Архив", $"Папка · {CountOf(_sourceTree.ArchiveChats.Count)}", "\uE7B8"));
+        entries.AddRange(_sourceTree.MainChats
+            .Where(c => !c.IsSavedMessages && c.Id != _telegramService?.SavedMessagesChatId)
+            .OrderBy(c => c.Category)
+            .Select(Entry));
+        return entries;
+    }
+
+    private static string CountOf(int chats) => $"чатов: {chats}";
+
+    private void RenderSourceList(NavLocation location, NavLocation? from)
+    {
+        _workspaceHost.Children.Clear();
+        _workspaceHost.RowDefinitions.Clear();
+        ShowWorkspaceHost(true);
+
+        void AddRow(FrameworkElement element, GridLength height)
+        {
+            Grid.SetRow(element, _workspaceHost.RowDefinitions.Count);
+            _workspaceHost.RowDefinitions.Add(new RowDefinition { Height = height });
+            _workspaceHost.Children.Add(element);
+        }
+
+        var toolbar = new Grid { ColumnSpacing = 8 };
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var filterBox = new TextBox
+        {
+            PlaceholderText = "Найти папку или чат по названию",
+            FontSize = 13,
+            Height = 38,
+            Padding = new Thickness(14, 9, 14, 9)
+        };
+        toolbar.Children.Add(filterBox);
+        var viewModeBox = BuildViewModeBox();
+        Grid.SetColumn(viewModeBox, 1);
+        toolbar.Children.Add(viewModeBox);
+        AddRow(toolbar, GridLength.Auto);
+
+        var list = new FileListView(ThemeBrush) { IsKeyboardSuspended = () => _quickLookOverlay is not null };
+        AutomationProperties.SetName(list, "Папки и чаты");
+        var emptyText = new TextBlock
+        {
+            Foreground = ThemeBrush("MutedBrush"),
+            FontSize = 13,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 48, 0, 0),
+            IsHitTestVisible = false
+        };
+        var listHost = new Grid();
+        listHost.Children.Add(list);
+        listHost.Children.Add(emptyText);
+        AddRow(listHost, new GridLength(1, GridUnitType.Star));
+
+        var info = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(info, "StatusText");
+        AddRow(new Border
+        {
+            Height = 40,
+            BorderBrush = ThemeBrush("BorderBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = info
+        }, GridLength.Auto);
+
+        void UpdateInfo() => info.Text = list.SelectedCount > 0
+            ? $"Элементов: {list.Items.Count} · Выбрано: {list.SelectedCount}"
+            : $"Элементов: {list.Items.Count}";
+
+        void Fill()
+        {
+            var filter = filterBox.Text.Trim();
+            var entries = EntriesOf(location).Where(e => e.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            list.SetItems(entries);
+            emptyText.Text = filter.Length > 0 ? "Ничего не найдено." : "Здесь пока нет чатов.";
+            emptyText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void Open(int index) => Navigate(((SourceEntry)list.Items[index]).Location);
+
+        list.SelectionChanged += UpdateInfo;
+        list.OpenRequested += Open;
+        list.MenuRequested += (index, target, position) =>
+        {
+            var open = new MenuFlyoutItem { Text = "Открыть" };
+            open.Click += (_, _) => Open(index);
+            var menu = new MenuFlyout();
+            menu.Items.Add(open);
+            menu.ShowAt(target, position);
+        };
+        filterBox.TextChanged += (_, _) => Fill();
+        viewModeBox.SelectionChanged += (_, _) =>
+        {
+            if (TakeViewMode(viewModeBox))
+                list.SetAppearance(SourceAppearance());
+        };
+
+        list.SetAppearance(SourceAppearance());
+        Fill();
+        var origin = from?.Path;
+        for (var i = 0; origin is not null && i < list.Items.Count; i++)
+        {
+            if (origin.Contains(((SourceEntry)list.Items[i]).Location))
+                list.SelectOnLoad(i);
+        }
+
+        _fileList = list;
+        _searchBox = filterBox;
+        _onViewModeChanged = mode => viewModeBox.SelectedIndex = (int)mode;
+        _onSourcesChanged = Fill;
+        _refreshWorkspace = () => _ = RefreshSourcesFromTelegramAsync();
+    }
+
+    private async Task RefreshSourcesFromTelegramAsync()
+    {
+        try
+        {
+            if (_telegramService is not null)
+                await _telegramService.RefreshSourcesAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
+        {
+            _status.Text = "Не удалось обновить список чатов.";
+        }
+    }
+
+    private FileListAppearance SourceAppearance()
+    {
+        UIElement Row(SourceEntry entry, double iconSize, bool twoLines)
+        {
+            var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(38, 0, 8, 0) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(Icon(entry.Glyph, iconSize, ThemeBrush("AccentBrush")));
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(Name(entry));
+            if (twoLines)
+                text.Children.Add(Kind(entry));
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            ToolTipService.SetToolTip(row, $"{entry.Name}\n{entry.Kind}");
+            return row;
+        }
+
+        UIElement TableRow(SourceEntry entry)
+        {
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+            row.Children.Add(Row(entry, 18, twoLines: false));
+            var kind = Kind(entry);
+            Grid.SetColumn(kind, 1);
+            row.Children.Add(kind);
+            return row;
+        }
+
+        UIElement Card(SourceEntry entry)
+        {
+            var card = new StackPanel { Spacing = 6, Padding = new Thickness(10), VerticalAlignment = VerticalAlignment.Center };
+            var icon = Icon(entry.Glyph, 40, ThemeBrush("AccentBrush"));
+            icon.Margin = new Thickness(0, 0, 0, 6);
+            card.Children.Add(icon);
+            foreach (var line in new[] { Name(entry), Kind(entry) })
+            {
+                line.HorizontalAlignment = HorizontalAlignment.Center;
+                card.Children.Add(line);
+            }
+            ToolTipService.SetToolTip(card, entry.Name);
+            return card;
+        }
+
+        static TextBlock Name(SourceEntry entry) => new() { Text = entry.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+
+        TextBlock Kind(SourceEntry entry) => new()
+        {
+            Text = entry.Kind,
+            FontSize = 12,
+            Foreground = ThemeBrush("MutedBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        return _viewMode switch
+        {
+            ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, e => Row((SourceEntry)e, 15, twoLines: false)),
+            ExplorerViewMode.Tiles => new(280, 60, 6, VerticalAlignment.Center, e => Row((SourceEntry)e, 24, twoLines: true)),
+            ExplorerViewMode.Grid => new(180, 140, 8, VerticalAlignment.Top, e => Card((SourceEntry)e)),
+            _ => new(0, 44, 2, VerticalAlignment.Center, e => TableRow((SourceEntry)e))
+        };
+    }
+
+    // ---- View mode, shared by files and folders
+
+    private ComboBox BuildViewModeBox()
+    {
+        var box = new ComboBox
+        {
+            Width = 168,
+            Height = 38,
+            MinHeight = 38,
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        box.Items.Add(IconLabel("\uE8FD", "Таблица"));
+        box.Items.Add(IconLabel("\uE8A9", "Список"));
+        box.Items.Add(IconLabel("\uECA5", "Ярлыки"));
+        box.Items.Add(IconLabel("\uE80A", "Сетка"));
+        box.SelectedIndex = (int)_viewMode;
+        AutomationProperties.SetName(box, "Вид");
+        return box;
+    }
+
+    private bool TakeViewMode(ComboBox box)
+    {
+        var mode = Enum.IsDefined(typeof(ExplorerViewMode), box.SelectedIndex) ? (ExplorerViewMode)box.SelectedIndex : ExplorerViewMode.Table;
+        if (mode == _viewMode)
+            return false;
+        _viewMode = mode;
+        _vm.SaveViewPreferences(_sortIndex, (int)_viewMode);
+        return true;
+    }
+}

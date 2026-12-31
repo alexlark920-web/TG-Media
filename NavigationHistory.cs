@@ -1,0 +1,106 @@
+namespace TExplorer;
+
+internal enum NavKind
+{
+    Home,
+    Settings,
+    GlobalSearch,
+    Folder,
+    Archive,
+    Chat,
+    Topic
+}
+
+/// <summary>
+/// A place in the app. Holds ids only: names come from the source tree when the place is shown.
+/// A chat remembers the folder it was opened from, so Up leads back there.
+/// </summary>
+internal sealed record NavLocation(NavKind Kind, int FolderId = 0, long ChatId = 0, int TopicId = 0, bool FromArchive = false)
+{
+    public static readonly NavLocation Home = new(NavKind.Home);
+
+    public NavLocation? Parent => Kind switch
+    {
+        NavKind.Home => null,
+        NavKind.Topic => this with { Kind = NavKind.Chat, TopicId = 0 },
+        NavKind.Chat when FolderId != 0 => new(NavKind.Folder, FolderId),
+        NavKind.Chat when FromArchive => new(NavKind.Archive),
+        _ => Home
+    };
+
+    /// <summary>From Home down to this place.</summary>
+    public IReadOnlyList<NavLocation> Path
+    {
+        get
+        {
+            var path = new List<NavLocation>();
+            for (var location = this; location is not null; location = location.Parent)
+                path.Insert(0, location);
+            return path;
+        }
+    }
+}
+
+/// <summary>Back and Forward, as in a browser or Explorer.</summary>
+internal sealed class NavigationHistory(NavLocation start)
+{
+    public const int Limit = 100;
+
+    private readonly List<NavLocation> _entries = [start];
+    private int _index;
+
+    public NavLocation Current => _entries[_index];
+    public bool CanGoBack => _index > 0;
+    public bool CanGoForward => _index < _entries.Count - 1;
+
+    public void Push(NavLocation location)
+    {
+        if (location == Current)
+            return;
+        _entries.RemoveRange(_index + 1, _entries.Count - _index - 1);
+        _entries.Add(location);
+        if (_entries.Count > Limit)
+            _entries.RemoveAt(0);
+        _index = _entries.Count - 1;
+    }
+
+    public void Replace(NavLocation location) => _entries[_index] = location;
+
+    public void Reset(NavLocation location)
+    {
+        _entries.Clear();
+        _entries.Add(location);
+        _index = 0;
+    }
+
+    /// <summary>Places that no longer exist, such as a deleted folder, are skipped. Null: nowhere to go.</summary>
+    public NavLocation? Back(Func<NavLocation, bool> exists) => Move(-1, exists);
+
+    public NavLocation? Forward(Func<NavLocation, bool> exists) => Move(1, exists);
+
+    private NavLocation? Move(int step, Func<NavLocation, bool> exists)
+    {
+        for (var i = _index + step; i >= 0 && i < _entries.Count; i += step)
+        {
+            if (_entries[i] == Current || !exists(_entries[i]))
+                continue;
+            _index = i;
+            return Current;
+        }
+        return null;
+    }
+}
+
+/// <summary>Only the newest request counts: starting one cancels the previous, whose late answer must be ignored.</summary>
+internal sealed class LatestRequest(CancellationToken owner)
+{
+    private CancellationTokenSource? _source;
+
+    public CancellationToken Begin()
+    {
+        _source?.Cancel();
+        _source?.Dispose();
+        _source = CancellationTokenSource.CreateLinkedTokenSource(owner);
+        return _source.Token;
+    }
+}

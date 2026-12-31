@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 2: selection and keyboard in all views, logo)**
+Last verified against project files: **2026-12-31 (Step 3: navigation)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -25,7 +25,18 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 2 not verified:** a signed-in account, dropping a file into another program, opening a document in its Windows program (only the download error path), touch, export of a selection, mouse and keyboard in List and Tiles (same code as the grid).
 
-**Suspected, not reproduced:** files of two chats may mix when switching quickly (no cancellation check after a page arrives); a slow forum topic load may pull the user back to that chat. Check both before step 3.
+**Step 3 changes (2026-12-31)**
+- `NavigationHistory.cs` (no WinUI): places as ids, Back / Forward / Up, path. `WorkspaceNavigation.cs`: `Navigate` is the only way to open a page.
+- Back, Forward, Up buttons and a clickable path are always at the top. Keys: Alt+Left / Right / Up, Backspace (not in text boxes), side mouse buttons. Blocked while the viewer is open. Going up selects the place you came from.
+- Home (when signed in), Telegram folders and the archive open as lists of chats in the same `FileListView` and the same four views. In the sidebar the name opens, the chevron only expands.
+- `FileListView` shows any `IFileListEntry` (files, chats, folders) and takes the keyboard focus when a page opens.
+- Fixed: a forum no longer waits for its topics to open and cannot pull the user back; a page that arrives after leaving a chat is dropped; a search or filter change during loading is no longer ignored (`LatestRequest`).
+
+**Step 3 verified:** 54 tests; with real mouse and keyboard on made-up chats: folder, channel, topic, path, Up, Back, Forward, Backspace, leaving a forum while it loads, searching while a channel loads, Settings, the viewer blocking Back.
+
+**Step 3 not verified:** a signed-in account, side mouse buttons, folders that disappear while the app runs (unit test only).
+
+**Known gap:** Back opens a chat from its beginning: scroll position, selection and search text are not restored.
 
 **Step 1 changes (2026-12-31)**
 - The sources did not compile: wrong argument name and a nonexistent `MediaTransportControls.IsFullWindowButtonVisible` in `MediaPlayerOverlay.cs`. Fixed. WinUI has no switch for that button, so the compact audio player may show it.
@@ -41,7 +52,11 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Known gaps:** only the first 100 topics of a forum are loaded.
 
-**Next:** step 3, navigation. Then 4 file actions on the whole selection (menu and drag still act on one file), 5 transfers and full-chat sorting.
+**Next:** 4 file actions on the whole selection (menu and drag still act on one file), 5 transfers and full-chat sorting.
+
+**Queue (owner's request, 2026-12-31), proposed after step 5:**
+- 6: three modes for a channel or chat: folder with files, photo album / gallery, playlist; a player for the playlist mode (extend the existing one).
+- 7: picture viewer with a basic editor, as in Telegram (the viewer exists, the editor does not). Sending an edited picture needs step 4.
 
 ## 1. Verified Codebase Snapshot
 

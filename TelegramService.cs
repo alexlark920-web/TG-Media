@@ -1454,7 +1454,10 @@ internal sealed record TelegramMediaItem(
     int ThumbnailFileId,
     string? MiniThumbnailBase64,
     bool IsDownloaded,
-    string? LocalPath);
+    string? LocalPath) : IFileListEntry
+{
+    public (long, long, int) Key => (ChatId, MessageId, FileId);
+}
 
 internal sealed record TelegramMediaPage(
     IReadOnlyList<TelegramMediaItem> Items,
