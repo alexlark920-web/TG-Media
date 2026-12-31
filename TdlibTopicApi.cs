@@ -62,8 +62,8 @@ internal static class TdlibTopicApi
             if (!infoEl.TryGetProperty("forum_topic_id", out var topicIdEl) || !topicIdEl.TryGetInt32(out var topicId))
                 continue;
             var name = infoEl.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
-                ? nameEl.GetString() ?? $"Топик #{topicId}"
-                : $"Топик #{topicId}";
+                ? nameEl.GetString() ?? Tr($"Топик #{topicId}")
+                : Tr($"Топик #{topicId}");
             var color = infoEl.TryGetProperty("icon", out var iconEl) && iconEl.TryGetProperty("color", out var colorEl) && colorEl.TryGetInt32(out var c)
                 ? c
                 : 0;

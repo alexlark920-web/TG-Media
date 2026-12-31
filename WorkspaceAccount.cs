@@ -10,7 +10,7 @@ public sealed partial class MainWindow
 
     private FrameworkElement BuildSignOutButton(TextBlock result)
     {
-        var button = new Button { Content = "Выйти из аккаунта…", Padding = new Thickness(14, 8, 14, 8), IsEnabled = !_isSigningOut };
+        var button = new Button { Content = Tr("Выйти из аккаунта…"), Padding = new Thickness(14, 8, 14, 8), IsEnabled = !_isSigningOut };
         button.Click += async (_, _) => await SignOutAsync(button, result);
         return button;
     }
@@ -21,20 +21,20 @@ public sealed partial class MainWindow
             return;
         if (service.IsOffline)
         {
-            result.Text = "Нет связи с Telegram. Выйти можно, когда она появится.";
+            result.Text = Tr("Нет связи с Telegram. Выйти можно, когда она появится.");
             return;
         }
 
-        var text = "Сеанс исчезнет из списка устройств Telegram, скачанные файлы, в том числе для доступа без интернета, удалятся с этого компьютера. " +
-                   "Чаты и файлы в Telegram останутся. Чтобы войти снова, понадобится номер телефона или QR-код." +
-                   (_transfers.ActiveCount > 0 ? $" Незавершённые передачи остановятся: {_transfers.ActiveCount}." : "");
-        if (!await AskAsync("Выйти из аккаунта?", new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, "Выйти", dangerous: true) ||
+        var text = Tr("Сеанс исчезнет из списка устройств Telegram, скачанные файлы, в том числе для доступа без интернета, удалятся с этого компьютера. ") +
+                   Tr("Чаты и файлы в Telegram останутся. Чтобы войти снова, понадобится номер телефона или QR-код.") +
+                   (_transfers.ActiveCount > 0 ? Tr($" Незавершённые передачи остановятся: {_transfers.ActiveCount}.") : "");
+        if (!await AskAsync(Tr("Выйти из аккаунта?"), new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, Tr("Выйти"), dangerous: true) ||
             _isSigningOut || !ReferenceEquals(service, _telegramService))
             return;
 
         _isSigningOut = true;
         button.IsEnabled = false;
-        result.Text = "Выходим из аккаунта…";
+        result.Text = Tr("Выходим из аккаунта…");
         try
         {
             await _transfers.CancelAllAsync(TimeSpan.FromSeconds(5));
@@ -43,24 +43,24 @@ public sealed partial class MainWindow
                 return;
             if (outcome == SignOutResult.Refused)
             {
-                result.Text = "Telegram не принял выход. Вы всё ещё в аккаунте, попробуйте позже.";
+                result.Text = Tr("Telegram не принял выход. Вы всё ещё в аккаунте, попробуйте позже.");
                 return;
             }
 
             await ForgetSessionAsync();
             ForgetRadio();
             ForgetMyAudio();
-            var message = "Вы вышли из аккаунта.";
+            var message = Tr("Вы вышли из аккаунта.");
             if (outcome == SignOutResult.Done)
             {
                 CleanOutbox();
                 if (!await Task.Run(_vm.DeleteTelegramFiles))
-                    message += " Часть скачанных файлов занята другой программой и осталась на диске.";
+                    message += Tr(" Часть скачанных файлов занята другой программой и осталась на диске.");
             }
             else
             {
                 // The database stays: with it TDLib can finish signing out after a restart.
-                message = "Telegram не подтвердил выход. Проверьте список устройств в Telegram и завершите сеанс там, если он остался.";
+                message = Tr("Telegram не подтвердил выход. Проверьте список устройств в Telegram и завершите сеанс там, если он остался.");
             }
             _offline.Load();
             _isSigningOut = false;

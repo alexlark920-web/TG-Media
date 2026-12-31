@@ -27,7 +27,7 @@ internal sealed partial class TelegramService
         using var response = JsonDocument.Parse(await SendTdlibAsync(
             "deleteMessages", TdlibMessageApi.BuildDeleteMessages(chatId, messageIds, forEveryone), linked.Token).ConfigureAwait(false));
         if (IsError(response.RootElement, out _))
-            throw new InvalidOperationException("Telegram не разрешил удаление.");
+            throw new InvalidOperationException(Tr("Telegram не разрешил удаление."));
     }
 
     /// <summary>Completes when the file is on the server. Cancelling stops the upload and removes the unsent message.</summary>

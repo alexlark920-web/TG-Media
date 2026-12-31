@@ -40,7 +40,7 @@ internal static class FileSorting
             SortOption.NameDesc => files.OrderByDescending(x => x.Name, names),
             SortOption.SizeDesc => files.OrderByDescending(x => x.Size),
             SortOption.SizeAsc => files.OrderBy(x => x.Size),
-            SortOption.KindAsc => files.OrderBy(x => x.Kind, names).ThenByDescending(x => x.Date),
+            SortOption.KindAsc => files.OrderBy(x => Tr(x.Kind), names).ThenByDescending(x => x.Date),
             _ => files.OrderByDescending(x => x.Date)
         }).ToList();
     }

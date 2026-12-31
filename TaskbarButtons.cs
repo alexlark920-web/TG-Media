@@ -65,9 +65,9 @@ internal sealed partial class TaskbarButtons : IDisposable
             }
             ThumbButton[] buttons =
             [
-                Button(PreviousId, "\uE892", "Предыдущий трек", _state.CanGoBack),
-                Button(PlayId, _state.IsPlaying ? "\uE769" : "\uE768", _state.IsPlaying ? "Пауза" : "Играть", true),
-                Button(NextId, "\uE893", "Следующий трек", _state.CanGoOn)
+                Button(PreviousId, "\uE892", Tr("Предыдущий трек"), _state.CanGoBack),
+                Button(PlayId, _state.IsPlaying ? "\uE769" : "\uE768", _state.IsPlaying ? Tr("Пауза") : Tr("Играть"), true),
+                Button(NextId, "\uE893", Tr("Следующий трек"), _state.CanGoOn)
             ];
             if (_isAdded)
                 _taskbar.ThumbBarUpdateButtons(_window, (uint)buttons.Length, buttons);

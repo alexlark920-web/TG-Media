@@ -128,7 +128,7 @@ namespace TExplorer.Setup
                 var name = entry.FullName.Replace('/', '\\');
                 var path = Path.GetFullPath(Path.Combine(root, name));
                 if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Повреждён файл установки.");
+                    throw new InvalidDataException(Tr("Повреждён файл установки."));
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 using (var input = entry.Open())
                 using (var output = File.Create(path))
@@ -139,7 +139,7 @@ namespace TExplorer.Setup
                 report((double)done / total);
             }
             if (!File.Exists(root + App))
-                throw new InvalidDataException("Повреждён файл установки.");
+                throw new InvalidDataException(Tr("Повреждён файл установки."));
             Package.CopyProgramOnly(setup, root + Uninstaller);
             File.WriteAllLines(root + List, names, Encoding.UTF8);
         }
@@ -152,7 +152,7 @@ namespace TExplorer.Setup
             if (Directory.Exists(target))
             {
                 if (Directory.Exists(old))
-                    throw new IOException($"Мешает папка «{old}». Уберите её и повторите.");
+                    throw new IOException(Tr($"Мешает папка «{old}». Уберите её и повторите."));
                 Directory.Move(target, old);
             }
             try

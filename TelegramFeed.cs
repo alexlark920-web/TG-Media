@@ -26,7 +26,7 @@ internal sealed partial class TelegramService
                 TdlibTopicApi.BuildSearchChatMessages(chatId, forumTopicId, cursor, query, BuildSearchFilter(MediaFilterKind.All)),
                 ct).ConfigureAwait(false));
             if (IsError(page.RootElement, out _))
-                throw new InvalidOperationException(ReadInt(page.RootElement, "code") == 403 ? "Нет доступа к сообщениям этого чата." : "Не удалось загрузить ленту.");
+                throw new InvalidOperationException(ReadInt(page.RootElement, "code") == 403 ? Tr("Нет доступа к сообщениям этого чата.") : Tr("Не удалось загрузить ленту."));
 
             var before = cursor;
             foreach (var message in page.RootElement.TryGetProperty("messages", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray() : default)
@@ -59,7 +59,7 @@ internal sealed partial class TelegramService
         if (message.TryGetProperty("is_channel_post", out var post) && post.ValueKind == JsonValueKind.True)
             return ReadString(message, "author_signature") ?? string.Empty;
         if (message.TryGetProperty("is_outgoing", out var own) && own.ValueKind == JsonValueKind.True)
-            return "Вы";
+            return Tr("Вы");
         return message.TryGetProperty("sender_id", out var sender) ? await NameAsync(sender, ct).ConfigureAwait(false) : string.Empty;
     }
 

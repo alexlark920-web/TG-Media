@@ -18,8 +18,8 @@ internal static class NewChannels
 
     /// <summary>Why these names cannot be used, or an empty string.</summary>
     public static string Problem(IReadOnlyList<string> names) =>
-        names.FirstOrDefault(n => n.Length > MaxTitle) is { } tooLong ? $"Название «{tooLong[..30]}…» слишком длинное: в Telegram не больше {MaxTitle} знаков."
-        : names.Count > MaxAtOnce ? $"За один раз можно создать не больше {MaxAtOnce} каналов, а в списке {names.Count}."
+        names.FirstOrDefault(n => n.Length > MaxTitle) is { } tooLong ? Tr($"Название «{tooLong[..30]}…» слишком длинное: в Telegram не больше {MaxTitle} знаков.")
+        : names.Count > MaxAtOnce ? Tr($"За один раз можно создать не больше {MaxAtOnce} каналов, а в списке {names.Count}.")
         : string.Empty;
 
     /// <summary>A channel is private until its owner gives it a public link.</summary>
@@ -38,11 +38,11 @@ internal static class NewChannels
     {
         if (waitSeconds > 0)
         {
-            var wait = waitSeconds < 60 ? $"{waitSeconds} сек" : waitSeconds < 3600 ? $"{(waitSeconds + 59) / 60} мин" : $"{(waitSeconds + 3599) / 3600} ч";
-            return $"Telegram просит подождать {wait}, прежде чем создавать каналы.";
+            var wait = waitSeconds < 60 ? Tr($"{waitSeconds} сек") : waitSeconds < 3600 ? Tr($"{(waitSeconds + 59) / 60} мин") : Tr($"{(waitSeconds + 3599) / 3600} ч");
+            return Tr($"Telegram просит подождать {wait}, прежде чем создавать каналы.");
         }
-        return message.Contains("CHANNELS_TOO_MUCH", StringComparison.OrdinalIgnoreCase) ? "У вас уже предельное число каналов и групп. Telegram разрешит создать новый, когда вы выйдете из лишних."
-            : message.Contains("USER_RESTRICTED", StringComparison.OrdinalIgnoreCase) ? "Telegram ограничил создание каналов для этого аккаунта."
-            : "Telegram не создал канал. Попробуйте позже.";
+        return message.Contains("CHANNELS_TOO_MUCH", StringComparison.OrdinalIgnoreCase) ? Tr("У вас уже предельное число каналов и групп. Telegram разрешит создать новый, когда вы выйдете из лишних.")
+            : message.Contains("USER_RESTRICTED", StringComparison.OrdinalIgnoreCase) ? Tr("Telegram ограничил создание каналов для этого аккаунта.")
+            : Tr("Telegram не создал канал. Попробуйте позже.");
     }
 }

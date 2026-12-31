@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         button.Content = row;
         button.PointerEntered += (_, _) => row.Background = ThemeBrush("HoverBrush");
         button.PointerExited += (_, _) => row.Background = ThemeBrush("HoverOffBrush");
-        AutomationProperties.SetName(button, isSearching ? title : $"{(isFolded ? "Развернуть" : "Свернуть")} раздел «{title}»");
+        AutomationProperties.SetName(button, isSearching ? title : Tr($"{(isFolded ? Tr("Развернуть") : Tr("Свернуть"))} раздел «{title}»"));
         button.Click += (_, _) => ToggleSection(id, button.FocusState);
         return button;
     }
@@ -80,12 +80,12 @@ public sealed partial class MainWindow
 
     private MenuFlyout BuildArchiveMenu()
     {
-        var hide = new MenuFlyoutItem { Text = "Скрыть «Архив»", Icon = Icon("\uED1A", 14) };
-        ToolTipService.SetToolTip(hide, "Вернуть можно в настройках");
+        var hide = new MenuFlyoutItem { Text = Tr("Скрыть «Архив»"), Icon = Icon("\uED1A", 14) };
+        ToolTipService.SetToolTip(hide, Tr("Вернуть можно в настройках"));
         hide.Click += (_, _) =>
         {
             ShowArchive(false);
-            _status.Text = "«Архив» скрыт. Вернуть его можно в настройках.";
+            _status.Text = Tr("«Архив» скрыт. Вернуть его можно в настройках.");
         };
         return new MenuFlyout { Items = { hide } };
     }
@@ -100,14 +100,14 @@ public sealed partial class MainWindow
     private Border BuildSidebarCard()
     {
         var panel = new StackPanel { Spacing = 14 };
-        panel.Children.Add(new TextBlock { Text = "Боковая панель", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        var archive = new ToggleSwitch { Header = "Показывать «Архив»", IsOn = _showsArchive, OnContent = "Да", OffContent = "Нет" };
-        AutomationProperties.SetName(archive, "Показывать «Архив»");
+        panel.Children.Add(new TextBlock { Text = Tr("Боковая панель"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var archive = new ToggleSwitch { Header = Tr("Показывать «Архив»"), IsOn = _showsArchive, OnContent = Tr("Да"), OffContent = Tr("Нет") };
+        AutomationProperties.SetName(archive, Tr("Показывать «Архив»"));
         archive.Toggled += (_, _) => ShowArchive(archive.IsOn);
         panel.Children.Add(archive);
         panel.Children.Add(new TextBlock
         {
-            Text = "Поиск находит чаты из архива, даже когда он скрыт. Если архив пуст, пункта в списке нет.",
+            Text = Tr("Поиск находит чаты из архива, даже когда он скрыт. Если архив пуст, пункта в списке нет."),
             FontSize = 13,
             Foreground = ThemeBrush("MutedBrush"),
             TextWrapping = TextWrapping.Wrap

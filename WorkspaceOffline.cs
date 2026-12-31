@@ -125,15 +125,15 @@ public sealed partial class MainWindow
             var transfer = set is null ? null : _offlineTransfers.GetValueOrDefault(set);
             icon.Glyph = set is null || transfer is not null ? "\uE896" : set.IsPaused ? "\uE769" : "\uE73E";
             icon.Foreground = ThemeBrush(set is null ? "MutedBrush" : "AccentBrush");
-            label.Text = set is null ? "Скачать"
-                : transfer is not null ? (transfer.Fraction is { } part ? $"Скачиваем {part:P0}" : "Скачиваем")
-                : set.IsPaused ? "Пауза"
-                : set.IsComplete ? "Скачано" : $"Скачано: {set.Files.Count}";
-            var what = filter() switch { MediaFilterKind.Audio => "всю музыку", MediaFilterKind.PhotosAndVideos => "все фото и видео", _ => "все файлы" };
+            label.Text = set is null ? Tr("Скачать")
+                : transfer is not null ? (transfer.Fraction is { } part ? Tr($"Скачиваем {part:P0}") : Tr("Скачиваем"))
+                : set.IsPaused ? Tr("Приостановлено")
+                : set.IsComplete ? Tr("Скачано") : Tr($"Скачано: {set.Files.Count}");
+            var what = filter() switch { MediaFilterKind.Audio => Tr("всю музыку"), MediaFilterKind.PhotosAndVideos => Tr("все фото и видео"), _ => Tr("все файлы") };
             ToolTipService.SetToolTip(button, set is null
-                ? $"Скачать {what} и слушать или смотреть без интернета. Новое докачается само."
-                : $"{transfer?.Text ?? label.Text}\nФайлов на компьютере: {set.Files.Count}, {FormatSize(set.Size)}");
-            AutomationProperties.SetName(button, set is null ? "Скачать для доступа без интернета" : $"Доступ без интернета: {label.Text}");
+                ? Tr($"Скачать {what} и слушать или смотреть без интернета. Новое докачается само.")
+                : Tr($"{transfer?.Text ?? label.Text}\nФайлов на компьютере: {set.Files.Count}, {FormatSize(set.Size)}"));
+            AutomationProperties.SetName(button, set is null ? Tr("Скачать для доступа без интернета") : Tr($"Доступ без интернета: {label.Text}"));
             // The marks on the files, but not on every percent.
             if (Environment.TickCount64 - lastRefresh > 1500 || transfer is null)
             {
@@ -153,7 +153,7 @@ public sealed partial class MainWindow
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    page.Info.Text = "Не удалось создать папку для скачанного.";
+                    page.Info.Text = Tr("Не удалось создать папку для скачанного.");
                     return;
                 }
                 RenderSourceTree();
@@ -177,25 +177,25 @@ public sealed partial class MainWindow
             menu.Items.Add(item);
         }
 
-        menu.Items.Add(new MenuFlyoutItem { Text = $"На компьютере: {set.Files.Count}, {FormatSize(set.Size)}", IsEnabled = false });
+        menu.Items.Add(new MenuFlyoutItem { Text = Tr($"На компьютере: {set.Files.Count}, {FormatSize(set.Size)}"), IsEnabled = false });
         menu.Items.Add(new MenuFlyoutSeparator());
         if (_offlineTransfers.TryGetValue(set, out var transfer))
-            Add("Приостановить", transfer.Cancel);
+            Add(Tr("Приостановить"), transfer.Cancel);
         else
-            Add(set.IsPaused ? "Продолжить скачивание" : "Проверить новые", () => StartOfflineDownload(set));
-        Add("Открыть папку", () =>
+            Add(set.IsPaused ? Tr("Продолжить скачивание") : Tr("Проверить новые"), () => StartOfflineDownload(set));
+        Add(Tr("Открыть папку"), () =>
         {
             if (Directory.Exists(set.FilesPath))
                 Process.Start(new ProcessStartInfo(set.FilesPath) { UseShellExecute = true });
         });
-        Add("Удалить с компьютера…", () => _ = RemoveOfflineAsync(set));
+        Add(Tr("Удалить с компьютера…"), () => _ = RemoveOfflineAsync(set));
         return menu;
     }
 
     private async Task RemoveOfflineAsync(OfflineSet set)
     {
-        var text = $"Файлов: {set.Files.Count}, {FormatSize(set.Size)}. Они исчезнут с этого компьютера и перестанут докачиваться. В Telegram всё останется.";
-        if (!await AskAsync("Удалить скачанное?", new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 }, "Удалить", dangerous: true))
+        var text = Tr($"Файлов: {set.Files.Count}, {FormatSize(set.Size)}. Они исчезнут с этого компьютера и перестанут докачиваться. В Telegram всё останется.");
+        if (!await AskAsync(Tr("Удалить скачанное?"), new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 }, Tr("Удалить"), dangerous: true))
             return;
         if (_offlineTransfers.TryGetValue(set, out var transfer))
         {
@@ -205,7 +205,7 @@ public sealed partial class MainWindow
         set.IsPaused = true; // Should a file be in use, the rest must not be downloaded again.
         var isDeleted = _offline.Delete(set);
         if (!isDeleted)
-            _status.Text = "Часть файлов занята другой программой. Закройте её и удалите снова.";
+            _status.Text = Tr("Часть файлов занята другой программой. Закройте её и удалите снова.");
         RenderSourceTree();
         _onOfflineChanged?.Invoke();
     }
@@ -286,7 +286,7 @@ public sealed partial class MainWindow
             return running;
         set.IsPaused = false;
         var isFirst = set.Files.Count == 0;
-        var transfer = _transfers.Add(TransferKind.Download, $"Скачивание «{set.TopicName ?? set.Title}»", async (transfer, ct) =>
+        var transfer = _transfers.Add(TransferKind.Download, Tr($"Скачивание «{set.TopicName ?? set.Title}»"), async (transfer, ct) =>
         {
             try
             {
@@ -296,7 +296,7 @@ public sealed partial class MainWindow
             {
                 // Closing the app is not a wish to stop: it goes on after the next start.
                 set.IsPaused = !_transfers.IsCancellingAll;
-                return new TransferResult("Скачивание приостановлено. Продолжить можно той же кнопкой в чате.");
+                return new TransferResult(Tr("Скачивание приостановлено. Продолжить можно той же кнопкой в чате."));
             }
             finally
             {
@@ -317,32 +317,32 @@ public sealed partial class MainWindow
     {
         await Task.Yield(); // So that the transfer is registered before it can end.
         if (_telegramService is not { IsReady: true } service || service.IsOffline)
-            return new TransferResult("Нет связи с Telegram. Скачаем, когда она появится.", HasProblem: true);
+            return new TransferResult(Tr("Нет связи с Telegram. Скачаем, когда она появится."), HasProblem: true);
         if (scan is null)
         {
-            var search = ScanOfflineAsync(service, set, full: true, count => transfer.Report($"Ищем файлы: {count}…"), ct);
+            var search = ScanOfflineAsync(service, set, full: true, count => transfer.Report(Tr($"Ищем файлы: {count}…")), ct);
             if (!await service.AnswersAsync(search, ct))
-                return new TransferResult("Связь с Telegram пропала. Скачаем, когда она появится.", HasProblem: true);
+                return new TransferResult(Tr("Связь с Telegram пропала. Скачаем, когда она появится."), HasProblem: true);
             scan = await search;
             await FinishScanAsync(service, set, scan, ct);
         }
 
         var files = scan.Fresh;
         if (files.Count == 0)
-            return new TransferResult(set.Files.Count == 0 ? "Скачивать пока нечего. Новое докачается само." : $"Всё скачано, файлов: {set.Files.Count}.");
+            return new TransferResult(set.Files.Count == 0 ? Tr("Скачивать пока нечего. Новое докачается само.") : Tr($"Всё скачано, файлов: {set.Files.Count}."));
         var needed = files.Where(i => !i.IsDownloaded).Sum(i => Math.Max(0, i.Size));
         var free = new DriveInfo(Path.GetPathRoot(_vm.DataDirectory)!).AvailableFreeSpace;
         if (!OfflineRules.Fits(needed, free))
         {
             set.IsPaused = true;
-            return new TransferResult($"Мало места на диске: нужно {FormatSize(needed)}, свободно {FormatSize(free)}.", HasProblem: true);
+            return new TransferResult(Tr($"Мало места на диске: нужно {FormatSize(needed)}, свободно {FormatSize(free)}."), HasProblem: true);
         }
         if (isFirst && needed > AskAbove &&
-            !await AskAsync("Скачать всё?", new TextBlock { Text = $"Файлов: {files.Count}, {FormatSize(needed)}. Свободно на диске: {FormatSize(free)}.", TextWrapping = TextWrapping.Wrap }, "Скачать"))
+            !await AskAsync(Tr("Скачать всё?"), new TextBlock { Text = Tr($"Файлов: {files.Count}, {FormatSize(needed)}. Свободно на диске: {FormatSize(free)}."), TextWrapping = TextWrapping.Wrap }, Tr("Скачать")))
         {
             _offline.Delete(set);
             RenderSourceTree();
-            return new TransferResult("Скачивание отменено.");
+            return new TransferResult(Tr("Скачивание отменено."));
         }
 
         var saved = new List<TelegramMediaItem>();
@@ -377,13 +377,13 @@ public sealed partial class MainWindow
         // A track that a bot has just put into the chat appears in the open playlist.
         if (_filePage is { Chat: { } chat } page && chat.Id == set.ChatId && (page.Topic?.ForumTopicId ?? 0) == set.TopicId && page.IsPlaylist())
             page.AddItems(saved);
-        return WithFailures($"Доступно без интернета, файлов: {set.Files.Count}.", files.Count - saved.Count);
+        return WithFailures(Tr($"Доступно без интернета, файлов: {set.Files.Count}."), files.Count - saved.Count);
     }
 
     /// <summary>Topics that can be opened without a connection: those with files here.</summary>
     private List<TelegramForumTopic> OfflineTopics(long chatId) => _offline.Sets
         .Where(s => s.ChatId == chatId && s.TopicId != 0)
         .DistinctBy(s => s.TopicId)
-        .Select(s => new TelegramForumTopic(chatId, s.TopicId, s.TopicName ?? "Топик", 0))
+        .Select(s => new TelegramForumTopic(chatId, s.TopicId, s.TopicName ?? Tr("Топик"), 0))
         .ToList();
 }

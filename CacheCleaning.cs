@@ -21,10 +21,10 @@ internal static class CacheCleaning
 
     public static string NameOfDays(int days) => days switch
     {
-        0 => "Никогда",
-        1 => "Каждый день",
-        3 => "Раз в 3 дня",
-        _ => $"Раз в {days} дней"
+        0 => Tr("Никогда"),
+        1 => Tr("Каждый день"),
+        3 => Tr("Раз в 3 дня"),
+        _ => Tr($"Раз в {days} дней")
     };
 
     /// <summary>

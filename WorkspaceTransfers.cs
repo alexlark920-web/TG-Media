@@ -32,8 +32,8 @@ public sealed partial class MainWindow
         listContent.Children.Add(Icon("\uE8CB", 12));
         listContent.Children.Add(_workCount);
         var listButton = new Button { Content = listContent, Padding = new Thickness(10, 4, 10, 5), Flyout = _transferFlyout = BuildTransferFlyout() };
-        AutomationProperties.SetName(listButton, "Все передачи");
-        ToolTipService.SetToolTip(listButton, "Все передачи");
+        AutomationProperties.SetName(listButton, Tr("Все передачи"));
+        ToolTipService.SetToolTip(listButton, Tr("Все передачи"));
         _workBar.Children.Add(listButton);
 
         _workButton.Click += (_, _) =>
@@ -76,7 +76,7 @@ public sealed partial class MainWindow
 
         _workText.Text = featured.Text;
         ToolTipService.SetToolTip(_workText, $"{featured.Title}\n{featured.Text}");
-        _workButton.Content = featured.IsActive ? "Отменить" : "Закрыть";
+        _workButton.Content = featured.IsActive ? Tr("Отменить") : Tr("Закрыть");
         _workButton.IsEnabled = !featured.IsCancelling;
         _workCount.Text = _transfers.Items.Count.ToString();
     }
@@ -85,10 +85,10 @@ public sealed partial class MainWindow
 
     private Flyout BuildTransferFlyout()
     {
-        var clear = new HyperlinkButton { Content = "Убрать завершённые", FontSize = 12, Padding = new Thickness(6, 2, 6, 3) };
+        var clear = new HyperlinkButton { Content = Tr("Убрать завершённые"), FontSize = 12, Padding = new Thickness(6, 2, 6, 3) };
         clear.Click += (_, _) => _transfers.RemoveFinished();
         var header = new Grid();
-        header.Children.Add(new TextBlock { Text = "Передачи", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new TextBlock { Text = Tr("Передачи"), FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         clear.HorizontalAlignment = HorizontalAlignment.Right;
         header.Children.Add(clear);
 
@@ -153,7 +153,7 @@ public sealed partial class MainWindow
         var bar = new ProgressBar { Maximum = 1 };
         AutomationProperties.SetName(bar, transfer.Title);
         middle.Children.Add(bar);
-        var folder = new Button { Content = "Открыть папку", FontSize = 12, Padding = new Thickness(10, 3, 10, 4), Visibility = Visibility.Collapsed };
+        var folder = new Button { Content = Tr("Открыть папку"), FontSize = 12, Padding = new Thickness(10, 3, 10, 4), Visibility = Visibility.Collapsed };
         folder.Click += (_, _) => OpenFolder(transfer);
         middle.Children.Add(folder);
         Grid.SetColumn(middle, 1);
@@ -174,7 +174,7 @@ public sealed partial class MainWindow
         row.Bar.IsIndeterminate = transfer is { State: TransferState.Running, Fraction: null };
         row.Bar.Value = transfer.Fraction ?? 0;
         row.Action.IsEnabled = !transfer.IsCancelling;
-        var name = transfer.IsActive ? "Отменить" : "Убрать из списка";
+        var name = transfer.IsActive ? Tr("Отменить") : Tr("Убрать из списка");
         AutomationProperties.SetName(row.Action, $"{name}: {transfer.Title}");
         ToolTipService.SetToolTip(row.Action, name);
         row.Folder.Visibility = transfer.Folder is null ? Visibility.Collapsed : Visibility.Visible;
@@ -185,7 +185,7 @@ public sealed partial class MainWindow
         if (Directory.Exists(transfer.Folder))
             Process.Start(new ProcessStartInfo(transfer.Folder) { UseShellExecute = true });
         else
-            _status.Text = "Папки больше нет.";
+            _status.Text = Tr("Папки больше нет.");
     }
 
     // ---- One file
@@ -203,7 +203,7 @@ public sealed partial class MainWindow
             var progress = new Progress<TelegramDownloadProgress>(p =>
             {
                 transfer.Report(
-                    p.TotalBytes > 0 ? $"Скачиваем: {FormatSize(p.DownloadedBytes)} из {FormatSize(p.TotalBytes)}" : $"Скачиваем: {FormatSize(p.DownloadedBytes)}",
+                    p.TotalBytes > 0 ? Tr($"Скачиваем: {FormatSize(p.DownloadedBytes)} из {FormatSize(p.TotalBytes)}") : Tr($"Скачиваем: {FormatSize(p.DownloadedBytes)}"),
                     p.TotalBytes > 0 ? (double)p.DownloadedBytes / p.TotalBytes : null);
                 if (transfer.IsActive)
                     status.Text = transfer.Text;
@@ -211,7 +211,7 @@ public sealed partial class MainWindow
             return await finish(await service.DownloadFileAsync(item.FileId, progress, ct));
         }, keep);
         if (transfer.IsActive)
-            status.Text = $"Скачиваем «{item.Name}»…";
+            status.Text = Tr($"Скачиваем «{item.Name}»…");
         await transfer.Completion;
         status.Text = transfer.Text;
     }
@@ -222,19 +222,19 @@ public sealed partial class MainWindow
     /// <returns>False: stay open.</returns>
     private async Task<bool> ConfirmClosingAsync()
     {
-        if (_photo?.History is { IsUnsaved: true } && !await AskAsync("Закрыть TG-Media?",
-                new TextBlock { Text = "Правки картинки не сохранены и пропадут.", TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
-                "Закрыть", dangerous: true))
+        if (_photo?.History is { IsUnsaved: true } && !await AskAsync(Tr("Закрыть TG-Media?"),
+                new TextBlock { Text = Tr("Правки картинки не сохранены и пропадут."), TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
+                Tr("Закрыть"), dangerous: true))
             return false;
         if (_transfers.ActiveCount == 0)
             return true;
         var text = new TextBlock
         {
-            Text = $"Передачи ещё идут: {_transfers.ActiveCount}. Они будут отменены. Уже отправленное и сохранённое останется.",
+            Text = Tr($"Передачи ещё идут: {_transfers.ActiveCount}. Они будут отменены. Уже отправленное и сохранённое останется."),
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 460
         };
-        if (!await AskAsync("Закрыть TG-Media?", text, "Закрыть", dangerous: true))
+        if (!await AskAsync(Tr("Закрыть TG-Media?"), text, Tr("Закрыть"), dangerous: true))
             return false;
         await _transfers.CancelAllAsync(TimeSpan.FromSeconds(5));
         return true;

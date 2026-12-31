@@ -78,12 +78,12 @@ public sealed partial class MainWindow
         var note = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap };
         void Explain()
         {
-            var text = $"Очистка начнётся, когда файлы займут больше {_cacheLimit} ГБ.";
+            var text = Tr($"Очистка начнётся, когда файлы займут больше {_cacheLimit} ГБ.");
             if (_cacheDays == 0 && _cacheLimit == 0)
-                text = "Файлы удаляются только кнопкой выше.";
+                text = Tr("Файлы удаляются только кнопкой выше.");
             else if (_cacheDays > 0)
-                text = $"Следующая очистка: {_cacheCleanedAt.LocalDateTime.AddDays(_cacheDays):dd.MM.yyyy HH:mm}{(_cacheLimit > 0 ? " или раньше, если файлов станет слишком много" : "")}.";
-            note.Text = text + (_cacheDays == 0 && _cacheLimit == 0 ? "" : " Удаляются все скачанные файлы, пока приложение открыто. Если вы что-то смотрите, слушаете или передаёте, очистка подождёт.");
+                text = Tr($"Следующая очистка: {_cacheCleanedAt.LocalDateTime.AddDays(_cacheDays):dd.MM.yyyy HH:mm}{(_cacheLimit > 0 ? Tr(" или раньше, если файлов станет слишком много") : "")}.");
+            note.Text = text + (_cacheDays == 0 && _cacheLimit == 0 ? "" : Tr(" Удаляются все скачанные файлы, пока приложение открыто. Если вы что-то смотрите, слушаете или передаёте, очистка подождёт."));
         }
 
         ComboBox Choice(string header, IEnumerable<string> names, int selected, Action<int> choose)
@@ -101,14 +101,14 @@ public sealed partial class MainWindow
             return box;
         }
 
-        var days = Choice("Очищать автоматически", CacheCleaning.Days.Select(CacheCleaning.NameOfDays),
+        var days = Choice(Tr("Очищать автоматически"), CacheCleaning.Days.Select(CacheCleaning.NameOfDays),
             CacheCleaning.Days.ToList().IndexOf(_cacheDays), index =>
             {
                 // The days count from the choice, so that choosing never deletes anything at once.
                 _cacheDays = CacheCleaning.Days[index];
                 _cacheCleanedAt = DateTimeOffset.Now;
             });
-        var limit = Choice("Очищать, когда занято больше", CacheCleaning.Limits.Select(gb => gb == 0 ? "Без ограничения" : $"{gb} ГБ"),
+        var limit = Choice(Tr("Очищать, когда занято больше"), CacheCleaning.Limits.Select(gb => gb == 0 ? Tr("Без ограничения") : Tr($"{gb} ГБ")),
             CacheCleaning.Limits.ToList().IndexOf(_cacheLimit), index =>
             {
                 _cacheLimit = CacheCleaning.Limits[index];

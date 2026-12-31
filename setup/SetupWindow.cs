@@ -38,7 +38,7 @@ namespace TExplorer.Setup
             _mode = mode;
             _folder = folder;
             _waitFor = waitFor;
-            Title = mode == SetupMode.Uninstall ? "Удаление TG-Media" : mode == SetupMode.Update ? "Обновление TG-Media" : "Установка TG-Media";
+            Title = mode == SetupMode.Uninstall ? Tr("Удаление TG-Media") : mode == SetupMode.Update ? Tr("Обновление TG-Media") : Tr("Установка TG-Media");
             Width = 480;
             Height = mode == SetupMode.Install ? 520 : 440;
             ResizeMode = ResizeMode.NoResize;
@@ -62,7 +62,7 @@ namespace TExplorer.Setup
             _close.HorizontalAlignment = HorizontalAlignment.Right;
             _close.VerticalAlignment = VerticalAlignment.Top;
             _close.Margin = new Thickness(8);
-            AutomationProperties.SetName(_close, "Закрыть");
+            AutomationProperties.SetName(_close, Tr("Закрыть"));
             WindowChrome.SetIsHitTestVisibleInChrome(_close, true);
 
             Content = new Grid { Children = { _page, _close } };
@@ -101,9 +101,9 @@ namespace TExplorer.Setup
                 place.ToolTip = _folder;
             }
             ShowPlace();
-            var choose = Capsule("Изменить", isMain: false, () =>
+            var choose = Capsule(Tr("Изменить папку"), isMain: false, () =>
             {
-                using var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = "Куда установить TG-Media", SelectedPath = Path.GetDirectoryName(_folder) };
+                using var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = Tr("Куда установить TG-Media"), SelectedPath = Path.GetDirectoryName(_folder) };
                 if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
                     return;
                 _folder = InstalledFiles.OwnFolder(dialog.SelectedPath);
@@ -112,11 +112,11 @@ namespace TExplorer.Setup
             choose.Height = 32;
             choose.FontSize = 13;
             DockPanel.SetDock(choose, Dock.Right);
-            var shortcut = Check("Ярлык на рабочем столе", true);
+            var shortcut = Check(Tr("Ярлык на рабочем столе"), true);
             Show(
                 Picture(),
                 Heading("TG-Media"),
-                Note(isUpdate ? $"Версия {Program.Version.ToString(3)}. Вход и настройки сохранятся." : "Файлы, фото и музыка из ваших чатов Telegram"),
+                Note(isUpdate ? Tr($"Версия {Program.Version.ToString(3)}. Вход и настройки сохранятся.") : Tr("Файлы, фото и музыка из ваших чатов Telegram")),
                 new Border
                 {
                     Background = Card,
@@ -126,20 +126,20 @@ namespace TExplorer.Setup
                     Child = new DockPanel { Children = { choose, place } }
                 },
                 shortcut,
-                Wide(Capsule(isUpdate ? "Обновить" : "Установить", isMain: true, async () => await InstallAsync(shortcut.IsChecked == true))));
+                Wide(Capsule(isUpdate ? Tr("Обновить") : Tr("Установить"), isMain: true, async () => await InstallAsync(shortcut.IsChecked == true))));
         }
 
         private async Task InstallAsync(bool desktopShortcut)
         {
             var bar = new ProgressPill(Accent, Card);
-            var status = Note(_mode == SetupMode.Update ? "Закрываем старую версию…" : "Копируем файлы…");
-            Show(Picture(), Heading(_mode == SetupMode.Update ? "Обновляем" : "Устанавливаем"), status, bar);
+            var status = Note(_mode == SetupMode.Update ? Tr("Закрываем старую версию…") : Tr("Копируем файлы…"));
+            Show(Picture(), Heading(_mode == SetupMode.Update ? Tr("Обновляем") : Tr("Устанавливаем")), status, bar);
             await RunAsync(() =>
             {
                 Program.WaitForExit(_waitFor);
                 Program.Install(_folder, desktopShortcut, register: true, part => Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    status.Text = part < 1 ? $"Копируем файлы, {part:P0}" : "Почти готово…";
+                    status.Text = part < 1 ? Tr($"Копируем файлы, {part:P0}") : Tr("Почти готово…");
                     bar.Show(part);
                 })));
             }, () =>
@@ -149,28 +149,28 @@ namespace TExplorer.Setup
                     Launch();
                     return;
                 }
-                Show(Picture(), Heading("Готово"), Note("TG-Media установлена. Она есть в меню «Пуск»."), Wide(Capsule("Открыть TG-Media", isMain: true, Launch)));
+                Show(Picture(), Heading(Tr("Готово")), Note(Tr("TG-Media установлена. Она есть в меню «Пуск».")), Wide(Capsule(Tr("Открыть TG-Media"), isMain: true, Launch)));
             }, async () => await InstallAsync(desktopShortcut));
         }
 
         private void ShowRemoval()
         {
-            var data = Check("Удалить также вход, настройки и скачанные файлы", false);
-            var keep = Capsule("Отмена", isMain: true, Close);
+            var data = Check(Tr("Удалить также вход, настройки и скачанные файлы"), false);
+            var keep = Capsule(Tr("Отмена"), isMain: true, Close);
             Show(
                 Picture(),
-                Heading("Удалить TG-Media?"),
-                Note("В Telegram ничего не изменится."),
+                Heading(Tr("Удалить TG-Media?")),
+                Note(Tr("В Telegram ничего не изменится.")),
                 data,
-                Wide(Capsule("Удалить", isMain: false, async () => await RemoveAsync(data.IsChecked == true))),
+                Wide(Capsule(Tr("Удалить"), isMain: false, async () => await RemoveAsync(data.IsChecked == true))),
                 Wide(keep, 10));
         }
 
         private async Task RemoveAsync(bool withData)
         {
-            Show(Picture(), Heading("Удаляем"), Note("Закрываем программу и убираем файлы…"));
+            Show(Picture(), Heading(Tr("Удаляем")), Note(Tr("Закрываем программу и убираем файлы…")));
             await RunAsync(() => Program.Uninstall(_folder, withData),
-                () => Show(Picture(), Heading("TG-Media удалена"), Note(withData ? "Вход, настройки и скачанные файлы тоже удалены." : "Вход и скачанные файлы остались на компьютере."), Wide(Capsule("Закрыть", isMain: true, Close))),
+                () => Show(Picture(), Heading(Tr("TG-Media удалена")), Note(withData ? Tr("Вход, настройки и скачанные файлы тоже удалены.") : Tr("Вход и скачанные файлы остались на компьютере.")), Wide(Capsule(Tr("Закрыть"), isMain: true, Close))),
                 async () => await RemoveAsync(withData));
         }
 
@@ -185,7 +185,7 @@ namespace TExplorer.Setup
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is COMException)
             {
-                problem = ex is UnauthorizedAccessException ? "Нет доступа к папке. Выберите другую или закройте программу, которая её занимает." : ex.Message;
+                problem = ex is UnauthorizedAccessException ? Tr("Нет доступа к папке. Выберите другую или закройте программу, которая её занимает.") : ex.Message;
             }
             _isBusy = false;
             _close.Visibility = Visibility.Visible;
@@ -193,7 +193,7 @@ namespace TExplorer.Setup
             if (problem is null)
                 done();
             else
-                Show(Picture(), Heading("Не получилось"), Note(problem), Wide(Capsule("Повторить", isMain: true, again)));
+                Show(Picture(), Heading(Tr("Не получилось")), Note(problem), Wide(Capsule(Tr("Повторить"), isMain: true, again)));
         }
 
         private void Launch()
@@ -363,7 +363,7 @@ namespace TExplorer.Setup
                 _done = new Border { Background = accent, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
                 Children.Add(new Border { Background = rest, CornerRadius = new CornerRadius(4) });
                 Children.Add(_done);
-                AutomationProperties.SetName(this, "Ход установки");
+                AutomationProperties.SetName(this, Tr("Ход установки"));
             }
 
             public void Show(double part) =>

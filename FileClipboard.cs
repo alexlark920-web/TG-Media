@@ -31,7 +31,7 @@ internal static class FileClipboard
         for (var attempt = 1; !OpenClipboard(window); attempt++)
         {
             if (attempt == 10)
-                throw new IOException("буфер обмена занят другой программой, повторите.");
+                throw new IOException(Tr("буфер обмена занят другой программой, повторите."));
             await Task.Delay(50);
         }
 
@@ -46,7 +46,7 @@ internal static class FileClipboard
             if (!EmptyClipboard() || SetClipboardData(FileDropFormat, memory) == 0)
             {
                 GlobalFree(memory);
-                throw new IOException("Windows не приняла файлы в буфер обмена.");
+                throw new IOException(Tr("Windows не приняла файлы в буфер обмена."));
             }
             // From here the memory belongs to Windows.
         }

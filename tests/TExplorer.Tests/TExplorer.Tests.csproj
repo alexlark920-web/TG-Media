@@ -13,7 +13,8 @@
     <Compile Include="..\..\MainViewModel.cs" Link="App\MainViewModel.cs" />
     <Compile Include="..\..\TdJsonClient.cs" Link="App\TdJsonClient.cs" />
     <Compile Include="..\..\TdlibTopicApi.cs" Link="App\TdlibTopicApi.cs" />
-    <Compile Include="..\..\FileSelection.cs;..\..\FileGridGeometry.cs;..\..\MediaTypeRules.cs;..\..\NavigationHistory.cs;..\..\TdlibMessageApi.cs;..\..\FileActionRules.cs;..\..\FileClipboard.cs;..\..\TransferList.cs;..\..\FileSorting.cs;..\..\PlayQueue.cs;..\..\ChatModes.cs;..\..\PictureEdit.cs;..\..\ColorThemes.cs;..\..\TdlibChatApi.cs;..\..\FolderIcons.cs;..\..\CacheCleaning.cs;..\..\TdlibSignOut.cs;..\..\OfflineLibrary.cs;..\..\setup\Package.cs;..\..\AppUpdates.cs;..\..\MusicBots.cs;..\..\StreamWindow.cs;..\..\Feed.cs;..\..\Radio.cs;..\..\NewChannels.cs;..\..\TaskbarButtons.cs;..\..\MyAudio.cs" LinkBase="App" />
+    <Compile Include="..\..\FileSelection.cs;..\..\FileGridGeometry.cs;..\..\MediaTypeRules.cs;..\..\NavigationHistory.cs;..\..\TdlibMessageApi.cs;..\..\FileActionRules.cs;..\..\FileClipboard.cs;..\..\TransferList.cs;..\..\FileSorting.cs;..\..\PlayQueue.cs;..\..\ChatModes.cs;..\..\PictureEdit.cs;..\..\ColorThemes.cs;..\..\TdlibChatApi.cs;..\..\FolderIcons.cs;..\..\CacheCleaning.cs;..\..\TdlibSignOut.cs;..\..\OfflineLibrary.cs;..\..\setup\Package.cs;..\..\AppUpdates.cs;..\..\MusicBots.cs;..\..\StreamWindow.cs;..\..\Feed.cs;..\..\Radio.cs;..\..\NewChannels.cs;..\..\TaskbarButtons.cs;..\..\MyAudio.cs;..\..\Texts.cs" LinkBase="App" />
+    <EmbeddedResource Include="..\..\Texts.tsv" LogicalName="Texts.tsv" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

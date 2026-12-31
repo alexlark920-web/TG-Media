@@ -70,7 +70,7 @@ internal sealed class FileListView : ContentControl
         UseSystemFocusVisuals = false;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        AutomationProperties.SetName(this, "Файлы");
+        AutomationProperties.SetName(this, Tr("Файлы"));
 
         _repeater = new ItemsRepeater { Layout = _layout, VerticalAlignment = VerticalAlignment.Top };
         _repeater.ItemTemplate = new ItemFactory(this);
@@ -734,7 +734,7 @@ internal sealed class FileListItem : ContentControl
             AllowFocusOnInteraction = false,
             Opacity = 0
         };
-        AutomationProperties.SetName(_check, "Выбрать");
+        AutomationProperties.SetName(_check, Tr("Выбрать"));
         _check.Click += (_, _) => _owner.ToggleFromCheckBox(Index);
         _check.DoubleTapped += (_, e) => e.Handled = true;
 

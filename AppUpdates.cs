@@ -94,7 +94,7 @@ internal sealed class AppUpdates(string folder, string feed = AppUpdates.GitHubF
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    throw new TimeoutException("Связь прервалась.");
+                    throw new TimeoutException(Tr("Связь прервалась."));
                 }
                 if (read == 0)
                     break;
@@ -107,7 +107,7 @@ internal sealed class AppUpdates(string folder, string feed = AppUpdates.GitHubF
         if (!await IsGenuineAsync(part, release, ct))
         {
             File.Delete(part);
-            throw new InvalidDataException("Файл обновления повреждён. Попробуйте ещё раз.");
+            throw new InvalidDataException(Tr("Файл обновления повреждён. Попробуйте ещё раз."));
         }
         File.Move(part, path, overwrite: true);
         return path;

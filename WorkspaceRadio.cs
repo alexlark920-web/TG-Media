@@ -42,7 +42,7 @@ public sealed partial class MainWindow
     {
         if (!again && _radio.Known.Count > 0 && DateTimeOffset.Now - _radio.FoundAt < RadioSearchEvery)
             return;
-        TellRadio("Ищем каналы с музыкой…");
+        TellRadio(Tr("Ищем каналы с музыкой…"));
         _radio.Failed.Clear();
         var found = await service.FindMusicChannelsAsync(_radio.Muted, _workspaceLifetime.Token);
         // A new channel that turned out to have no music is not tried again.
@@ -105,18 +105,18 @@ public sealed partial class MainWindow
         if (_telegramService is not { IsReady: true } service)
             return;
         var request = ++_radioRequest;
-        TellRadio("Подбираем треки…");
+        TellRadio(Tr("Подбираем треки…"));
         await _radioWork.WaitAsync(); // The next tracks may be on their way.
         try
         {
             if (request != _radioRequest)
                 return; // Asked again since then, with another mode.
             await FindRadioChannelsAsync(service, again: false);
-            TellRadio("Подбираем треки…");
+            TellRadio(Tr("Подбираем треки…"));
             var tracks = await NextRadioTracksAsync(service, 5);
             if (tracks.Count == 0)
             {
-                TellRadio(_radio.Known.Count == 0 ? "Среди ваших каналов не нашлось музыкальных." : "Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов.");
+                TellRadio(_radio.Known.Count == 0 ? Tr("Среди ваших каналов не нашлось музыкальных.") : Tr("Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов."));
                 return;
             }
             if (request != _radioRequest)
@@ -127,7 +127,7 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
-            TellRadio(service.IsOffline ? "Нет связи с Telegram." : ex is InvalidOperationException ? ex.Message : "Не удалось подобрать музыку. Попробуйте ещё раз.");
+            TellRadio(service.IsOffline ? Tr("Нет связи с Telegram.") : ex is InvalidOperationException ? ex.Message : Tr("Не удалось подобрать музыку. Попробуйте ещё раз."));
         }
         finally
         {
@@ -222,9 +222,9 @@ public sealed partial class MainWindow
         }
 
         // 1. What to play
-        var top = AddCard(Title("Радио"));
-        top.Children.Add(Note("Музыка без конца из ваших каналов и из похожих на них публичных. Что вы дослушиваете, звучит чаще, что пропускаете, реже. Подписываться на новые каналы не нужно."));
-        var modes = new PillTabs([("Вперемешку", "Радио: вперемешку"), ("Мои каналы", "Радио: мои каналы"), ("Новые каналы", "Радио: новые каналы")], (int)_radio.Mode, ThemeBrush);
+        var top = AddCard(Title(Tr("Радио")));
+        top.Children.Add(Note(Tr("Музыка без конца из ваших каналов и из похожих на них публичных. Что вы дослушиваете, звучит чаще, что пропускаете, реже. Подписываться на новые каналы не нужно.")));
+        var modes = new PillTabs([(Tr("Вперемешку"), Tr("Радио: вперемешку")), (Tr("Мои каналы"), Tr("Радио: мои каналы")), (Tr("Новые каналы"), Tr("Радио: новые каналы"))], (int)_radio.Mode, ThemeBrush);
         modes.SelectionChanged += index =>
         {
             _radio.Mode = (RadioMode)index;
@@ -245,11 +245,11 @@ public sealed partial class MainWindow
         var nowCard = (Border)_content.Children[^1];
 
         // 3. Where it comes from
-        var sources = AddCard(Title("Откуда музыка"));
+        var sources = AddCard(Title(Tr("Откуда музыка")));
         var list = new StackPanel { Spacing = 12 };
         sources.Children.Add(list);
         var isSearching = false;
-        sources.Children.Add(Pill("\uE72C", "Найти каналы заново", async () =>
+        sources.Children.Add(Pill("\uE72C", Tr("Найти каналы заново"), async () =>
         {
             if (isSearching || _telegramService is not { IsReady: true } service || !await _radioWork.WaitAsync(0))
                 return;
@@ -261,7 +261,7 @@ public sealed partial class MainWindow
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
             {
-                TellRadio("Не удалось найти каналы. Проверьте связь и попробуйте ещё раз.");
+                TellRadio(Tr("Не удалось найти каналы. Проверьте связь и попробуйте ещё раз."));
             }
             finally
             {
@@ -279,14 +279,14 @@ public sealed partial class MainWindow
             text.Children.Add(new TextBlock { Text = channel.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock
             {
-                Text = channel.HasNoMusic ? "Музыки нет или очень мало" : channel.IsOwn ? "Ваш канал" : $"Похож на «{channel.LikeTitle}»",
+                Text = channel.HasNoMusic ? Tr("Музыки нет или очень мало") : channel.IsOwn ? Tr("Ваш канал") : Tr($"Похож на «{channel.LikeTitle}»"),
                 FontSize = 12,
                 Foreground = ThemeBrush("MutedBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             row.Children.Add(text);
             var isOn = new ToggleSwitch { IsOn = !_radio.Muted.Contains(channel.Id), IsEnabled = !channel.HasNoMusic, OnContent = "", OffContent = "", MinWidth = 0 };
-            AutomationProperties.SetName(isOn, $"Включать в радио: {channel.Title}");
+            AutomationProperties.SetName(isOn, Tr($"Включать в радио: {channel.Title}"));
             isOn.Toggled += (_, _) =>
             {
                 if (isOn.IsOn)
@@ -313,7 +313,7 @@ public sealed partial class MainWindow
             list.Children.Clear();
             if (listed.Count == 0)
             {
-                list.Children.Add(Note("Каналы появятся после первого запуска радио."));
+                list.Children.Add(Note(Tr("Каналы появятся после первого запуска радио.")));
                 return;
             }
             foreach (var channel in listed.Where(c => c.IsOwn))
@@ -322,7 +322,7 @@ public sealed partial class MainWindow
             foreach (var channel in listed.Where(c => !c.IsOwn))
                 others.Children.Add(ChannelRow(channel));
             if (others.Children.Count > 0)
-                list.Children.Add(new Expander { Header = $"Новые каналы: {others.Children.Count}", Content = others, IsExpanded = wasOpen, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+                list.Children.Add(new Expander { Header = Tr($"Новые каналы: {others.Children.Count}"), Content = others, IsExpanded = wasOpen, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
         }
 
         (object? Track, int Count, bool IsOn) drawn = (new object(), -1, false);
@@ -334,7 +334,7 @@ public sealed partial class MainWindow
                 return;
             drawn = state;
             startHost.Children.Clear();
-            startHost.Children.Add(Pill(IsRadioOn ? "\uE72C" : "\uE768", IsRadioOn ? "Подобрать заново" : "Включить радио", () => _ = StartRadioAsync(), isMain: !IsRadioOn));
+            startHost.Children.Add(Pill(IsRadioOn ? "\uE72C" : "\uE768", IsRadioOn ? Tr("Подобрать заново") : Tr("Включить радио"), () => _ = StartRadioAsync(), isMain: !IsRadioOn));
             startHost.Children.Add(status);
             nowCard.Visibility = IsRadioOn ? Visibility.Visible : Visibility.Collapsed;
             now.Children.Clear();
@@ -351,7 +351,7 @@ public sealed partial class MainWindow
             text.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             if (performer.Length > 0)
                 text.Children.Add(new TextBlock { Text = performer, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(Note($"Из канала «{item.ChatTitle}»"));
+            text.Children.Add(Note(Tr($"Из канала «{item.ChatTitle}»")));
             Grid.SetColumn(text, 1);
             head.Children.Add(text);
             var mine = BuildMyAudioButton(item, 36);
@@ -363,29 +363,29 @@ public sealed partial class MainWindow
             said.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => said.Visibility = said.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
             said.Visibility = Visibility.Collapsed;
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var like = Pill("\uE8E1", "Нравится", () =>
+            var like = Pill("\uE8E1", Tr("Нравится"), () =>
             {
                 LearnAbout(item, RadioReaction.Liked, true, 3);
                 actions.Children.OfType<Button>().First().IsEnabled = false;
-                said.Text = "Такая музыка будет звучать чаще.";
+                said.Text = Tr("Такая музыка будет звучать чаще.");
             });
             actions.Children.Add(like);
-            actions.Children.Add(Pill("\uE8E0", "Не нравится", () =>
+            actions.Children.Add(Pill("\uE8E0", Tr("Не нравится"), () =>
             {
                 LearnAbout(item, RadioReaction.Skipped, true, 3);
                 SkipTrack(1);
             }));
-            actions.Children.Add(Pill("\uE8DE", "Отправить в чат…", () =>
+            actions.Children.Add(Pill("\uE8DE", Tr("Отправить в чат…"), () =>
                 _ = ForwardFilesAsync(new FilePage(null, null, said, () => [item], _ => { }, () => { }, _ => { }, () => true, _ => { }), [item])));
             if (FindChat(item.ChatId) is { } chat)
-                actions.Children.Add(Pill("\uE8A7", "Открыть канал", () => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id))));
+                actions.Children.Add(Pill("\uE8A7", Tr("Открыть канал"), () => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id))));
             now.Children.Add(actions);
             now.Children.Add(said);
 
             var next = _queue.Items.Skip(_queue.CurrentIndex + 1).Take(4).ToList();
             if (next.Count == 0 || _queue.Shuffle)
                 return;
-            now.Children.Add(new TextBlock { Text = "Дальше", FontSize = 13, FontWeight = FontWeights.SemiBold });
+            now.Children.Add(new TextBlock { Text = Tr("Дальше"), FontSize = 13, FontWeight = FontWeights.SemiBold });
             foreach (var coming in next)
             {
                 var (name, who) = ChatModes.TrackText(coming.Name, coming.PerformerOrTitle);

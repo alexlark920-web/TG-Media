@@ -9,10 +9,10 @@ internal sealed partial class TelegramService
     public async Task<(long ChatId, string Problem)> CreateChannelAsync(string title)
     {
         if (IsOffline)
-            return (0, "Нет связи с Telegram.");
+            return (0, Tr("Нет связи с Telegram."));
         var request = _client.SendAsync("createNewSupergroupChat", NewChannels.BuildCreate(title), _lifetime.Token);
         if (!await AnswersAsync(request, _lifetime.Token).ConfigureAwait(false))
-            return (0, "Связь с Telegram пропала. Канал может появиться, когда она восстановится: проверьте список, прежде чем создавать его снова.");
+            return (0, Tr("Связь с Telegram пропала. Канал может появиться, когда она восстановится: проверьте список, прежде чем создавать его снова."));
         using var answer = JsonDocument.Parse(await request.ConfigureAwait(false));
         var root = answer.RootElement;
         if (root.TryGetProperty("@type", out var type) && type.GetString() == "chat" && root.TryGetProperty("id", out var id))

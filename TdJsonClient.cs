@@ -41,12 +41,12 @@ internal sealed partial class TdJsonClient : ITdClient
         catch (DllNotFoundException ex)
         {
             throw new InvalidOperationException(
-                "Не удалось загрузить нативную библиотеку TDLib (tdjson.dll) или её зависимости Visual C++ Runtime в папке приложения.",
+                Tr("Не удалось загрузить нативную библиотеку TDLib (tdjson.dll) или её зависимости Visual C++ Runtime в папке приложения."),
                 ex);
         }
 
         if (_client == IntPtr.Zero)
-            throw new InvalidOperationException("TDLib не смогла создать экземпляр клиента.");
+            throw new InvalidOperationException(Tr("TDLib не смогла создать экземпляр клиента."));
 
         _receiveLoop = Task.Run(ReceiveLoop);
     }

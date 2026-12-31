@@ -166,19 +166,53 @@ public sealed partial class MainWindow
         }
     }
 
+    private string? _language; // The choice in the settings; null: as in Windows.
+
+    private Border BuildLanguageCard()
+    {
+        var panel = new StackPanel { Spacing = 14 };
+        panel.Children.Add(new TextBlock { Text = Tr("Язык"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var choices = Texts.Languages.Select(l => ((string?)l.Id, l.Name)).Prepend((null, Tr("Как в Windows"))).ToList();
+        var tabs = new PillTabs(choices.Select(c => ((object)c.Item2, Tr($"Язык: {c.Item2}"))), Math.Max(0, choices.FindIndex(c => c.Item1 == _language)), ThemeBrush);
+        panel.Children.Add(tabs);
+        var restart = new Button { Content = Tr("Перезапустить"), Padding = new Thickness(14, 8, 14, 8) };
+        restart.Click += (_, _) => RequestClose(restart: true);
+        var later = new StackPanel
+        {
+            Spacing = 14,
+            Children =
+            {
+                new TextBlock { Text = Tr("Язык сменится после перезапуска программы."), FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap },
+                restart
+            }
+        };
+        panel.Children.Add(later);
+        void ShowRestart() => later.Visibility = (_language ?? Texts.OfWindows(System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName)) == Texts.Language ? Visibility.Collapsed : Visibility.Visible;
+        tabs.SelectionChanged += index =>
+        {
+            _language = choices[index].Item1;
+            SavePreferences();
+            ShowRestart();
+        };
+        ShowRestart();
+        var card = Card();
+        card.Child = panel;
+        return card;
+    }
+
     private Border BuildAppearanceCard()
     {
         var panel = new StackPanel { Spacing = 14 };
-        panel.Children.Add(new TextBlock { Text = "Оформление", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = Tr("Оформление"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12, Visibility = Visibility.Collapsed };
-        var mode = new PillTabs([("Как в системе", "Режим: как в системе"), ("Светлый", "Режим: светлый"), ("Тёмный", "Режим: тёмный")], (int)_theme, ThemeBrush);
+        var mode = new PillTabs([(Tr("Как в системе"), Tr("Режим: как в системе")), (Tr("Светлый"), Tr("Режим: светлый")), (Tr("Тёмный"), Tr("Режим: тёмный"))], (int)_theme, ThemeBrush);
         mode.SelectionChanged += index =>
         {
             var saved = SetTheme((AppTheme)index);
             if (!saved)
                 ApplyTheme((AppTheme)index, glide: true);
-            error.Text = saved ? string.Empty : "Режим включён, но не сохранён: после перезапуска вернётся прежний.";
+            error.Text = saved ? string.Empty : Tr("Режим включён, но не сохранён: после перезапуска вернётся прежний.");
             error.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         };
         panel.Children.Add(mode);
@@ -213,7 +247,7 @@ public sealed partial class MainWindow
                 Padding = new Thickness(3),
                 Child = new Border { CornerRadius = new CornerRadius(17), Background = circle }
             };
-            var name = new TextBlock { Text = theme.Name, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
+            var name = new TextBlock { Text = Tr(theme.Name), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
             var button = new Button
             {
                 Content = new StackPanel { Spacing = 5, Children = { ring, name } },
@@ -223,7 +257,7 @@ public sealed partial class MainWindow
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0)
             };
-            AutomationProperties.SetName(button, $"Цветовая тема: {theme.Name}");
+            AutomationProperties.SetName(button, Tr($"Цветовая тема: {Tr(theme.Name)}"));
             button.Click += (_, _) =>
             {
                 SetColorTheme(theme);
@@ -272,7 +306,7 @@ public sealed partial class MainWindow
             BorderThickness = new Thickness(0),
             IsTabStop = false
         };
-        AutomationProperties.SetName(go, "Найти");
+        AutomationProperties.SetName(go, Tr("Найти"));
         go.Click += (_, _) => box.Focus(FocusState.Programmatic);
         var host = new Grid();
         host.Children.Add(box);

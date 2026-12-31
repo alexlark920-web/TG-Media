@@ -99,7 +99,7 @@ public sealed partial class MainWindow
         var rights = new List<(TelegramMediaItem Item, ForwardRights Rights)>();
         try
         {
-            page.Info.Text = "Проверяем, что можно отправить…";
+            page.Info.Text = Tr("Проверяем, что можно отправить…");
             foreach (var group in items.DistinctBy(i => (i.ChatId, i.MessageId)).Chunk(50))
             {
                 rights.AddRange(await Task.WhenAll(group.Select(async i =>
@@ -109,14 +109,14 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or TimeoutException or IOException)
         {
-            page.Info.Text = "Не удалось проверить, можно ли отправить файлы.";
+            page.Info.Text = Tr("Не удалось проверить, можно ли отправить файлы.");
             return;
         }
 
         var locked = rights.RemoveAll(r => r.Rights == ForwardRights.None);
         if (rights.Count == 0)
         {
-            page.Info.Text = "Чат запрещает пересылать эти файлы.";
+            page.Info.Text = Tr("Чат запрещает пересылать эти файлы.");
             return;
         }
         if (await AskRecipientAsync(rights.Select(r => r.Item).ToList(), locked,
@@ -126,8 +126,8 @@ public sealed partial class MainWindow
         var needed = showSource ? ForwardRights.Forward : ForwardRights.Copy;
         var allowed = rights.Where(r => r.Rights.HasFlag(needed)).Select(r => r.Item).ToList();
         var refused = rights.Count - allowed.Count;
-        var where = topic is null ? $"«{chat.Title}»" : $"«{chat.Title}», топик «{topic.Name}»";
-        _transfers.Add(TransferKind.Send, Describe("Отправка", allowed.Select(i => i.Name), allowed.Count) + $" в {where}", async (transfer, ct) =>
+        var where = topic is null ? Tr($"«{chat.Title}»") : Tr($"«{chat.Title}», топик «{topic.Name}»");
+        _transfers.Add(TransferKind.Send, Describe(Tr("Отправка"), allowed.Select(i => i.Name), allowed.Count) + Tr($" в {where}"), async (transfer, ct) =>
         {
             var (sent, failed) = (0, refused);
             string? reason = null;
@@ -138,7 +138,7 @@ public sealed partial class MainWindow
                 {
                     if (stopped = ct.IsCancellationRequested)
                         break;
-                    transfer.Report($"Отправляем: {sent} из {allowed.Count}", (double)sent / allowed.Count);
+                    transfer.Report(Tr($"Отправляем: {sent} из {allowed.Count}"), (double)sent / allowed.Count);
                     try
                     {
                         var result = await service.ForwardMessagesAsync(group.Key, part, chat.Id, topic?.ForumTopicId ?? 0, asCopy: !showSource, ct);
@@ -159,11 +159,11 @@ public sealed partial class MainWindow
             if (sent > 0 && _filePage is { } open && open.Chat?.Id == chat.Id && (open.Topic is null || open.Topic.ForumTopicId == topic?.ForumTopicId))
                 open.Refresh();
             if (stopped)
-                return new TransferResult($"Отправка отменена. Уже отправлено: {sent} из {allowed.Count}.");
-            var text = $"Отправлено файлов: {sent} в {where}.";
+                return new TransferResult(Tr($"Отправка отменена. Уже отправлено: {sent} из {allowed.Count}."));
+            var text = Tr($"Отправлено файлов: {sent} в {where}.");
             return failed == 0
                 ? new TransferResult(text)
-                : new TransferResult($"{text} Не отправлено: {failed}{(reason is null ? "" : $", {reason}")}.", HasProblem: true);
+                : new TransferResult(Tr($"{text} Не отправлено: {failed}{(reason is null ? "" : $", {reason}")}."), HasProblem: true);
         });
     }
 
@@ -175,7 +175,7 @@ public sealed partial class MainWindow
         var panel = new StackPanel { Spacing = 12, Width = 440 };
         TextBlock Note(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = ThemeBrush("MutedBrush") };
 
-        var (searchHost, search, _) = BuildSearchField("Кому: имя чата, канала или человека", 38);
+        var (searchHost, search, _) = BuildSearchField(Tr("Кому: имя чата, канала или человека"), 38);
         panel.Children.Add(searchHost);
         var list = new ListView
         {
@@ -185,7 +185,7 @@ public sealed partial class MainWindow
             ItemTemplate = (DataTemplate)XamlReader.Load(
                 """<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><ContentControl HorizontalContentAlignment="Stretch" IsTabStop="False" /></DataTemplate>""")
         };
-        AutomationProperties.SetName(list, "Кому отправить");
+        AutomationProperties.SetName(list, Tr("Кому отправить"));
         list.ContainerContentChanging += (_, e) =>
         {
             e.Handled = true;
@@ -200,17 +200,17 @@ public sealed partial class MainWindow
             row.Content = BuildRecipientRow(chat);
         };
         panel.Children.Add(list);
-        var empty = Note("Никого не нашлось. Каналы, где вы не можете публиковать, не показываются.");
+        var empty = Note(Tr("Никого не нашлось. Каналы, где вы не можете публиковать, не показываются."));
         panel.Children.Add(empty);
 
-        var topics = new ComboBox { Header = "Топик", HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed };
+        var topics = new ComboBox { Header = Tr("Топик"), HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed };
         panel.Children.Add(topics);
-        var source = new CheckBox { Content = "Показать, откуда переслано", IsChecked = !canCopy, IsEnabled = canCopy && canForward };
+        var source = new CheckBox { Content = Tr("Показать, откуда переслано"), IsChecked = !canCopy, IsEnabled = canCopy && canForward };
         panel.Children.Add(source);
         var summary = Note("");
         panel.Children.Add(summary);
         if (locked > 0)
-            panel.Children.Add(Note($"Не отправятся, чат запрещает пересылку: {locked}."));
+            panel.Children.Add(Note(Tr($"Не отправятся, чат запрещает пересылку: {locked}.")));
 
         ContentDialog? dialog = null;
         TelegramChat? chosen = null;
@@ -218,14 +218,14 @@ public sealed partial class MainWindow
         void Update()
         {
             summary.Text = chosen is null
-                ? "Выберите, кому отправить."
-                : $"Куда: «{chosen.Title}»." + (chosen.IsSavedMessages ? " Это видите только вы." : " Файлы с подписями увидят все, кто есть в этом чате.");
+                ? Tr("Выберите, кому отправить.")
+                : Tr($"Куда: «{chosen.Title}».") + (chosen.IsSavedMessages ? Tr(" Это видите только вы.") : Tr(" Файлы с подписями увидят все, кто есть в этом чате."));
             if (dialog is not null)
                 dialog.IsPrimaryButtonEnabled = chosen is not null && (!chosen.IsForum || topics.SelectedIndex >= 0);
         }
         async Task LoadTopicsAsync(TelegramChat forum)
         {
-            topics.PlaceholderText = "Загружаем топики…";
+            topics.PlaceholderText = Tr("Загружаем топики…");
             try
             {
                 if (!_forumTopicsCache.TryGetValue(forum.Id, out var loaded) && _telegramService is not null)
@@ -235,12 +235,12 @@ public sealed partial class MainWindow
                 chosenTopics = loaded ?? [];
                 foreach (var topic in chosenTopics)
                     topics.Items.Add(topic.Name);
-                topics.PlaceholderText = "Выберите топик";
+                topics.PlaceholderText = Tr("Выберите топик");
             }
             catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or TimeoutException or IOException)
             {
                 if (chosen == forum)
-                    topics.PlaceholderText = "Не удалось загрузить топики";
+                    topics.PlaceholderText = Tr("Не удалось загрузить топики");
             }
         }
         list.SelectionChanged += (_, _) =>
@@ -274,8 +274,8 @@ public sealed partial class MainWindow
         };
         Fill();
 
-        var title = items.Count == 1 ? $"Отправить «{items[0].Name}»" : $"Отправить файлы ({items.Count})";
-        var agreed = await AskAsync(title, panel, "Отправить", configure: d =>
+        var title = items.Count == 1 ? Tr($"Отправить «{items[0].Name}»") : Tr($"Отправить файлы ({items.Count})");
+        var agreed = await AskAsync(title, panel, Tr("Отправить"), configure: d =>
         {
             dialog = d;
             d.Opened += (_, _) => search.Focus(FocusState.Programmatic);

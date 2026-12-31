@@ -13,18 +13,18 @@ public sealed partial class MainWindow
             return;
 
         var modes = new[] { ChatMode.Playlist, ChatMode.Gallery, ChatMode.Files, ChatMode.Feed };
-        var chosen = new PillTabs(modes.Select(m => ((object)ModeLabel(m).Name, $"Режим канала: {ModeLabel(m).Name}")), 0, ThemeBrush);
+        var chosen = new PillTabs(modes.Select(m => ((object)ModeLabel(m).Name, Tr($"Режим канала: {ModeLabel(m).Name}"))), 0, ThemeBrush);
         var mode = modes[0];
         chosen.SelectionChanged += index => mode = modes[index];
         var names = new TextBox
         {
             AcceptsReturn = true,
-            PlaceholderText = "Название канала",
+            PlaceholderText = Tr("Название канала"),
             MinHeight = 96,
             MaxHeight = 220,
             TextWrapping = TextWrapping.Wrap
         };
-        AutomationProperties.SetName(names, "Названия каналов");
+        AutomationProperties.SetName(names, Tr("Названия каналов"));
         ScrollViewer.SetVerticalScrollBarVisibility(names, ScrollBarVisibility.Auto);
         TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap };
         var state = Note(string.Empty);
@@ -36,11 +36,11 @@ public sealed partial class MainWindow
             Width = 440,
             Children =
             {
-                Note("Чтобы создать несколько каналов сразу, напишите каждое название с новой строки."),
+                Note(Tr("Чтобы создать несколько каналов сразу, напишите каждое название с новой строки.")),
                 names,
-                Note("Открывать как:"),
+                Note(Tr("Открывать как:")),
                 chosen,
-                Note("Каналы будут закрытыми: кроме вас, их никто не увидит, пока вы сами кого-нибудь не пригласите."),
+                Note(Tr("Каналы будут закрытыми: кроме вас, их никто не увидит, пока вы сами кого-нибудь не пригласите.")),
                 state,
                 progress
             }
@@ -57,13 +57,13 @@ public sealed partial class MainWindow
             var total = left.Count;
             var problem = string.Empty;
             names.IsEnabled = chosen.IsHitTestVisible = dialog.IsPrimaryButtonEnabled = false;
-            dialog.CloseButtonText = total > 1 ? "Остановить" : "Закрыть";
+            dialog.CloseButtonText = total > 1 ? Tr("Остановить") : Tr("Закрыть");
             progress.Maximum = total;
             progress.IsIndeterminate = total == 1;
             progress.Visibility = Visibility.Visible;
             while (left.Count > 0 && !isStopped)
             {
-                state.Text = $"Создаём «{left[0]}»" + (total > 1 ? $", {total - left.Count + 1} из {total}…" : "…");
+                state.Text = Tr($"Создаём «{left[0]}»") + (total > 1 ? Tr($", {total - left.Count + 1} из {total}…") : "…");
                 try
                 {
                     (var id, problem) = await service.CreateChannelAsync(left[0]);
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException or ObjectDisposedException)
                 {
-                    problem = "Telegram не ответил. Проверьте список каналов, прежде чем создавать этот снова.";
+                    problem = Tr("Telegram не ответил. Проверьте список каналов, прежде чем создавать этот снова.");
                     break;
                 }
                 left.RemoveAt(0);
@@ -94,12 +94,12 @@ public sealed partial class MainWindow
             names.Text = refused = string.Join("\r", left);
             names.IsEnabled = chosen.IsHitTestVisible = true;
             progress.Visibility = Visibility.Collapsed;
-            dialog.CloseButtonText = "Закрыть";
-            state.Text = (created.Count > 0 ? $"Создано каналов: {created.Count}. " : "") + problem;
+            dialog.CloseButtonText = Tr("Закрыть");
+            state.Text = (created.Count > 0 ? Tr($"Создано каналов: {created.Count}. ") : "") + problem;
             dialog.IsPrimaryButtonEnabled = true;
         }
 
-        await AskAsync("Новый канал", panel, "Создать", configure: dialog =>
+        await AskAsync(Tr("Новый канал"), panel, Tr("Создать"), configure: dialog =>
         {
             dialog.IsPrimaryButtonEnabled = false;
             names.TextChanged += (_, _) =>
@@ -111,8 +111,8 @@ public sealed partial class MainWindow
                 var problem = NewChannels.Problem(list);
                 var known = list.Where(n => _sourceTree?.AllChatsById.Values.Any(c => c.Category == ChatCategory.Channel && c.Title.Equals(n, StringComparison.CurrentCultureIgnoreCase)) == true).ToList();
                 state.Text = problem.Length > 0 ? problem
-                    : known.Count > 0 ? $"Канал с таким названием уже есть: «{string.Join("», «", known.Take(3))}»."
-                    : list.Count > 1 ? $"Будет создано каналов: {list.Count}." : string.Empty;
+                    : known.Count > 0 ? Tr($"Канал с таким названием уже есть: «{string.Join(Tr("», «"), known.Take(3))}».")
+                    : list.Count > 1 ? Tr($"Будет создано каналов: {list.Count}.") : string.Empty;
                 dialog.IsPrimaryButtonEnabled = list.Count > 0 && problem.Length == 0;
             };
             dialog.PrimaryButtonClick += (_, args) =>
@@ -131,6 +131,6 @@ public sealed partial class MainWindow
         await RefreshSourcesFromTelegramAsync();
         if (created.Count == 1 && FindChat(created[0]) is not null)
             Navigate(new NavLocation(NavKind.Chat, ChatId: created[0]));
-        _status.Text = created.Count == 1 ? "Канал создан" : $"Создано каналов: {created.Count}";
+        _status.Text = created.Count == 1 ? Tr("Канал создан") : Tr($"Создано каналов: {created.Count}");
     }
 }

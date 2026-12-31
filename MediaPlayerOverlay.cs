@@ -137,7 +137,7 @@ public sealed partial class MainWindow
         if (_mediaPlayer != sender)
             return;
 
-        const string message = "Не удалось воспроизвести. Попробуйте открыть файл в программе Windows.";
+        var message = Tr("Не удалось воспроизвести. Попробуйте открыть файл в программе Windows.");
         if (_isBarActive && _bar is not null)
         {
             _bar.Performer.Text = message;
@@ -295,8 +295,8 @@ public sealed partial class MainWindow
         var streamBadgeText = new TextBlock
         {
             Text = item.IsDownloaded
-                ? $"Скачан · {FormatSize(item.Size)}"
-                : $"{item.Kind} · {mappedIndex + 1} из {playlist.Count}" + (item.Size > 0 ? $" · {FormatSize(item.Size)}" : string.Empty),
+                ? Tr($"Скачан · {FormatSize(item.Size)}")
+                : Tr($"{Tr(item.Kind)} · {mappedIndex + 1} из {playlist.Count}") + (item.Size > 0 ? $" · {FormatSize(item.Size)}" : string.Empty),
             FontSize = 11,
             Foreground = ThemeBrush("MutedBrush")
         };
@@ -309,7 +309,7 @@ public sealed partial class MainWindow
         {
             var plToggle = new Button
             {
-                Content = IconLabel("\uE90B", $"Плейлист ({playlist.Count})"),
+                Content = IconLabel("\uE90B", Tr($"Плейлист ({playlist.Count})")),
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
                 Padding = new Thickness(10, 0, 10, 0),
@@ -337,7 +337,7 @@ public sealed partial class MainWindow
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0)
             };
-            ToolTipService.SetToolTip(minBtn, "Свернуть в мини-плеер");
+            ToolTipService.SetToolTip(minBtn, Tr("Свернуть в мини-плеер"));
             minBtn.Click += (_, _) => MinimizeAudioToMiniPlayer();
             headerBtns.Children.Add(minBtn);
         }
@@ -352,7 +352,7 @@ public sealed partial class MainWindow
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0)
         };
-        ToolTipService.SetToolTip(closeBtn, "Закрыть (Esc)");
+        ToolTipService.SetToolTip(closeBtn, Tr("Закрыть (Esc)"));
         closeBtn.Click += (_, _) => CloseQuickLook();
         headerBtns.Children.Add(closeBtn);
         Grid.SetColumn(headerBtns, 2);
@@ -450,7 +450,7 @@ public sealed partial class MainWindow
             var modeBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
             var shuffleBtn = new Button
             {
-                Content = IconLabel("\uE8B1", _queue.Shuffle ? "Перемеш. вкл" : "Перемешать"),
+                Content = IconLabel("\uE8B1", _queue.Shuffle ? Tr("Перемеш. вкл") : Tr("Перемешать")),
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
                 Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
@@ -462,14 +462,14 @@ public sealed partial class MainWindow
                 _queue.SetShuffle(!_queue.Shuffle);
                 _ = GrowQueueAsync();
                 shuffleBtn.Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
-                shuffleBtn.Content = IconLabel("\uE8B1", _queue.Shuffle ? "Перемеш. вкл" : "Перемешать");
+                shuffleBtn.Content = IconLabel("\uE8B1", _queue.Shuffle ? Tr("Перемеш. вкл") : Tr("Перемешать"));
             };
 
             var repeatLabel = _queue.Repeat switch
             {
-                RepeatMode.One => "Повтор: 1",
-                RepeatMode.All => "Повтор: все",
-                _ => "Повтор: выкл"
+                RepeatMode.One => Tr("Повтор: 1"),
+                RepeatMode.All => Tr("Повтор: все"),
+                _ => Tr("Повтор: выкл")
             };
             var repeatBtn = new Button
             {
@@ -491,9 +491,9 @@ public sealed partial class MainWindow
                 repeatBtn.Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
                 repeatBtn.Content = IconLabel("\uE8EE", _queue.Repeat switch
                 {
-                    RepeatMode.One => "Повтор: 1",
-                    RepeatMode.All => "Повтор: все",
-                    _ => "Повтор: выкл"
+                    RepeatMode.One => Tr("Повтор: 1"),
+                    RepeatMode.All => Tr("Повтор: все"),
+                    _ => Tr("Повтор: выкл")
                 });
             };
             modeBtns.Children.Add(shuffleBtn);
@@ -563,7 +563,7 @@ public sealed partial class MainWindow
             });
             badgeStack.Children.Add(new TextBlock
             {
-                Text = item.Kind,
+                Text = Tr(item.Kind),
                 FontSize = 14,
                 Foreground = ThemeBrush("MutedBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -586,7 +586,7 @@ public sealed partial class MainWindow
 
             plGrid.Children.Add(new TextBlock
             {
-                Text = $"Плейлист · {mappedIndex + 1} / {playlist.Count}",
+                Text = Tr($"Плейлист · {mappedIndex + 1} / {playlist.Count}"),
                 FontSize = 12,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = ThemeBrush("MutedBrush"),
@@ -706,19 +706,19 @@ public sealed partial class MainWindow
         else if (!isVideo && !isAudio)
         {
             var metaStack = new StackPanel { Spacing = 8 };
-            metaStack.Children.Add(new TextBlock { Text = "Свойства файла", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            metaStack.Children.Add(MetaRow("Тип", $"{item.Kind} ({item.MimeType})"));
-            metaStack.Children.Add(MetaRow("Размер", item.Size > 0 ? FormatSize(item.Size) : "Неизвестен"));
-            metaStack.Children.Add(MetaRow("Дата", item.Date.LocalDateTime.ToString("dd.MM.yyyy HH:mm:ss")));
-            metaStack.Children.Add(MetaRow("Чат", item.ChatTitle));
+            metaStack.Children.Add(new TextBlock { Text = Tr("Свойства файла"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            metaStack.Children.Add(MetaRow(Tr("Тип"), $"{Tr(item.Kind)} ({item.MimeType})"));
+            metaStack.Children.Add(MetaRow(Tr("Размер"), item.Size > 0 ? FormatSize(item.Size) : Tr("Неизвестен")));
+            metaStack.Children.Add(MetaRow(Tr("Дата"), item.Date.LocalDateTime.ToString("dd.MM.yyyy HH:mm:ss")));
+            metaStack.Children.Add(MetaRow(Tr("Чат"), item.ChatTitle));
             if (item.Width > 0 && item.Height > 0)
-                metaStack.Children.Add(MetaRow("Разрешение", $"{item.Width} × {item.Height} px"));
+                metaStack.Children.Add(MetaRow(Tr("Разрешение"), $"{item.Width} × {item.Height} px"));
             if (item.DurationSeconds > 0)
-                metaStack.Children.Add(MetaRow("Длительность", TimeSpan.FromSeconds(item.DurationSeconds).ToString(@"mm\:ss")));
+                metaStack.Children.Add(MetaRow(Tr("Длительность"), TimeSpan.FromSeconds(item.DurationSeconds).ToString(@"mm\:ss")));
             if (!string.IsNullOrWhiteSpace(item.PerformerOrTitle))
-                metaStack.Children.Add(MetaRow("Трек", item.PerformerOrTitle));
+                metaStack.Children.Add(MetaRow(Tr("Трек"), item.PerformerOrTitle));
             if (!string.IsNullOrWhiteSpace(item.Caption))
-                metaStack.Children.Add(MetaRow("Подпись", item.Caption));
+                metaStack.Children.Add(MetaRow(Tr("Подпись"), item.Caption));
 
             var metaScroll = new ScrollViewer { Content = metaStack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             Grid.SetRow(metaScroll, 1);
@@ -732,9 +732,9 @@ public sealed partial class MainWindow
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var navBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var prevBtn = new Button { Content = IconLabel("\uE76B", "Предыдущий"), Height = 34, IsEnabled = playlist.Count > 1 };
+        var prevBtn = new Button { Content = IconLabel("\uE76B", Tr("Предыдущий")), Height = 34, IsEnabled = playlist.Count > 1 };
         prevBtn.Click += (_, _) => StepViewer(-1);
-        var nextBtn = new Button { Content = IconLabel("\uE76C", "Следующий"), Height = 34, IsEnabled = playlist.Count > 1 };
+        var nextBtn = new Button { Content = IconLabel("\uE76C", Tr("Следующий")), Height = 34, IsEnabled = playlist.Count > 1 };
         nextBtn.Click += (_, _) => StepViewer(1);
         navBtns.Children.Add(prevBtn);
         navBtns.Children.Add(nextBtn);
@@ -749,11 +749,11 @@ public sealed partial class MainWindow
             MaxWidth = 240,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var saveBtn = new Button { Content = IconLabel("\uE74E", "Сохранить как…"), Height = 34 };
+        var saveBtn = new Button { Content = IconLabel("\uE74E", Tr("Сохранить как…")), Height = 34 };
         saveBtn.Click += (_, _) => _ = SaveFileAsAsync(item, quickStatus);
         var openBtn = new Button
         {
-            Content = IconLabel("\uE8E5", "Открыть в Windows"),
+            Content = IconLabel("\uE8E5", Tr("Открыть в Windows")),
             Height = 34,
             Style = AccentButtonStyle
         };
@@ -826,14 +826,14 @@ public sealed partial class MainWindow
                 _mediaSource = MediaSource.CreateFromUri(new Uri(item.LocalPath));
                 player.Source = isAudio ? DescribedForWindows(_mediaSource, item) : _mediaSource;
                 if (bufferText is not null)
-                    bufferText.Text = $"Скачан · {FormatSize(item.Size)}";
+                    bufferText.Text = Tr($"Скачан · {FormatSize(item.Size)}");
                 if (bufferBar is not null)
                     bufferBar.Value = 100;
                 return;
             }
 
             if (bufferText is not null)
-                bufferText.Text = "Загружаем…";
+                bufferText.Text = Tr("Загружаем…");
 
             var stream = new TdlibStreamingRandomAccessStream(
                 _telegramService,
@@ -846,13 +846,13 @@ public sealed partial class MainWindow
 
                     if (state.IsDownloadingCompleted)
                     {
-                        bufferText.Text = $"Скачан · {FormatSize(state.TotalSize)}";
+                        bufferText.Text = Tr($"Скачан · {FormatSize(state.TotalSize)}");
                         if (bufferBar is not null) bufferBar.Value = 100;
                     }
                     else if (state.TotalSize > 0)
                     {
                         var pct = Math.Clamp((double)state.DownloadedSize * 100.0 / state.TotalSize, 0, 100);
-                        bufferText.Text = $"Загружено {FormatSize(state.DownloadedSize)} из {FormatSize(state.TotalSize)} ({pct:0}%)";
+                        bufferText.Text = Tr($"Загружено {FormatSize(state.DownloadedSize)} из {FormatSize(state.TotalSize)} ({pct:0}%)");
                         if (bufferBar is not null) bufferBar.Value = pct;
                     }
                 }));
@@ -877,7 +877,7 @@ public sealed partial class MainWindow
         catch
         {
             if (errorHint is not null)
-                errorHint.Text = "Не удалось запустить потоковое воспроизведение. Нажмите «Открыть в Windows».";
+                errorHint.Text = Tr("Не удалось запустить потоковое воспроизведение. Нажмите «Открыть в Windows».");
         }
     }
 

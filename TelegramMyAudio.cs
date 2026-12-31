@@ -4,19 +4,19 @@ namespace TExplorer;
 
 internal sealed partial class TelegramService
 {
-    public const string MyAudioTitle = "Мои аудиозаписи";
+    public static string MyAudioTitle => Tr("Мои аудиозаписи");
 
     /// <summary>The tracks of the user's own profile, the newest first.</summary>
     public async Task<List<TelegramMediaItem>> GetMyAudioAsync(CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var tracks = new List<TelegramMediaItem>();
-        var userId = SavedMessagesChatId ?? throw new InvalidOperationException("Аккаунт ещё не загружен."); // The chat with oneself has the id of the user.
+        var userId = SavedMessagesChatId ?? throw new InvalidOperationException(Tr("Аккаунт ещё не загружен.")); // The chat with oneself has the id of the user.
         for (var offset = 0; ; offset += MyAudio.PageSize)
         {
             using var answer = JsonDocument.Parse(await SendTdlibAsync("getUserProfileAudios", MyAudio.BuildList(userId, offset), linked.Token).ConfigureAwait(false));
             if (IsError(answer.RootElement, out _) || !answer.RootElement.TryGetProperty("audios", out var audios))
-                throw new InvalidOperationException("Не удалось загрузить аудиозаписи.");
+                throw new InvalidOperationException(Tr("Не удалось загрузить аудиозаписи."));
             foreach (var audio in audios.EnumerateArray())
             {
                 // A track of the profile belongs to no message: its file stands for one.
@@ -42,9 +42,9 @@ internal sealed partial class TelegramService
     private async Task<string> ChangeMyAudioAsync(string method, object request)
     {
         if (IsOffline)
-            return "Нет связи с Telegram.";
+            return Tr("Нет связи с Telegram.");
         using var answer = JsonDocument.Parse(await SendTdlibAsync(method, request, _lifetime.Token).ConfigureAwait(false));
         return !IsError(answer.RootElement, out _) ? string.Empty
-            : method == "addProfileAudio" ? "Telegram не добавил этот трек. Возможно, автор канала запретил копировать файлы." : "Telegram не убрал трек. Попробуйте ещё раз.";
+            : method == "addProfileAudio" ? Tr("Telegram не добавил этот трек. Возможно, автор канала запретил копировать файлы.") : Tr("Telegram не убрал трек. Попробуйте ещё раз.");
     }
 }

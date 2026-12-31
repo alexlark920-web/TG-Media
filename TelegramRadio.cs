@@ -18,7 +18,7 @@ internal sealed partial class TelegramService
         {
             using var answer = JsonDocument.Parse(await SendTdlibAsync("searchMessages", Radio.BuildFindMusic(offset), ct).ConfigureAwait(false));
             if (IsError(answer.RootElement, out _))
-                throw new InvalidOperationException("Не удалось найти каналы с музыкой.");
+                throw new InvalidOperationException(Tr("Не удалось найти каналы с музыкой."));
             var (channels, next) = Radio.ReadMusic(answer.RootElement);
             foreach (var (chatId, songs, newest, oldest) in channels)
             {

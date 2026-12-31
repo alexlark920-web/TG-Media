@@ -69,8 +69,8 @@ public sealed partial class MainWindow
         {
             Text = string.Join(" · ", new[]
             {
-                playlist.Count > 1 ? $"{index + 1} из {playlist.Count}" : "",
-                item.Date.LocalDateTime.ToString("d MMMM yyyy, HH:mm"),
+                playlist.Count > 1 ? Tr($"{index + 1} из {playlist.Count}") : "",
+                item.Date.LocalDateTime.ToString("d MMMM yyyy, HH:mm", Texts.Culture),
                 item.Width > 0 && item.Height > 0 ? $"{item.Width} × {item.Height}" : "",
                 item.Size > 0 ? FormatSize(item.Size) : ""
             }.Where(s => s.Length > 0)),
@@ -89,9 +89,9 @@ public sealed partial class MainWindow
             Margin = new Thickness(24, 0, 24, 0),
             MaxWidth = 720
         };
-        var save = ViewerButton("\uE74E", "Сохранить как…", () => _ = SaveFileAsAsync(item, status));
-        var open = ViewerButton("\uE8E5", "Открыть в программе Windows", () => _ = DownloadAndOpenAsync(item, status));
-        var close = ViewerButton("\uE711", "Закрыть (Esc)", () => _ = LeavePhotoAsync(closeViewer: true));
+        var save = ViewerButton("\uE74E", Tr("Сохранить как…"), () => _ = SaveFileAsAsync(item, status));
+        var open = ViewerButton("\uE8E5", Tr("Открыть в программе Windows"), () => _ = DownloadAndOpenAsync(item, status));
+        var close = ViewerButton("\uE711", Tr("Закрыть (Esc)"), () => _ = LeavePhotoAsync(closeViewer: true));
         var headerButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { save, open, close } };
         Grid.SetColumn(headerButtons, 1);
         header.Children.Add(headerButtons);
@@ -111,8 +111,8 @@ public sealed partial class MainWindow
             overlay.Children.Add(arrow);
             return arrow;
         }
-        var previous = Arrow("\uE76B", "Предыдущее (←)", HorizontalAlignment.Left, -1);
-        var next = Arrow("\uE76C", "Следующее (→)", HorizontalAlignment.Right, 1);
+        var previous = Arrow("\uE76B", Tr("Предыдущее (←)"), HorizontalAlignment.Left, -1);
+        var next = Arrow("\uE76C", Tr("Следующее (→)"), HorizontalAlignment.Right, 1);
 
         // Bottom: the caption and the tools, which the editor replaces with its own.
         var caption = new ScrollViewer
@@ -216,18 +216,18 @@ public sealed partial class MainWindow
         var percent = PillButton("100%", stage.ToggleFit);
         percent.MinWidth = 66;
         percent.Padding = new Thickness(6, 0, 6, 0);
-        ToolTipService.SetToolTip(percent, "По размеру окна или 100% (0)");
+        ToolTipService.SetToolTip(percent, Tr("По размеру окна или 100% (0)"));
         void ShowZoom() => percent.Content = $"{Math.Round(stage.Zoom * 100)}%";
         stage.ZoomChanged += ShowZoom;
         ShowZoom();
         return Pill(
-            ViewerButton("\uE71F", "Отдалить (−)", () => stage.ZoomBy(1 / 1.25)),
+            ViewerButton("\uE71F", Tr("Отдалить (−)"), () => stage.ZoomBy(1 / 1.25)),
             percent,
-            ViewerButton("\uE8A3", "Приблизить (+)", () => stage.ZoomBy(1.25)),
+            ViewerButton("\uE8A3", Tr("Приблизить (+)"), () => stage.ZoomBy(1.25)),
             Divider(),
-            ViewerButton("\uE7AD", "Повернуть (R)", () => stage.State = stage.State.TurnRight()),
+            ViewerButton("\uE7AD", Tr("Повернуть (R)"), () => stage.State = stage.State.TurnRight()),
             Divider(),
-            PillButton(IconLabel("\uE70F", "Изменить"), () => OpenEditor(page)));
+            PillButton(IconLabel("\uE70F", Tr("Изменить")), () => OpenEditor(page)));
     }
 
     // ---- Loading
@@ -274,7 +274,7 @@ public sealed partial class MainWindow
         catch (Exception ex) when (ex is COMException or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException or ArgumentException)
         {
             if (_photo == page)
-                page.Status.Text = "Не удалось показать картинку. Попробуйте открыть её в программе Windows.";
+                page.Status.Text = Tr("Не удалось показать картинку. Попробуйте открыть её в программе Windows.");
         }
         finally
         {
@@ -310,7 +310,7 @@ public sealed partial class MainWindow
             return;
         if ((long)page.Width * page.Height > MaxEditedPixels)
         {
-            page.Status.Text = "Картинка слишком большая для редактора.";
+            page.Status.Text = Tr("Картинка слишком большая для редактора.");
             return;
         }
         page.History = new PictureHistory(page.Width, page.Height);
@@ -325,8 +325,8 @@ public sealed partial class MainWindow
     {
         var stage = page.Stage;
         var options = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center, IsTabStop = false };
-        var undo = ViewerButton("\uE7A7", "Отменить (Ctrl+Z)", () => StepHistory(page, back: true));
-        var redo = ViewerButton("\uE7A6", "Вернуть (Ctrl+Y)", () => StepHistory(page, back: false));
+        var undo = ViewerButton("\uE7A7", Tr("Отменить (Ctrl+Z)"), () => StepHistory(page, back: true));
+        var redo = ViewerButton("\uE7A6", Tr("Вернуть (Ctrl+Y)"), () => StepHistory(page, back: false));
 
         ToggleButton Choice(object content, string name)
         {
@@ -336,8 +336,8 @@ public sealed partial class MainWindow
             return button;
         }
 
-        var crop = Choice(IconLabel("\uE7A8", "Обрезка"), "Обрезка");
-        var draw = Choice(IconLabel("\uE76D", "Рисование"), "Рисование");
+        var crop = Choice(IconLabel("\uE7A8", Tr("Обрезка")), Tr("Обрезка"));
+        var draw = Choice(IconLabel("\uE76D", Tr("Рисование")), Tr("Рисование"));
         void SetMode(PictureMode mode)
         {
             stage.Mode = mode;
@@ -356,7 +356,7 @@ public sealed partial class MainWindow
             page.OnEdited();
         }
 
-        var send = PillButton(IconLabel("\uE724", "Отправить…"), () => _ = SendEditedAsync(page), accent: true);
+        var send = PillButton(IconLabel("\uE724", Tr("Отправить…")), () => _ = SendEditedAsync(page), accent: true);
         send.Visibility = SendTarget(page.Item) is null ? Visibility.Collapsed : Visibility.Visible;
         page.OnEdited = () =>
         {
@@ -367,7 +367,7 @@ public sealed partial class MainWindow
             page.MarkShape();
         };
 
-        var turnLeft = ViewerButton("\uE7AD", "Повернуть влево", () => Turn(s => s.TurnLeft(), swapsSides: true));
+        var turnLeft = ViewerButton("\uE7AD", Tr("Повернуть влево"), () => Turn(s => s.TurnLeft(), swapsSides: true));
         ((FontIcon)turnLeft.Content).RenderTransform = new ScaleTransform { ScaleX = -1, CenterX = 7.5 };
         var result = new StackPanel
         {
@@ -376,13 +376,13 @@ public sealed partial class MainWindow
             {
                 options,
                 Pill(
-                    PillButton("Отмена", () => _ = LeavePhotoAsync(closeViewer: false)),
+                    PillButton(Tr("Отмена"), () => _ = LeavePhotoAsync(closeViewer: false)),
                     Divider(), crop, draw, Divider(),
                     turnLeft,
-                    ViewerButton("\uE7AD", "Повернуть вправо (R)", () => Turn(s => s.TurnRight(), swapsSides: true)),
-                    ViewerButton("\uE8AB", "Отразить", () => Turn(s => s.Flip(), swapsSides: false)),
+                    ViewerButton("\uE7AD", Tr("Повернуть вправо (R)"), () => Turn(s => s.TurnRight(), swapsSides: true)),
+                    ViewerButton("\uE8AB", Tr("Отразить"), () => Turn(s => s.Flip(), swapsSides: false)),
                     Divider(), undo, redo, Divider(),
-                    PillButton(IconLabel("\uE74E", "Сохранить…"), () => _ = SaveEditedAsync(page)),
+                    PillButton(IconLabel("\uE74E", Tr("Сохранить…")), () => _ = SaveEditedAsync(page)),
                     send)
             }
         };
@@ -410,7 +410,7 @@ public sealed partial class MainWindow
         double Original() => stage.State.Turns % 2 == 1 ? (double)page.Height / page.Width : (double)page.Width / page.Height;
         void Add(string text, Func<double?> ratio)
         {
-            var button = choice(text, $"Рамка: {text}");
+            var button = choice(text, Tr($"Рамка: {text}"));
             button.Click += (_, _) =>
             {
                 stage.CropRatio = ratio();
@@ -425,8 +425,8 @@ public sealed partial class MainWindow
             };
             buttons.Add((button, ratio));
         }
-        Add("Свободно", () => null);
-        Add("Как у фото", () => Original());
+        Add(Tr("Свободно"), () => null);
+        Add(Tr("Как у фото"), () => Original());
         foreach (var (w, h) in new[] { (1, 1), (4, 3), (3, 4), (16, 9), (9, 16) })
             Add($"{w}:{h}", () => (double)w / h);
         Mark();
@@ -439,9 +439,9 @@ public sealed partial class MainWindow
         var row = new List<UIElement>();
         var tools = new List<(ToggleButton Button, PictureTool Tool)>
         {
-            (choice(Icon("\uE76D", 15), "Кисть"), PictureTool.Pen),
-            (choice(Icon("\uE7E6", 15), "Маркер"), PictureTool.Marker),
-            (choice(Icon("\uE72A", 15), "Стрелка"), PictureTool.Arrow)
+            (choice(Icon("\uE76D", 15), Tr("Кисть")), PictureTool.Pen),
+            (choice(Icon("\uE7E6", 15), Tr("Маркер")), PictureTool.Marker),
+            (choice(Icon("\uE72A", 15), Tr("Стрелка")), PictureTool.Arrow)
         };
         void MarkTool()
         {
@@ -460,7 +460,7 @@ public sealed partial class MainWindow
         MarkTool();
         row.Add(Divider());
 
-        var names = new[] { "Красный", "Оранжевый", "Жёлтый", "Зелёный", "Синий", "Фиолетовый", "Белый", "Чёрный" };
+        var names = new[] { Tr("Красный"), Tr("Оранжевый"), Tr("Жёлтый"), Tr("Зелёный"), Tr("Синий"), Tr("Фиолетовый"), Tr("Белый"), Tr("Чёрный") };
         var rings = new List<Border>();
         void MarkColor()
         {
@@ -499,7 +499,7 @@ public sealed partial class MainWindow
         row.Add(Divider());
 
         var size = new Slider { Minimum = 2, Maximum = 48, Value = stage.BrushWidth, Width = 110, Margin = new Thickness(8, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(size, "Толщина");
+        AutomationProperties.SetName(size, Tr("Толщина"));
         size.ValueChanged += (_, e) => stage.BrushWidth = e.NewValue;
         row.Add(size);
         return Pill([.. row]);
@@ -522,9 +522,9 @@ public sealed partial class MainWindow
     {
         if (_photo is not { IsBusy: false } page)
             return;
-        if (page.History is { IsUnsaved: true } && !await AskAsync("Не сохранять изменения?",
-                new TextBlock { Text = "Картинка в чате останется прежней, а правки пропадут.", TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
-                "Не сохранять", dangerous: true))
+        if (page.History is { IsUnsaved: true } && !await AskAsync(Tr("Не сохранять изменения?"),
+                new TextBlock { Text = Tr("Картинка в чате останется прежней, а правки пропадут."), TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
+                Tr("Не сохранять"), dangerous: true))
             return;
         if (_photo != page)
             return;
@@ -608,11 +608,11 @@ public sealed partial class MainWindow
             var (path, _, _) = await WriteEditedAsync(page, state, Path.GetFileName(target.Path));
             await Task.Run(() => File.Copy(path, target.Path, overwrite: true));
             history.MarkSaved(state);
-            page.Status.Text = $"Сохранено: {target.Path}";
+            page.Status.Text = Tr($"Сохранено: {target.Path}");
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            page.Status.Text = "Не удалось сохранить картинку.";
+            page.Status.Text = Tr("Не удалось сохранить картинку.");
         }
         finally
         {
@@ -627,19 +627,19 @@ public sealed partial class MainWindow
         page.IsBusy = true;
         try
         {
-            page.Status.Text = "Готовим картинку…";
+            page.Status.Text = Tr("Готовим картинку…");
             var state = history.Current;
             var (path, width, height) = await WriteEditedAsync(page, state, PictureFiles.EditedName(SanitizeFileName(page.Item.Name)));
             page.Status.Text = string.Empty;
             if (await SendFilesAsync(target, [await StorageFile.GetFileFromPathAsync(path)], (width, height)))
             {
                 history.MarkSaved(state);
-                page.Status.Text = $"Отправляется в {target.Target}. Ход виден в списке передач.";
+                page.Status.Text = Tr($"Отправляется в {target.Target}. Ход виден в списке передач.");
             }
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            page.Status.Text = "Не удалось подготовить картинку.";
+            page.Status.Text = Tr("Не удалось подготовить картинку.");
         }
         finally
         {

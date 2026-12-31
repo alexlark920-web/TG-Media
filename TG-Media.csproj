@@ -27,6 +27,7 @@
   <ItemGroup>
     <None Remove="assets\**" />
     <Content Remove="assets\**" />
+    <EmbeddedResource Include="Texts.tsv" LogicalName="Texts.tsv" />
     <Content Include="assets\app.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

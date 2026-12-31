@@ -17,7 +17,6 @@ internal sealed record FileSection(int Start, string Title);
 
 internal static class ChatModes
 {
-    public static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
     /// <param name="saved">May be old or damaged: unknown modes are dropped, missing ones are added at the end.</param>
     public static List<ChatMode> Order(IEnumerable<int>? saved) =>
@@ -42,8 +41,8 @@ internal static class ChatModes
         {
             if (i > 0 && dates[i].Year == dates[i - 1].Year && dates[i].Month == dates[i - 1].Month)
                 continue;
-            var title = dates[i].ToString("MMMM yyyy", Russian);
-            sections.Add(new FileSection(i, char.ToUpper(title[0], Russian) + title[1..]));
+            var title = dates[i].ToString("MMMM yyyy", Texts.Culture);
+            sections.Add(new FileSection(i, char.ToUpper(title[0], Texts.Culture) + title[1..]));
         }
         return sections;
     }
@@ -77,8 +76,8 @@ internal static class ChatModes
 
     public static string TotalTime(long seconds) => seconds switch
     {
-        < 60 => $"{seconds} сек",
-        < 3600 => $"{seconds / 60} мин",
-        _ => $"{seconds / 3600} ч {seconds % 3600 / 60} мин"
+        < 60 => Tr($"{seconds} сек"),
+        < 3600 => Tr($"{seconds / 60} мин"),
+        _ => Tr($"{seconds / 3600} ч {seconds % 3600 / 60} мин")
     };
 }

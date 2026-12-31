@@ -196,18 +196,18 @@ internal static partial class MusicBots
     public static string DescribeProblem(string text)
     {
         if (text.Contains("required", StringComparison.OrdinalIgnoreCase))
-            return "у бота нет платной подписки на этот сервис";
+            return Tr("у бота нет платной подписки на этот сервис");
         if (text.Contains("timeout", StringComparison.OrdinalIgnoreCase) || text.Contains("timed out", StringComparison.OrdinalIgnoreCase))
-            return "сервис не ответил боту вовремя";
+            return Tr("сервис не ответил боту вовремя");
         var own = text[(text.IndexOf("ошибка:", StringComparison.OrdinalIgnoreCase) is >= 0 and var at ? at + 7 : 0)..];
         own = TechnicalPattern().Replace(own, "").ReplaceLineEndings(" ").Trim();
-        return own.Length == 0 ? "бот не назвал причину" : $"бот пишет: {(own.Length > 90 ? own[..90] + "…" : own)}";
+        return own.Length == 0 ? Tr("бот не назвал причину") : Tr($"бот пишет: {(own.Length > 90 ? own[..90] + "…" : own)}");
     }
 
     public static string DescribeSearchError(string? message) =>
         message?.Contains("BOT_RESPONSE_TIMEOUT", StringComparison.OrdinalIgnoreCase) == true || message?.Contains("timeout", StringComparison.OrdinalIgnoreCase) == true
-            ? "Бот не ответил вовремя. Попробуйте ещё раз."
-            : "Бот не принял запрос. Попробуйте позже.";
+            ? Tr("Бот не ответил вовремя. Попробуйте ещё раз.")
+            : Tr("Бот не принял запрос. Попробуйте позже.");
 
     private static string Text(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";

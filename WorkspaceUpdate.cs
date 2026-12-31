@@ -54,17 +54,17 @@ public sealed partial class MainWindow
             return;
         _isCheckingUpdate = true;
         if (byHand)
-            _updateStatus = "Проверяем…";
+            _updateStatus = Tr("Проверяем…");
         ShowUpdateState();
         try
         {
             _release = await _updates.FindAsync(AppUpdates.Current, _workspaceLifetime.Token);
-            _updateStatus = _release is null ? "У вас последняя версия." : "";
+            _updateStatus = _release is null ? Tr("У вас последняя версия.") : "";
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or IOException)
         {
             if (byHand)
-                _updateStatus = "Не удалось проверить. Посмотрите, есть ли интернет, и попробуйте позже.";
+                _updateStatus = Tr("Не удалось проверить. Посмотрите, есть ли интернет, и попробуйте позже.");
         }
         finally
         {
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
             if (!await AppUpdates.IsGenuineAsync(ready, release, _workspaceLifetime.Token))
             {
                 _readySetup = null;
-                _updateStatus = "Файл обновления пропал. Скачайте его ещё раз.";
+                _updateStatus = Tr("Файл обновления пропал. Скачайте его ещё раз.");
                 ShowUpdateState();
                 return;
             }
@@ -95,18 +95,18 @@ public sealed partial class MainWindow
 
         _isLoadingUpdate = true;
         ShowUpdateState();
-        _transfers.Add(TransferKind.Download, $"Обновление до {release.Version}", async (transfer, ct) =>
+        _transfers.Add(TransferKind.Download, Tr($"Обновление до {release.Version}"), async (transfer, ct) =>
         {
             try
             {
                 _readySetup = await _updates.DownloadAsync(release, done => DispatcherQueue.TryEnqueue(() =>
-                    transfer.Report($"Скачиваем обновление: {FormatSize(done)} из {FormatSize(release.Size)}", (double)done / release.Size)), ct);
-                _updateStatus = "Обновление скачано. Программа закроется и сразу откроется новой.";
-                return new TransferResult("Обновление скачано, осталось перезапустить.");
+                    transfer.Report(Tr($"Скачиваем обновление: {FormatSize(done)} из {FormatSize(release.Size)}"), (double)done / release.Size)), ct);
+                _updateStatus = Tr("Обновление скачано. Программа закроется и сразу откроется новой.");
+                return new TransferResult(Tr("Обновление скачано, осталось перезапустить."));
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException)
             {
-                _updateStatus = ex is InvalidDataException or TimeoutException ? ex.Message : "Не удалось скачать обновление. Попробуйте позже.";
+                _updateStatus = ex is InvalidDataException or TimeoutException ? ex.Message : Tr("Не удалось скачать обновление. Попробуйте позже.");
                 return new TransferResult(_updateStatus, HasProblem: true);
             }
             finally
@@ -144,9 +144,9 @@ public sealed partial class MainWindow
         _onUpdateChanged?.Invoke();
     }
 
-    private string UpdateActionText() => _readySetup is not null ? "Перезапустить и обновить"
-        : _isLoadingUpdate ? "Скачиваем обновление…"
-        : $"Обновить до {_release?.Version}";
+    private string UpdateActionText() => _readySetup is not null ? Tr("Перезапустить и обновить")
+        : _isLoadingUpdate ? Tr("Скачиваем обновление…")
+        : Tr($"Обновить до {_release?.Version}");
 
     private void FillUpdateCard(StackPanel panel, Func<string, TextBlock> note)
     {
@@ -154,9 +154,9 @@ public sealed partial class MainWindow
         var notes = note("");
         var action = new Button { Style = AccentButtonStyle, Padding = new Thickness(14, 8, 14, 8) };
         action.Click += (_, _) => _ = UpdateAppAsync();
-        var check = new Button { Content = "Проверить сейчас", Padding = new Thickness(14, 8, 14, 8) };
+        var check = new Button { Content = Tr("Проверить сейчас"), Padding = new Thickness(14, 8, 14, 8) };
         check.Click += (_, _) => _ = CheckUpdatesAsync(byHand: true);
-        var auto = new ToggleSwitch { Header = "Сообщать о новых версиях", IsOn = _checksUpdates, OnContent = "Да", OffContent = "Нет" };
+        var auto = new ToggleSwitch { Header = Tr("Сообщать о новых версиях"), IsOn = _checksUpdates, OnContent = Tr("Да"), OffContent = Tr("Нет") };
         auto.Toggled += (_, _) =>
         {
             _checksUpdates = auto.IsOn;
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
 
         _onUpdateChanged = () =>
         {
-            status.Text = $"Версия {AppUpdates.Current}. " + (_release is null ? _updateStatus : _updateStatus.Length > 0 ? _updateStatus : $"Вышла версия {_release.Version}, {FormatSize(_release.Size)}.");
+            status.Text = Tr($"Версия {AppUpdates.Current}. ") + (_release is null ? _updateStatus : _updateStatus.Length > 0 ? _updateStatus : Tr($"Вышла версия {_release.Version}, {FormatSize(_release.Size)}."));
             notes.Text = _release?.Notes ?? "";
             notes.Visibility = notes.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             action.Visibility = _release is null ? Visibility.Collapsed : Visibility.Visible;

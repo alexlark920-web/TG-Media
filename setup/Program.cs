@@ -28,6 +28,7 @@ namespace TExplorer.Setup
             string? Value(string name) => args.FirstOrDefault(a => a.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase))?.Substring(name.Length + 1).Trim('"');
             bool Has(string name) => args.Contains(name, StringComparer.OrdinalIgnoreCase);
 
+            Texts.Use(SavedLanguage());
             using var input = File.OpenRead(Self);
             var hasPackage = Package.Find(input) is not null;
             input.Dispose();
@@ -68,6 +69,20 @@ namespace TExplorer.Setup
             return window.HasFailed ? 1 : 0;
         }
 
+        /// <summary>The language chosen in the app, if there is one.</summary>
+        private static string? SavedLanguage()
+        {
+            try
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(DataFolder, "view.preferences")), "\"language\":\\s*\"(\\w+)\"");
+                return match.Success ? match.Groups[1].Value : null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
         public static string? InstalledFolder()
         {
             using var key = Registry.CurrentUser.OpenSubKey(UninstallKey);
@@ -106,7 +121,7 @@ namespace TExplorer.Setup
         public static void Install(string folder, bool desktopShortcut, bool register, Action<double> report)
         {
             if (!CloseRunning(folder))
-                throw new IOException("TG-Media ещё открыта. Закройте её и повторите.");
+                throw new IOException(Tr("TG-Media ещё открыта. Закройте её и повторите."));
             var fresh = folder + ".new";
             if (Directory.Exists(fresh))
                 Directory.Delete(fresh, recursive: true); // Left from an installation that was cut off.
@@ -114,7 +129,7 @@ namespace TExplorer.Setup
             {
                 using (var file = File.OpenRead(Self))
                 {
-                    var (start, length) = Package.Find(file) ?? throw new InvalidDataException("Повреждён файл установки.");
+                    var (start, length) = Package.Find(file) ?? throw new InvalidDataException(Tr("Повреждён файл установки."));
                     InstalledFiles.Unpack(new Slice(file, start, length), fresh, Self, report);
                 }
                 for (var attempt = 0; ; attempt++)
@@ -157,7 +172,7 @@ namespace TExplorer.Setup
         public static void Uninstall(string folder, bool withData)
         {
             if (!CloseRunning(folder))
-                throw new IOException("TG-Media ещё открыта. Закройте её и повторите.");
+                throw new IOException(Tr("TG-Media ещё открыта. Закройте её и повторите."));
             var app = Path.Combine(folder, InstalledFiles.App);
             InstalledFiles.Remove(folder);
             foreach (var place in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory })
@@ -187,7 +202,7 @@ namespace TExplorer.Setup
             var shortcut = OpenShortcut(ShortcutPath(place));
             shortcut.TargetPath = app;
             shortcut.WorkingDirectory = Path.GetDirectoryName(app);
-            shortcut.Description = "Файлы из Telegram";
+            shortcut.Description = Tr("Файлы из Telegram");
             shortcut.Save();
         }
 

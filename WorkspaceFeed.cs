@@ -69,7 +69,7 @@ public sealed partial class MainWindow
                 _list.ItemTemplate = new DelegateElementFactory(() => new Border(), (element, post) => ((Border)element).Child = BuildPost((FeedPost<TelegramMediaItem>)post));
                 _list.ItemsSource = _posts;
                 _view = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = true, Visibility = Visibility.Collapsed };
-                AutomationProperties.SetName(_view, "Лента");
+                AutomationProperties.SetName(_view, Tr("Лента"));
                 _view.ViewChanged += (_, _) => AskForMore();
                 _list.SizeChanged += (_, _) => AskForMore(); // A page of short posts may not fill the window.
                 return _view;
@@ -162,9 +162,9 @@ public sealed partial class MainWindow
             if (post.Author.Length > 0)
                 who.Inlines.Add(new Run { Text = post.Author, FontWeight = FontWeights.SemiBold });
             if (post.ForwardedFrom.Length > 0)
-                who.Inlines.Add(new Run { Text = (post.Author.Length > 0 ? " · " : "") + $"Переслано: {post.ForwardedFrom}", Foreground = window.ThemeBrush("MutedBrush") });
+                who.Inlines.Add(new Run { Text = (post.Author.Length > 0 ? " · " : "") + Tr($"Переслано: {post.ForwardedFrom}"), Foreground = window.ThemeBrush("MutedBrush") });
             head.Children.Add(who);
-            var when = new TextBlock { Text = date.ToString(date.Year == DateTime.Now.Year ? "d MMMM, HH:mm" : "d MMMM yyyy, HH:mm", ChatModes.Russian), FontSize = 12, Foreground = window.ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
+            var when = new TextBlock { Text = date.ToString(date.Year == DateTime.Now.Year ? "d MMMM, HH:mm" : "d MMMM yyyy, HH:mm", Texts.Culture), FontSize = 12, Foreground = window.ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
             // With nothing on the left the date would hang alone on the right.
             Grid.SetColumn(when, who.Inlines.Count > 0 ? 1 : 0);
             head.Children.Add(when);
@@ -214,7 +214,7 @@ public sealed partial class MainWindow
                 if (part.Style.HasFlag(FeedStyle.Hidden))
                 {
                     var cover = new Hyperlink { UnderlineStyle = UnderlineStyle.None, Foreground = window.ThemeBrush("AccentBrush") };
-                    cover.Inlines.Add(new Run { Text = "[скрытый текст]" });
+                    cover.Inlines.Add(new Run { Text = Tr("[скрытый текст]") });
                     cover.Click += (_, _) =>
                     {
                         var at = block.Inlines.IndexOf(cover);
@@ -293,7 +293,7 @@ public sealed partial class MainWindow
                     Child = Icon("\uE768", 20, new SolidColorBrush(Microsoft.UI.Colors.White))
                 });
             }
-            return Clickable(item, picture, item.Kind == "Изображение" ? "Фото" : $"{item.Kind}, {ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds))}");
+            return Clickable(item, picture, item.Kind == "Изображение" ? Tr("Фото") : $"{Tr(item.Kind)}, {ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds))}");
         }
 
         private FrameworkElement BuildFile(TelegramMediaItem item)
@@ -310,7 +310,7 @@ public sealed partial class MainWindow
                 Background = window.ThemeBrush("AccentStrongBgBrush"),
                 Child = Icon(!item.IsPlayable ? "\uE783" : isAudio ? "\uE768" : GetMediaGlyph(item.Kind), 17, window.ThemeBrush(item.IsPlayable ? "AccentBrush" : "WarningTextBrush"))
             });
-            var (title, performer) = item.Kind == "Аудио" ? ChatModes.TrackText(item.Name, item.PerformerOrTitle) : item.Kind == "Голосовое" ? ("Голосовое сообщение", "") : (item.Name, "");
+            var (title, performer) = item.Kind == "Аудио" ? ChatModes.TrackText(item.Name, item.PerformerOrTitle) : item.Kind == "Голосовое" ? (Tr("Голосовое сообщение"), "") : (item.Name, "");
             var details = !item.IsPlayable ? item.Problem : string.Join(" · ", new[]
             {
                 performer,
@@ -341,10 +341,10 @@ public sealed partial class MainWindow
 
     private static (string Glyph, string Name) ModeLabel(ChatMode mode) => mode switch
     {
-        ChatMode.Gallery => ("\uE91B", "Галерея"),
-        ChatMode.Playlist => ("\uE8D6", "Плейлист"),
-        ChatMode.Feed => ("\uE8A1", "Лента"),
-        _ => ("\uE8B7", "Файлы")
+        ChatMode.Gallery => ("\uE91B", Tr("Галерея")),
+        ChatMode.Playlist => ("\uE8D6", Tr("Плейлист")),
+        ChatMode.Feed => ("\uE8A1", Tr("Лента")),
+        _ => ("\uE8B7", Tr("Файлы"))
     };
 
     private void MoveMode(ChatMode mode, int to)
@@ -356,10 +356,10 @@ public sealed partial class MainWindow
     private Border BuildModeOrderCard()
     {
         var panel = new StackPanel { Spacing = 14 };
-        panel.Children.Add(new TextBlock { Text = "Режимы чатов", FontSize = 20, FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = Tr("Режимы чатов"), FontSize = 20, FontWeight = FontWeights.SemiBold });
         panel.Children.Add(new TextBlock
         {
-            Text = "В таком порядке идут вкладки над файлами. Первый режим открывается сам, если для чата вы не выбрали другой.",
+            Text = Tr("В таком порядке идут вкладки над файлами. Первый режим открывается сам, если для чата вы не выбрали другой."),
             FontSize = 13,
             Foreground = ThemeBrush("MutedBrush"),
             TextWrapping = TextWrapping.Wrap
@@ -381,9 +381,9 @@ public sealed partial class MainWindow
                 var label = IconLabel(glyph, name);
                 label.HorizontalAlignment = HorizontalAlignment.Left;
                 if (i == 0)
-                    label.Children.Add(new TextBlock { Text = "по умолчанию", FontSize = 12, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
+                    label.Children.Add(new TextBlock { Text = Tr("по умолчанию"), FontSize = 12, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
                 row.Children.Add(label);
-                foreach (var (step, arrow, word) in new[] { (-1, "\uE70E", "выше"), (1, "\uE70D", "ниже") })
+                foreach (var (step, arrow, word) in new[] { (-1, "\uE70E", Tr("выше")), (1, "\uE70D", Tr("ниже")) })
                 {
                     var button = new Button
                     {

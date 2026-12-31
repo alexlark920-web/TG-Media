@@ -51,6 +51,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `Feed.cs`, `TelegramFeed.cs`, `WorkspaceFeed.cs` — Feed mode of a chat and the order of the view modes. Links from posts open only as http(s).
 - `Radio.cs`, `TelegramRadio.cs`, `WorkspaceRadio.cs` — endless music from own and similar channels. Read-only: never joins a channel. What it remembers stays in `radio.json` on this PC.
 - `NewChannels.cs`, `TelegramChannels.cs`, `WorkspaceChannels.cs` — creating private channels. Only after the user presses "Создать"; never retried automatically.
+- `Texts.cs`, `Texts.tsv` — languages. Every text the user sees goes through `Tr()` and gets an English and a Ukrainian line in the table.
 - `TaskbarButtons.cs` — player buttons on the taskbar preview.
 - `MyAudio.cs`, `TelegramMyAudio.cs`, `WorkspaceMyAudio.cs` — music of the Telegram profile. Other people may see it: tracks are added only by the user's click on "+".
 - `MusicBots.cs`, `TelegramBots.cs`, `WorkspaceMusicBots.cs` — Finding tracks through an inline bot and sending them to the open playlist. A track is sent only after a click on it.

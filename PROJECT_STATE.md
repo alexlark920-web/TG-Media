@@ -183,7 +183,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - YouTube tracks are fragmented MP4. While such a file is still downloading, Windows fails with `SourceNotSupported` if a read returns less than asked, so the stream waits for the whole range (`StreamWindow`).
 - So a stub is shown with its reason and is neither played nor downloaded. The order of the results: the song itself before other versions, then the chance to load, which the app learns per service and quality (`BotRecords` in the preferences, fading by half a day by day). `dev\BotProbe.cs` logs raw answers (`TEXPLORER_BOT_PROBE`, Debug only).
 
-Queue, agreed with the user: (1) more bots with priorities, results in one list; measure on the user's own list of tracks; (2) English and Ukrainian interface, chosen in the settings; (3) the recommended newsfeed of Telegram, see below.
+Queue, agreed with the user: (1) more bots with priorities, results in one list; put off by the user on 31.12.2026; measure on the user's own list of tracks; (2) the recommended newsfeed of Telegram, see below.
 
 ### Feed and order of modes (31.12.2026)
 - Fourth mode of a chat, "Лента": posts with formatted text, links (web addresses only), albums in even rows, files, polls. `Feed.cs` (no WinUI) groups messages and arranges pictures, `TelegramFeed.cs` loads, `WorkspaceFeed.cs` shows. Newest first; older posts load while scrolling; Back returns to the same post. Service messages are left out. The feed needs a connection.
@@ -211,6 +211,13 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - The item "Архив" can be hidden by its menu and brought back in the settings, card "Боковая панель" (`ShowsArchive`).
 - "Мои аудиозаписи": music of the user's Telegram profile (`getUserProfileAudios`), others may see it. The "+" in playlists and in the player adds a track, the tick removes it (`addProfileAudio`, `removeProfileAudio`). Nothing is uploaded: the file is already in Telegram. A track is recognised by its file or by performer, title and length. `MyAudio.cs` (no WinUI), `TelegramMyAudio.cs`, `WorkspaceMyAudio.cs`.
 - Verified: 340 tests, field contract; demo: all of it, the archive also after a restart; the real taskbar shows the buttons; the user's account: the one track of the profile is listed, another one was added with "+" and removed again. Not verified: a real mouse click on the taskbar buttons (the preview did not open under automation; the same window messages work), a light taskbar, a restart of Explorer, more than 100 tracks.
+
+### Languages (31.12.2026)
+- Russian, English, Ukrainian; settings, card "Язык"; by default the language of Windows, English for any other. It changes after a restart, which the card offers. The installer uses the same choice.
+- `Texts.cs`: `Tr("Поиск")`, `Tr($"Файлов: {count}")`; the Russian text is the key. `Texts.tsv`: Russian, English, Ukrainian. `TextsTests` fails when a Russian text is not in `Tr()`, has no translation, or a translation is no longer used.
+- Kinds of files ("Аудио", "Изображение"...) are data: they are stored and compared in Russian and translated only when shown.
+- The "+" for profile music is now also in search, files, feed and on the radio card.
+- Verified: 346 tests; demo in English and Ukrainian: settings, overview, files, playlist, feed, radio, search, restart by the button. Proofread by a second reader, not by a native speaker. Not verified: every dialog and error text on screen, long texts in narrow windows.
 
 ---
 

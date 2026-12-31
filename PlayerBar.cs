@@ -282,20 +282,20 @@ public sealed partial class MainWindow
         text.Children.Add(performer);
         Add(text, 1);
 
-        var shuffle = RoundButton("\uE8B1", "Перемешать", () =>
+        var shuffle = RoundButton("\uE8B1", Tr("Перемешать"), () =>
         {
             _queue.SetShuffle(!_queue.Shuffle);
             UpdatePlayerButtons();
             _ = GrowQueueAsync();
         });
-        var previous = RoundButton("\uE892", "Предыдущий трек", () => SkipTrack(-1));
-        var play = RoundButton("\uE769", "Пауза", TogglePlay, 40, 16);
+        var previous = RoundButton("\uE892", Tr("Предыдущий трек"), () => SkipTrack(-1));
+        var play = RoundButton("\uE769", Tr("Пауза"), TogglePlay, 40, 16);
         play.Style = AccentButtonStyle;
         play.ClearValue(Control.BackgroundProperty);
         var playIcon = (FontIcon)play.Content;
         playIcon.ClearValue(IconElement.ForegroundProperty); // The accent button knows which colour is readable on it.
-        var next = RoundButton("\uE893", "Следующий трек", () => SkipTrack(1));
-        var repeat = RoundButton("\uE8EE", "Повтор", () =>
+        var next = RoundButton("\uE893", Tr("Следующий трек"), () => SkipTrack(1));
+        var repeat = RoundButton("\uE8EE", Tr("Повтор"), () =>
         {
             _queue.Repeat = _queue.Repeat switch
             {
@@ -319,7 +319,7 @@ public sealed partial class MainWindow
             ThumbToolTipValueConverter = new ClockConverter(),
             AllowFocusOnInteraction = false
         };
-        AutomationProperties.SetName(seek, "Место в треке");
+        AutomationProperties.SetName(seek, Tr("Место в треке"));
         seek.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekPressed = true), handledEventsToo: true);
         seek.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) =>
         {
@@ -343,7 +343,7 @@ public sealed partial class MainWindow
         timeline.Children.Add(total);
         Add(timeline, 3);
 
-        var rate = RoundButton("\uE916", "Скорость", () => { });
+        var rate = RoundButton("\uE916", Tr("Скорость"), () => { });
         rate.Content = "1×";
         rate.FontSize = 12;
         var rates = new MenuFlyout();
@@ -361,9 +361,9 @@ public sealed partial class MainWindow
         }
         rate.Flyout = rates;
 
-        var volume = RoundButton("\uE767", "Громкость", () => { });
+        var volume = RoundButton("\uE767", Tr("Громкость"), () => { });
         var volumeSlider = new Slider { Width = 160, Maximum = 100, Value = _volume * 100 };
-        AutomationProperties.SetName(volumeSlider, "Громкость");
+        AutomationProperties.SetName(volumeSlider, Tr("Громкость"));
         volumeSlider.ValueChanged += (_, e) =>
         {
             _volume = e.NewValue / 100;
@@ -381,12 +381,12 @@ public sealed partial class MainWindow
         more.Children.Add(mine);
         more.Children.Add(rate);
         more.Children.Add(volume);
-        var expand = RoundButton("\uE740", "Развернуть плеер", () =>
+        var expand = RoundButton("\uE740", Tr("Развернуть плеер"), () =>
         {
             _returnToBar = true;
             _ = ShowQuickLookAsync(_queue.Items, _queue.CurrentIndex, keepTypedPlaylist: true, reuseExistingPlayer: true);
         });
-        var close = RoundButton("\uE711", "Остановить и закрыть", DisposeActiveMedia, iconSize: 12);
+        var close = RoundButton("\uE711", Tr("Остановить и закрыть"), DisposeActiveMedia, iconSize: 12);
         more.Children.Add(expand);
         more.Children.Add(close);
         Add(more, 4);
@@ -452,24 +452,24 @@ public sealed partial class MainWindow
             button.Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
         _bar.PlayIcon.Glyph = IsPlaying ? "\uE769" : "\uE768";
-        Label(_bar.Play, IsPlaying ? "Пауза" : "Играть");
+        Label(_bar.Play, IsPlaying ? Tr("Пауза") : Tr("Играть"));
         ShowMyAudioState(_bar.Mine, _queue.Current);
         _bar.Previous.IsEnabled = _queue.CurrentIndex >= 0;
         _bar.Next.IsEnabled = _queue.PeekNext() >= 0;
         Highlight(_bar.Shuffle, _queue.Shuffle);
-        Label(_bar.Shuffle, _queue.Shuffle ? "Перемешивание включено" : "Перемешать");
+        Label(_bar.Shuffle, _queue.Shuffle ? Tr("Перемешивание включено") : Tr("Перемешать"));
         Highlight(_bar.Repeat, _queue.Repeat != RepeatMode.Off);
         ((FontIcon)_bar.Repeat.Content).Glyph = _queue.Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE";
         Label(_bar.Repeat, _queue.Repeat switch
         {
-            RepeatMode.One => "Повтор одного трека",
-            RepeatMode.All => "Повтор всего списка",
-            _ => "Повтор выключен"
+            RepeatMode.One => Tr("Повтор одного трека"),
+            RepeatMode.All => Tr("Повтор всего списка"),
+            _ => Tr("Повтор выключен")
         });
         ((FontIcon)_bar.Volume.Content).Glyph = _volume == 0 ? "\uE74F" : "\uE767";
     }
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language));
 }

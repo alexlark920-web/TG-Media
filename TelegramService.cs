@@ -57,7 +57,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
     public void Start()
     {
-        StatusChanged?.Invoke("Подключаемся к Telegram…");
+        StatusChanged?.Invoke(Tr("Подключаемся к Telegram…"));
         _client.Start();
     }
 
@@ -90,12 +90,12 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         }
                         var label = connType.GetString() switch
                         {
-                            "connectionStateWaitingForNetwork" => "Ожидание сети…",
-                            "connectionStateConnectingToProxy" => "Подключение к прокси…",
-                            "connectionStateConnecting" => "Подключение к серверам Telegram…",
-                            "connectionStateUpdating" => "Синхронизация данных…",
+                            "connectionStateWaitingForNetwork" => Tr("Ожидание сети…"),
+                            "connectionStateConnectingToProxy" => Tr("Подключение к прокси…"),
+                            "connectionStateConnecting" => Tr("Подключение к серверам Telegram…"),
+                            "connectionStateUpdating" => Tr("Синхронизация данных…"),
                             "connectionStateReady" => string.Empty, // Only trouble is worth a place on the screen.
-                            _ => "Состояние сети обновлено"
+                            _ => Tr("Состояние сети обновлено")
                         };
                         StatusChanged?.Invoke(label);
                     }
@@ -155,7 +155,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         catch (JsonException)
         {
-            ErrorOccurred?.Invoke("Telegram прислал данные в неожиданном виде.");
+            ErrorOccurred?.Invoke(Tr("Telegram прислал данные в неожиданном виде."));
         }
     }
 
@@ -167,7 +167,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         if (!folderEl.TryGetProperty("name", out nameEl) &&
             !folderEl.TryGetProperty("title", out nameEl))
         {
-            return "Папка";
+            return Tr("Папка");
         }
 
         string? extracted = null;
@@ -190,7 +190,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             }
         }
 
-        return string.IsNullOrWhiteSpace(extracted) ? "Папка" : extracted.Trim();
+        return string.IsNullOrWhiteSpace(extracted) ? Tr("Папка") : extracted.Trim();
     }
 
     private async Task HandleAuthorizationStateAsync(JsonElement state)
@@ -215,7 +215,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
                 case "authorizationStateWaitPhoneNumber":
                     AuthorizationInputRequired?.Invoke("phone");
-                    StatusChanged?.Invoke("Нужен вход");
+                    StatusChanged?.Invoke(Tr("Нужен вход"));
                     break;
 
                 case "authorizationStateWaitOtherDeviceConfirmation":
@@ -225,14 +225,14 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         if (!string.IsNullOrWhiteSpace(link))
                         {
                             QrCodeLinkUpdated?.Invoke(link);
-                            StatusChanged?.Invoke("Нужен вход");
+                            StatusChanged?.Invoke(Tr("Нужен вход"));
                         }
                     }
                     break;
 
                 case "authorizationStateWaitCode":
                     AuthorizationInputRequired?.Invoke("code");
-                    StatusChanged?.Invoke("Нужен вход");
+                    StatusChanged?.Invoke(Tr("Нужен вход"));
                     break;
 
                 case "authorizationStateWaitPassword":
@@ -240,22 +240,22 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         ? hintEl.GetString()
                         : null;
                     AuthorizationInputRequired?.Invoke("password");
-                    StatusChanged?.Invoke("Нужен вход");
+                    StatusChanged?.Invoke(Tr("Нужен вход"));
                     break;
 
                 case "authorizationStateWaitEmailAddress":
                     AuthorizationInputRequired?.Invoke("email");
-                    StatusChanged?.Invoke("Нужен вход");
+                    StatusChanged?.Invoke(Tr("Нужен вход"));
                     break;
 
                 case "authorizationStateWaitEmailCode":
                     AuthorizationInputRequired?.Invoke("email_code");
-                    StatusChanged?.Invoke("Нужен вход");
+                    StatusChanged?.Invoke(Tr("Нужен вход"));
                     break;
 
                 case "authorizationStateWaitRegistration":
                     AuthorizationInputRequired?.Invoke("registration");
-                    StatusChanged?.Invoke("Нужен вход");
+                    StatusChanged?.Invoke(Tr("Нужен вход"));
                     break;
 
                 case "authorizationStateReady":
@@ -267,17 +267,17 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
                 case "authorizationStateLoggingOut":
                     IsReady = false;
-                    StatusChanged?.Invoke("Выходим из аккаунта…");
+                    StatusChanged?.Invoke(Tr("Выходим из аккаунта…"));
                     break;
 
                 case "authorizationStateClosing":
                     IsReady = false;
-                    StatusChanged?.Invoke("Отключаемся от Telegram…");
+                    StatusChanged?.Invoke(Tr("Отключаемся от Telegram…"));
                     break;
 
                 case "authorizationStateClosed":
                     IsReady = false;
-                    StatusChanged?.Invoke("Не подключено");
+                    StatusChanged?.Invoke(Tr("Не подключено"));
                     break;
             }
         }
@@ -286,7 +286,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or JsonException or TimeoutException)
         {
-            ErrorOccurred?.Invoke("Не удалось войти в Telegram. Проверьте настройки подключения и повторите попытку.");
+            ErrorOccurred?.Invoke(Tr("Не удалось войти в Telegram. Проверьте настройки подключения и повторите попытку."));
         }
     }
 
@@ -301,7 +301,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException or TimeoutException)
         {
-            ErrorOccurred?.Invoke("Не удалось обновить список чатов и папок.");
+            ErrorOccurred?.Invoke(Tr("Не удалось обновить список чатов и папок."));
         }
     }
 
@@ -425,7 +425,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var retryAfter = ParseFloodWaitSeconds(code, msg, root);
                 if (retryAfter > 0 && attempt < 2)
                 {
-                    StatusChanged?.Invoke($"Telegram просит подождать {retryAfter} сек…");
+                    StatusChanged?.Invoke(Tr($"Telegram просит подождать {retryAfter} сек…"));
                     await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(retryAfter, 1, 120)), cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -433,7 +433,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             return response;
         }
 
-        throw new InvalidOperationException("Telegram не ответил после нескольких попыток.");
+        throw new InvalidOperationException(Tr("Telegram не ответил после нескольких попыток."));
     }
 
     private static int ParseFloodWaitSeconds(int code, string message, JsonElement root)
@@ -459,14 +459,14 @@ internal sealed partial class TelegramService : IAsyncDisposable
     private static string SafeErrorText(int code, string? description)
     {
         if (description?.Contains("FLOOD_WAIT", StringComparison.OrdinalIgnoreCase) == true || code == 429)
-            return "Telegram временно ограничил запросы. Подождите и повторите попытку.";
+            return Tr("Telegram временно ограничил запросы. Подождите и повторите попытку.");
 
         return code switch
         {
-            400 => "Telegram отклонил введённые данные или текущий шаг.",
-            401 => "Telegram не принял код подтверждения или пароль 2FA.",
-            403 => "Нет прав доступа к выбранному чату или каналу.",
-            _ => "Telegram не выполнил запрос. Проверьте подключение и повторите попытку."
+            400 => Tr("Telegram отклонил введённые данные или текущий шаг."),
+            401 => Tr("Telegram не принял код подтверждения или пароль 2FA."),
+            403 => Tr("Нет прав доступа к выбранному чату или каналу."),
+            _ => Tr("Telegram не выполнил запрос. Проверьте подключение и повторите попытку.")
         };
     }
 
@@ -494,7 +494,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                     if (savedDoc.RootElement.TryGetProperty("id", out var savedIdEl) && savedIdEl.TryGetInt64(out var savedId))
                     {
                         SavedMessagesChatId = savedId;
-                        _chatTitleCache[savedId] = "Избранное";
+                        _chatTitleCache[savedId] = Tr("Избранное");
                     }
                 }
                 catch
@@ -644,8 +644,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
             return null;
 
         var rawTitle = root.TryGetProperty("title", out var titleEl) && titleEl.ValueKind == JsonValueKind.String
-            ? titleEl.GetString() ?? "Без названия"
-            : "Без названия";
+            ? titleEl.GetString() ?? Tr("Без названия")
+            : Tr("Без названия");
         var unreadCount = root.TryGetProperty("unread_count", out var unreadEl) && unreadEl.TryGetInt32(out var uc)
             ? uc
             : 0;
@@ -694,7 +694,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             }
         }
 
-        var title = isSavedMessages ? "Избранное" : rawTitle;
+        var title = isSavedMessages ? Tr("Избранное") : rawTitle;
         _chatTitleCache[chatId] = title;
         var (photoFileId, miniPhoto) = TdlibChatApi.ReadPhoto(root);
         var chat = new TelegramChat(chatId, title, category, isSavedMessages, isForum, supergroupId, unreadCount, photoFileId, miniPhoto, canPost, isBot);
@@ -733,7 +733,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         using var doc = JsonDocument.Parse(resp);
         var root = doc.RootElement;
         if (root.TryGetProperty("@type", out var typeEl) && typeEl.GetString() == "error")
-            throw new InvalidOperationException("Не удалось загрузить темы форума.");
+            throw new InvalidOperationException(Tr("Не удалось загрузить темы форума."));
 
         return TdlibTopicApi.ParseForumTopics(chatId, root);
     }
@@ -769,8 +769,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
             {
                 var code = root.TryGetProperty("code", out var cEl) ? cEl.GetInt32() : 0;
                 throw new InvalidOperationException(code == 403
-                    ? "Нет доступа к сообщениям этого чата."
-                    : "Не удалось загрузить файлы чата.");
+                    ? Tr("Нет доступа к сообщениям этого чата.")
+                    : Tr("Не удалось загрузить файлы чата."));
             }
 
             if (!root.TryGetProperty("messages", out var messagesEl) || messagesEl.ValueKind != JsonValueKind.Array)
@@ -851,7 +851,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             using var doc = JsonDocument.Parse(resp);
             var root = doc.RootElement;
             if (root.TryGetProperty("@type", out var typeEl) && typeEl.GetString() == "error")
-                throw new InvalidOperationException("Не удалось выполнить глобальный поиск по чатам Telegram.");
+                throw new InvalidOperationException(Tr("Не удалось выполнить глобальный поиск по чатам Telegram."));
 
             var nextCursor = root.TryGetProperty("next_offset", out var nextEl) && nextEl.ValueKind == JsonValueKind.String
                 ? nextEl.GetString() ?? string.Empty
@@ -903,7 +903,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             using var doc = JsonDocument.Parse(resp);
             if (doc.RootElement.TryGetProperty("title", out var titleEl) && titleEl.ValueKind == JsonValueKind.String)
             {
-                var title = titleEl.GetString() ?? $"Чат {chatId}";
+                var title = titleEl.GetString() ?? Tr($"Чат {chatId}");
                 _chatTitleCache[chatId] = title;
                 return title;
             }
@@ -912,7 +912,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         {
         }
 
-        return $"Чат {chatId}";
+        return Tr($"Чат {chatId}");
     }
 
     private static JsonObject BuildSearchFilter(MediaFilterKind filterKind) => new()
@@ -1023,9 +1023,9 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 if (MusicBots.StubProblem(content) is { } stub)
                 {
                     var isLoading = stub.Length == 0 && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ReadInt(message, "date") < 180;
-                    problem = isLoading ? TelegramMediaItem.BotIsLoading : $"Не загрузился: {(stub.Length > 0 ? stub : "бот так и не прислал трек")}.";
+                    problem = isLoading ? TelegramMediaItem.BotIsLoading : Tr($"Не загрузился: {(stub.Length > 0 ? stub : Tr("бот так и не прислал трек"))}.");
                     performerOrTitle = trackTitle ?? "";
-                    rawName = $"{(string.IsNullOrWhiteSpace(trackTitle) ? "Трек" : trackTitle)} ({(isLoading ? "загружается" : "не загрузился")}).mp3";
+                    rawName = $"{(string.IsNullOrWhiteSpace(trackTitle) ? Tr("Трек") : trackTitle)} ({(isLoading ? Tr("загружается") : Tr("не загрузился"))}).mp3";
                 }
                 miniThumbBase64 = ReadMiniThumbnail(audio, "album_cover_minithumbnail");
                 thumbFileId = ReadThumbnailFileId(audio, "album_cover_thumbnail");
@@ -1254,7 +1254,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             var root = document.RootElement;
             if (root.TryGetProperty("@type", out var type) && type.GetString() == "error")
             {
-                operation.Completion.TrySetException(new InvalidOperationException("Telegram не разрешил скачивание этого файла."));
+                operation.Completion.TrySetException(new InvalidOperationException(Tr("Telegram не разрешил скачивание этого файла.")));
                 return;
             }
 
@@ -1267,7 +1267,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 }
                 else if (local.TryGetProperty("can_be_downloaded", out var canDl) && !canDl.GetBoolean())
                 {
-                    operation.Completion.TrySetException(new InvalidOperationException("Файл недоступен для скачивания."));
+                    operation.Completion.TrySetException(new InvalidOperationException(Tr("Файл недоступен для скачивания.")));
                 }
                 else
                 {
@@ -1313,7 +1313,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         else if (operation.SawActive && !state.CanBeDownloaded)
         {
-            operation.Completion.TrySetException(new InvalidOperationException("Загрузка файла прервана."));
+            operation.Completion.TrySetException(new InvalidOperationException(Tr("Загрузка файла прервана.")));
         }
     }
 
@@ -1438,7 +1438,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         using var doc = JsonDocument.Parse(await SendTdlibAsync("getStorageStatisticsFast", null, linked.Token).ConfigureAwait(false));
-        return CacheCleaning.ReadFilesSize(doc.RootElement) ?? throw new InvalidOperationException("Не удалось посчитать скачанные файлы.");
+        return CacheCleaning.ReadFilesSize(doc.RootElement) ?? throw new InvalidOperationException(Tr("Не удалось посчитать скачанные файлы."));
     }
 
     public async Task<TelegramStorageStats> OptimizeStorageAsync(CancellationToken cancellationToken = default)
@@ -1455,7 +1455,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.TryGetProperty("@type", out var typeEl) && typeEl.GetString() == "error")
-            throw new InvalidOperationException("Не удалось посчитать скачанные файлы.");
+            throw new InvalidOperationException(Tr("Не удалось посчитать скачанные файлы."));
 
         var totalSize = root.TryGetProperty("size", out var sizeEl) && sizeEl.TryGetInt64(out var s) ? s : 0;
         var totalCount = root.TryGetProperty("count", out var countEl) && countEl.TryGetInt32(out var c) ? c : 0;
@@ -1469,7 +1469,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var chatSize = entry.TryGetProperty("size", out var csEl) && csEl.TryGetInt64(out var cs) ? cs : 0;
                 var chatCount = entry.TryGetProperty("count", out var ccEl) && ccEl.TryGetInt32(out var cc) ? cc : 0;
                 var title = chatId == 0
-                    ? "Служебные данные"
+                    ? Tr("Служебные данные")
                     : await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false);
                 byChat.Add(new TelegramChatCacheStat(chatId, title, chatSize, chatCount));
             }
@@ -1566,7 +1566,7 @@ internal sealed record TelegramMediaItem(
 
     public bool IsStillLoading => Problem == BotIsLoading;
 
-    public const string BotIsLoading = "Бот ещё загружает этот трек.";
+    public static string BotIsLoading => Tr("Бот ещё загружает этот трек.");
 
     public (long, long, int) Key => (ChatId, MessageId, FileId);
 }

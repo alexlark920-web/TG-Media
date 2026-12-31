@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     {
         if (NeedsAccount(location) && !IsConnected)
         {
-            ShowConnect("Подключите аккаунт Telegram, чтобы открыть этот раздел.");
+            ShowConnect(Tr("Подключите аккаунт Telegram, чтобы открыть этот раздел."));
             return;
         }
 
@@ -93,7 +93,7 @@ public sealed partial class MainWindow
     private TelegramChatFolder? FindFolder(int id) => _sourceTree?.Folders.FirstOrDefault(f => f.Id == id);
 
     private TelegramChat? FindChat(long id) =>
-        id == _telegramService?.SavedMessagesChatId ? new TelegramChat(id, "Избранное", ChatCategory.SavedMessages, true)
+        id == _telegramService?.SavedMessagesChatId ? new TelegramChat(id, Tr("Избранное"), ChatCategory.SavedMessages, true)
         : _sourceTree?.AllChatsById.GetValueOrDefault(id);
 
     private TelegramForumTopic? FindTopic(NavLocation location) =>
@@ -101,15 +101,15 @@ public sealed partial class MainWindow
 
     private string NameOf(NavLocation location) => location.Kind switch
     {
-        NavKind.Home => "Обзор",
-        NavKind.Settings => "Настройки",
-        NavKind.GlobalSearch => "Поиск",
-        NavKind.Folder => FindFolder(location.FolderId)?.Title ?? "Папка",
-        NavKind.Archive => "Архив",
-        NavKind.Radio => "Радио",
+        NavKind.Home => Tr("Обзор"),
+        NavKind.Settings => Tr("Настройки"),
+        NavKind.GlobalSearch => Tr("Поиск"),
+        NavKind.Folder => FindFolder(location.FolderId)?.Title ?? Tr("Папка"),
+        NavKind.Archive => Tr("Архив"),
+        NavKind.Radio => Tr("Радио"),
         NavKind.MyAudio => TelegramService.MyAudioTitle,
-        NavKind.Topic => FindTopic(location)?.Name ?? "Топик",
-        _ => FindChat(location.ChatId)?.Title ?? "Чат"
+        NavKind.Topic => FindTopic(location)?.Name ?? Tr("Топик"),
+        _ => FindChat(location.ChatId)?.Title ?? Tr("Чат")
     };
 
     private string NavKeyOf(NavLocation location) => location.Kind switch
@@ -211,9 +211,9 @@ public sealed partial class MainWindow
         }
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        buttons.Children.Add(_backButton = NavigationButton("\uE72B", "Назад", "Alt+←", GoBack));
-        buttons.Children.Add(_forwardButton = NavigationButton("\uE72A", "Вперёд", "Alt+→", GoForward));
-        buttons.Children.Add(_upButton = NavigationButton("\uE74A", "Вверх", "Alt+↑", GoUp));
+        buttons.Children.Add(_backButton = NavigationButton("\uE72B", Tr("Назад"), "Alt+←", GoBack));
+        buttons.Children.Add(_forwardButton = NavigationButton("\uE72A", Tr("Вперёд"), "Alt+→", GoForward));
+        buttons.Children.Add(_upButton = NavigationButton("\uE74A", Tr("Вверх"), "Alt+↑", GoUp));
         bar.Children.Add(buttons);
 
         var pathScroll = new ScrollViewer
@@ -338,7 +338,7 @@ public sealed partial class MainWindow
         catch
         {
             _expandedForumChatIds.Remove(chat.Id);
-            _status.Text = $"Не удалось загрузить топики форума «{chat.Title}». Раскройте его снова, чтобы повторить.";
+            _status.Text = Tr($"Не удалось загрузить топики форума «{chat.Title}». Раскройте его снова, чтобы повторить.");
         }
         finally
         {
@@ -369,12 +369,12 @@ public sealed partial class MainWindow
 
     private static string KindOf(TelegramChat chat) => chat.Category switch
     {
-        ChatCategory.SavedMessages => "Видите только вы",
-        ChatCategory.Channel => "Канал",
-        _ when chat.IsForum => "Форум",
-        ChatCategory.GroupOrForum => "Группа",
-        _ when chat.IsBot => "Бот",
-        _ => "Личный чат"
+        ChatCategory.SavedMessages => Tr("Видите только вы"),
+        ChatCategory.Channel => Tr("Канал"),
+        _ when chat.IsForum => Tr("Форум"),
+        ChatCategory.GroupOrForum => Tr("Группа"),
+        _ when chat.IsBot => Tr("Бот"),
+        _ => Tr("Личный чат")
     };
 
     private IReadOnlyList<SourceEntry> EntriesOf(NavLocation location)
@@ -424,7 +424,7 @@ public sealed partial class MainWindow
         var toolbar = new Grid { ColumnSpacing = 8 };
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var (filterHost, filterBox, _) = BuildSearchField("Найти чат по названию", 38);
+        var (filterHost, filterBox, _) = BuildSearchField(Tr("Найти чат по названию"), 38);
         toolbar.Children.Add(filterHost);
         var viewModeBox = BuildViewModeBox();
         Grid.SetColumn(viewModeBox, 1);
@@ -432,7 +432,7 @@ public sealed partial class MainWindow
         AddRow(toolbar, GridLength.Auto);
 
         var list = new FileListView(ThemeBrush) { OpensOnClick = true, IsKeyboardSuspended = () => _quickLookOverlay is not null };
-        AutomationProperties.SetName(list, "Чаты");
+        AutomationProperties.SetName(list, Tr("Чаты"));
         var emptyText = new TextBlock
         {
             Foreground = ThemeBrush("MutedBrush"),
@@ -456,14 +456,14 @@ public sealed partial class MainWindow
             Child = info
         }, GridLength.Auto);
 
-        void UpdateInfo() => info.Text = $"Чатов: {list.Items.Count}";
+        void UpdateInfo() => info.Text = Tr($"Чатов: {list.Items.Count}");
 
         void Fill()
         {
             var filter = filterBox.Text.Trim();
             var entries = EntriesOf(location).Where(e => e.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
             list.SetItems(entries);
-            emptyText.Text = filter.Length > 0 ? "Ничего не найдено." : "Здесь пока нет чатов.";
+            emptyText.Text = filter.Length > 0 ? Tr("Ничего не найдено.") : Tr("Здесь пока нет чатов.");
             emptyText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -473,7 +473,7 @@ public sealed partial class MainWindow
         list.OpenRequested += Open;
         list.MenuRequested += (index, target, position) =>
         {
-            var open = new MenuFlyoutItem { Text = "Открыть" };
+            var open = new MenuFlyoutItem { Text = Tr("Открыть") };
             open.Click += (_, _) => Open(index);
             var menu = new MenuFlyout();
             menu.Items.Add(open);
@@ -535,14 +535,14 @@ public sealed partial class MainWindow
         {
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = chat.Title, FontSize = 13, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = KindOf(chat) + (isArchived ? " · в архиве" : ""), FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
+            text.Children.Add(new TextBlock { Text = KindOf(chat) + (isArchived ? Tr(" · в архиве") : ""), FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
             var button = new Button
             {
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { BuildAvatar(chat, 34), text } },
                 Padding = new Thickness(8, 6, 16, 6),
                 CornerRadius = new CornerRadius(24)
             };
-            AutomationProperties.SetName(button, $"Открыть чат «{chat.Title}»");
+            AutomationProperties.SetName(button, Tr($"Открыть чат «{chat.Title}»"));
             ToolTipService.SetToolTip(button, chat.Title);
             button.Click += (_, _) => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: isArchived));
             return button;
@@ -559,7 +559,7 @@ public sealed partial class MainWindow
                 : [];
             foreach (var (chat, isArchived) in found.Take(most))
                 row.Children.Add(Found(chat, isArchived));
-            title.Text = found.Count > most ? $"Чаты: {found.Count}, показаны первые {most}" : $"Чаты: {found.Count}";
+            title.Text = found.Count > most ? Tr($"Чаты: {found.Count}, показаны первые {most}") : Tr($"Чаты: {found.Count}");
             host.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         };
         return host;
@@ -574,7 +574,7 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
-            _status.Text = "Не удалось обновить список чатов.";
+            _status.Text = Tr("Не удалось обновить список чатов.");
         }
     }
 
@@ -665,12 +665,12 @@ public sealed partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        box.Items.Add(IconLabel("\uE8FD", "Таблица"));
-        box.Items.Add(IconLabel("\uE8A9", "Список"));
-        box.Items.Add(IconLabel("\uECA5", "Плитка"));
-        box.Items.Add(IconLabel("\uE80A", "Сетка"));
+        box.Items.Add(IconLabel("\uE8FD", Tr("Таблица")));
+        box.Items.Add(IconLabel("\uE8A9", Tr("Список")));
+        box.Items.Add(IconLabel("\uECA5", Tr("Плитка")));
+        box.Items.Add(IconLabel("\uE80A", Tr("Сетка")));
         box.SelectedIndex = (int)_viewMode;
-        AutomationProperties.SetName(box, "Вид");
+        AutomationProperties.SetName(box, Tr("Вид"));
         return box;
     }
 

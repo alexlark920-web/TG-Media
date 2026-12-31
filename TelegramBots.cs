@@ -15,10 +15,10 @@ internal sealed partial class TelegramService
             using var chat = JsonDocument.Parse(await SendTdlibAsync("searchPublicChat", MusicBots.BuildFind(bot), linked.Token));
             botId = MusicBots.ReadBotId(chat.RootElement);
             if (botId == 0)
-                throw new InvalidOperationException($"Бот @{bot} не найден в Telegram.");
+                throw new InvalidOperationException(Tr($"Бот @{bot} не найден в Telegram."));
             using var user = JsonDocument.Parse(await SendTdlibAsync("getUser", TdlibChatApi.BuildGetUser(botId), linked.Token));
             if (!MusicBots.IsInline(user.RootElement))
-                throw new InvalidOperationException($"Бот @{bot} не умеет искать из других программ.");
+                throw new InvalidOperationException(Tr($"Бот @{bot} не умеет искать из других программ."));
             _botIds[bot] = botId;
         }
 
@@ -74,7 +74,7 @@ internal sealed partial class TelegramService
         {
             using var sent = await GetMessageAsync(chatId, outcome.MessageId, linked.Token);
             if (IsError(sent.RootElement, out _))
-                return new BotDelivery("сообщение удалили из чата", 0);
+                return new BotDelivery(Tr("сообщение удалили из чата"), 0);
             if (MusicBots.IsTrack(sent.RootElement))
                 return new BotDelivery("", outcome.MessageId);
             if (sent.RootElement.TryGetProperty("content", out var content) && MusicBots.StubProblem(content) is { Length: > 0 } problem)
@@ -82,7 +82,7 @@ internal sealed partial class TelegramService
             waitingForBot();
             await Task.Delay(1000, linked.Token);
         }
-        return new BotDelivery("бот так и не прислал трек", outcome.MessageId);
+        return new BotDelivery(Tr("бот так и не прислал трек"), outcome.MessageId);
     }
 
     private async Task<JsonDocument> GetMessageAsync(long chatId, long messageId, CancellationToken ct) =>

@@ -349,7 +349,7 @@ internal static class PictureFiles
     {
         var isJpeg = Path.GetExtension(name).ToLowerInvariant() is ".jpg" or ".jpeg" or ".jfif";
         var plain = Path.GetFileNameWithoutExtension(name);
-        return $"{(string.IsNullOrWhiteSpace(plain) ? "Картинка" : plain)} (изменено){(isJpeg ? ".jpg" : ".png")}";
+        return Tr($"{(string.IsNullOrWhiteSpace(plain) ? Tr("Картинка") : plain)} (изменено){(isJpeg ? ".jpg" : ".png")}");
     }
 
     /// <summary>Limits of Telegram for a picture sent as a photo. Beyond them it can only go as a file.</summary>

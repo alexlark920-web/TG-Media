@@ -8,6 +8,10 @@ public partial class App : Application
 
     public App()
     {
+        // Before any text is made.
+        Texts.Use(new MainViewModel().ReadViewPreferences().Language);
+        // The menus and buttons that WinUI brings itself.
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = Texts.Culture.Name;
         InitializeComponent();
 #if DEBUG
         // Windows reports only "0xc000027b" for an exception in an event handler.

@@ -97,9 +97,9 @@ public sealed partial class MainWindow
         icon.Glyph = isMine ? "\uE73E" : "\uE710";
         icon.Foreground = ThemeBrush(isMine ? "AccentBrush" : "MutedBrush");
         button.Opacity = _myAudioBusy.Contains(item.FileId) ? 0.4 : 1; // Not disabled: the keyboard focus would run away.
-        var name = isMine ? "Убрать из моих аудиозаписей" : "Добавить в мои аудиозаписи";
+        var name = isMine ? Tr("Убрать из моих аудиозаписей") : Tr("Добавить в мои аудиозаписи");
         AutomationProperties.SetName(button, name);
-        ToolTipService.SetToolTip(button, isMine ? name : $"{name}: трек появится в вашем профиле Telegram");
+        ToolTipService.SetToolTip(button, isMine ? name : Tr($"{name}: трек появится в вашем профиле Telegram"));
     }
 
     private void UpdateMyAudioButtons()
@@ -121,7 +121,7 @@ public sealed partial class MainWindow
             await LoadMyAudioAsync(); // Without the list a track that is already there would be added again.
             if (_myTracks is null)
             {
-                _status.Text = "Не удалось загрузить мои аудиозаписи.";
+                _status.Text = Tr("Не удалось загрузить мои аудиозаписи.");
                 return;
             }
             var mine = _myAudio.Find(item.FileId, SongOf(item));
@@ -141,11 +141,11 @@ public sealed partial class MainWindow
                 _myAudio.Add(item.FileId, SongOf(item));
                 _myTracks.Insert(0, item with { ChatId = 0, ChatTitle = TelegramService.MyAudioTitle, MessageId = item.FileId });
             }
-            _status.Text = mine != 0 ? "Убрано из моих аудиозаписей" : "Добавлено в мои аудиозаписи";
+            _status.Text = mine != 0 ? Tr("Убрано из моих аудиозаписей") : Tr("Добавлено в мои аудиозаписи");
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
-            _status.Text = "Telegram не ответил. Попробуйте ещё раз.";
+            _status.Text = Tr("Telegram не ответил. Попробуйте ещё раз.");
         }
         finally
         {
@@ -163,13 +163,13 @@ public sealed partial class MainWindow
         panel.Children.Add(new TextBlock { Text = TelegramService.MyAudioTitle, FontSize = 20, FontWeight = FontWeights.SemiBold });
         var note = new TextBlock
         {
-            Text = "Музыка из вашего профиля Telegram. Кто её видит, решают настройки приватности в самом Telegram. Чтобы добавить трек, нажмите «+» рядом с ним в плейлисте или в плеере.",
+            Text = Tr("Музыка из вашего профиля Telegram. Кто её видит, решают настройки приватности в самом Telegram. Чтобы добавить трек, нажмите «+» рядом с ним в плейлисте или в плеере."),
             FontSize = 13,
             Foreground = ThemeBrush("MutedBrush"),
             TextWrapping = TextWrapping.Wrap
         };
         panel.Children.Add(note);
-        var state = new TextBlock { Text = "Загружаем…", FontSize = 13, Foreground = ThemeBrush("MutedBrush") };
+        var state = new TextBlock { Text = Tr("Загружаем…"), FontSize = 13, Foreground = ThemeBrush("MutedBrush") };
         panel.Children.Add(state);
         var card = Card();
         card.Child = panel;
@@ -180,17 +180,17 @@ public sealed partial class MainWindow
             return;
         if (_myTracks is null)
         {
-            state.Text = "Не удалось загрузить аудиозаписи. Проверьте связь и откройте раздел ещё раз.";
+            state.Text = Tr("Не удалось загрузить аудиозаписи. Проверьте связь и откройте раздел ещё раз.");
             return;
         }
         if (_myTracks.Count == 0)
         {
-            state.Text = "Здесь пока пусто.";
+            state.Text = Tr("Здесь пока пусто.");
             return;
         }
 
         var tracks = _myTracks.ToList(); // A track taken away stays in sight, so that it can be put back.
-        state.Text = $"Треков: {tracks.Count} · {ChatModes.TotalTime(tracks.Sum(t => (long)t.DurationSeconds))}";
+        state.Text = Tr($"Треков: {tracks.Count} · {ChatModes.TotalTime(tracks.Sum(t => (long)t.DurationSeconds))}");
         var titles = new List<(TelegramMediaItem Item, TextBlock Title)>();
 
         Button Pill(string glyph, string label, Action action)
@@ -209,7 +209,7 @@ public sealed partial class MainWindow
                 PlayFrom(tracks, index, MyAudioSource, null);
         }
 
-        var listen = Pill("\uE768", "Слушать", () =>
+        var listen = Pill("\uE768", Tr("Слушать"), () =>
         {
             _queue.SetShuffle(false);
             PlayFrom(tracks, 0, MyAudioSource, null);
@@ -222,7 +222,7 @@ public sealed partial class MainWindow
             Children =
             {
                 listen,
-                Pill("\uE8B1", "Перемешать", () =>
+                Pill("\uE8B1", Tr("Перемешать"), () =>
                 {
                     _queue.SetShuffle(true);
                     PlayFrom(tracks, Random.Shared.Next(tracks.Count), MyAudioSource, null);
@@ -232,7 +232,7 @@ public sealed partial class MainWindow
 
         var rows = new StackPanel { Spacing = 2 };
         panel.Children.Add(rows);
-        var more = Pill("\uE70D", "Показать ещё", () => { });
+        var more = Pill("\uE70D", Tr("Показать ещё"), () => { });
         more.Click += (_, _) => ShowNext();
         panel.Children.Add(more);
 

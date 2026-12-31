@@ -37,7 +37,7 @@ internal sealed class Transfer
     public TransferKind Kind { get; }
     public string Title { get; }
     public TransferState State { get; private set; }
-    public string Text { get; private set; } = "Ждёт своей очереди";
+    public string Text { get; private set; } = Tr("Ждёт своей очереди");
 
     /// <summary>From 0 to 1, or null when it is not known.</summary>
     public double? Fraction { get; private set; }
@@ -53,7 +53,7 @@ internal sealed class Transfer
     {
         if (!IsActive || IsCancelling)
             return;
-        Text = "Отменяем…";
+        Text = Tr("Отменяем…");
         _cancel.Cancel();
         _changed(this);
     }
@@ -75,7 +75,7 @@ internal sealed class Transfer
         {
             await before.WaitAsync(_cancel.Token);
             State = TransferState.Running;
-            Report("Начинаем…");
+            Report(Tr("Начинаем…"));
             var result = await work(this, _cancel.Token);
             Text = result.Text;
             Folder = result.Folder;
@@ -85,14 +85,14 @@ internal sealed class Transfer
         }
         catch (OperationCanceledException)
         {
-            Text = "Отменено.";
+            Text = Tr("Отменено.");
             state = TransferState.Cancelled;
         }
         catch (Exception ex)
         {
             Text = ex is InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException
-                ? $"Не получилось: {ex.Message}"
-                : "Не получилось.";
+                ? Tr($"Не получилось: {ex.Message}")
+                : Tr("Не получилось.");
             state = TransferState.Problem;
         }
         State = state;

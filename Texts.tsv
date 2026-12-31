@@ -1,0 +1,706 @@
+Связь прервалась.	The connection was lost.	Зв’язок перервався.
+Файл обновления повреждён. Попробуйте ещё раз.	The update file is damaged. Try again.	Файл оновлення пошкоджено. Спробуйте ще раз.
+Оформление	Appearance	Оформлення
+Как в системе	As in Windows	Як у системі
+Режим: как в системе	Mode: as in Windows	Режим: як у системі
+Светлый	Light	Світлий
+Режим: светлый	Mode: light	Режим: світлий
+Тёмный	Dark	Темний
+Режим: тёмный	Mode: dark	Режим: темний
+Режим включён, но не сохранён: после перезапуска вернётся прежний.	The mode is on but was not saved: the previous one returns after a restart.	Режим увімкнено, але не збережено: після перезапуску повернеться попередній.
+Цветовая тема: {0}	Color theme: {0}	Колірна тема: {0}
+Найти	Find	Знайти
+Никогда	Never	Ніколи
+Каждый день	Every day	Щодня
+Раз в 3 дня	Every 3 days	Раз на 3 дні
+Раз в {0} дней	Every {0} days	Раз на {0} днів
+{0} сек	{0} sec	{0} с
+{0} мин	{0} min	{0} хв
+{0} ч {1} мин	{0} h {1} min	{0} год {1} хв
+Проверяем, что можно отправить…	Checking what can be sent…	Перевіряємо, що можна надіслати…
+Не удалось проверить, можно ли отправить файлы.	Could not check whether the files can be sent.	Не вдалося перевірити, чи можна надіслати файли.
+Чат запрещает пересылать эти файлы.	This chat does not allow forwarding these files.	Чат забороняє пересилати ці файли.
+«{0}», топик «{1}»	“{0}”, topic “{1}”	«{0}», тема «{1}»
+Отправка	Sending	Надсилання
+ в {0}	 to {0}	 до {0}
+Отправляем: {0} из {1}	Sending: {0} of {1}	Надсилаємо: {0} з {1}
+Отправка отменена. Уже отправлено: {0} из {1}.	Sending canceled. Already sent: {0} of {1}.	Надсилання скасовано. Уже надіслано: {0} з {1}.
+Отправлено файлов: {0} в {1}.	Files sent: {0}, to {1}.	Надіслано файлів: {0}, куди: {1}.
+{0} Не отправлено: {1}{2}.	{0} Not sent: {1}{2}.	{0} Не надіслано: {1}{2}.
+Кому: имя чата, канала или человека	To: name of a chat, channel or person	Кому: назва чату, каналу або ім’я людини
+Кому отправить	Send to	Кому надіслати
+Никого не нашлось. Каналы, где вы не можете публиковать, не показываются.	Nothing found. Channels where you cannot post are not shown.	Нікого не знайдено. Канали, де ви не можете публікувати, не показано.
+Топик	Topic	Тема
+Показать, откуда переслано	Show where it was forwarded from	Показати, звідки переслано
+Не отправятся, чат запрещает пересылку: {0}.	Will not be sent, the chat does not allow forwarding: {0}.	Не буде надіслано, чат забороняє пересилання: {0}.
+Выберите, кому отправить.	Choose where to send.	Виберіть, кому надіслати.
+Куда: «{0}».	To: “{0}”.	Куди: «{0}».
+ Это видите только вы.	 Only you can see this.	 Це бачите лише ви.
+ Файлы с подписями увидят все, кто есть в этом чате.	 Everyone in this chat will see the files and their captions.	 Файли з підписами побачать усі, хто є в цьому чаті.
+Загружаем топики…	Loading topics…	Завантажуємо теми…
+Выберите топик	Choose a topic	Виберіть тему
+Не удалось загрузить топики	Could not load the topics	Не вдалося завантажити теми
+Отправить «{0}»	Send “{0}”	Надіслати «{0}»
+Отправить файлы ({0})	Send files ({0})	Надіслати файли ({0})
+Отправить	Send	Надіслати
+Как в Windows	As in Windows	Як у Windows
+Графит	Graphite	Графіт
+Лаванда	Lavender	Лаванда
+Мята	Mint	М’ята
+Закат	Sunset	Захід сонця
+Роза	Rose	Троянда
+Опрос: {0}{1}	Poll: {0}{1}	Опитування: {0}{1}
+Стикер {0}	Sticker {0}	Стікер {0}
+Место: 	Location: 	Місце: 
+Место на карте	Location on the map	Місце на мапі
+Контакт: {0} {1}	Contact: {0} {1}	Контакт: {0} {1}
+Это сообщение можно посмотреть только в Telegram.	This message can only be viewed in Telegram.	Це повідомлення можна переглянути лише в Telegram.
+буфер обмена занят другой программой, повторите.	another program is using the clipboard, try again.	буфер обміну зайнятий іншою програмою, повторіть.
+Windows не приняла файлы в буфер обмена.	Windows could not copy the files to the clipboard.	Windows не прийняла файли до буфера обміну.
+Файлы	Files	Файли
+Выбрать	Select	Вибрати
+TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media — файли з Telegram
+Подключаемся к Telegram…	Connecting to Telegram…	Підключаємося до Telegram…
+Не удалось прочитать сохранённые ключи приложения. Введите их заново в настройках.	Could not read the saved app keys. Enter them again in the settings.	Не вдалося прочитати збережені ключі застосунку. Введіть їх знову в налаштуваннях.
+Обзор	Overview	Огляд
+Поиск	Search	Пошук
+Избранное	Saved Messages	Збережене
+Радио	Radio	Радіо
+Архив	Archive	Архів
+Найти папку или чат	Find a folder or chat	Знайти папку або чат
+Создать канал	Create a channel	Створити канал
+Создать закрытый канал: плейлист, галерею, папку с файлами или ленту	Create a private channel: a playlist, a gallery, a folder of files or a feed	Створити закритий канал: плейлист, галерею, папку з файлами або стрічку
+Настройки	Settings	Налаштування
+Не подключено	Not connected	Не підключено
+Чаты появятся после входа в Telegram	Chats appear after you sign in to Telegram	Чати з’являться після входу в Telegram
+ПАПКИ TELEGRAM	TELEGRAM FOLDERS	ПАПКИ TELEGRAM
+КАНАЛЫ ({0})	CHANNELS ({0})	КАНАЛИ ({0})
+ГРУППЫ И ФОРУМЫ ({0})	GROUPS AND FORUMS ({0})	ГРУПИ ТА ФОРУМИ ({0})
+ЛИЧНЫЕ ЧАТЫ И БОТЫ ({0})	PRIVATE CHATS AND BOTS ({0})	ПРИВАТНІ ЧАТИ ТА БОТИ ({0})
+АРХИВ ({0})	ARCHIVE ({0})	АРХІВ ({0})
+Ничего не найдено	Nothing found	Нічого не знайдено
+Доступно без интернета	Available offline	Доступно без інтернету
+Раскрыть или свернуть «{0}»	Expand or collapse “{0}”	Розгорнути або згорнути «{0}»
+Файлы из ваших чатов Telegram	Files from your Telegram chats	Файли з ваших чатів Telegram
+Фото, видео, музыка и документы из каналов, групп и личных чатов. Смотрите, ищите, сохраняйте на компьютер и отправляйте в другие чаты.	Photos, videos, music and documents from channels, groups and private chats. View, search, save to the computer and send to other chats.	Фото, відео, музика й документи з каналів, груп і приватних чатів. Переглядайте, шукайте, зберігайте на комп’ютер і надсилайте в інші чати.
+Настройки подключения	Connection settings	Налаштування підключення
+Войти в Telegram	Sign in to Telegram	Увійти в Telegram
+Найти чат или файл. Файлы ищутся по Enter	Find a chat or a file. Press Enter to search for files	Знайти чат або файл. Щоб шукати файли, натисніть Enter
+Найти файл в этом чате: имя или подпись, затем Enter	Find a file in this chat: name or caption, then Enter	Знайти файл у цьому чаті: назва або підпис, потім Enter
+Найти файл в этом топике: имя или подпись, затем Enter	Find a file in this topic: name or caption, then Enter	Знайти файл у цій темі: назва або підпис, потім Enter
+Все файлы	All files	Усі файли
+Документы	Documents	Документи
+Фото и видео	Photos and videos	Фото й відео
+Аудио	Audio	Аудіо
+Сначала новые	Newest first	Спочатку нові
+Сначала старые	Oldest first	Спочатку старі
+Имя (А → Я)	Name (A → Z)	Назва (А → Я)
+Имя (Я → А)	Name (Z → A)	Назва (Я → А)
+Сначала большие	Largest first	Спочатку великі
+Сначала маленькие	Smallest first	Спочатку малі
+По типу	By type	За типом
+Отправить файлы в этот чат	Send files to this chat	Надіслати файли в цей чат
+Отправить файлы в этот чат… (Ctrl+V или перетащите их в список)	Send files to this chat… (Ctrl+V or drop them on the list)	Надіслати файли в цей чат… (Ctrl+V або перетягніть їх у список)
+Загрузить ещё	Load more	Завантажити ще
+Сохранить в папку…	Save to a folder…	Зберегти в папку…
+Отправить в чат…	Send to a chat…	Надіслати в чат…
+Отправить…	Send…	Надіслати…
+Сохранить…	Save…	Зберегти…
+Выбрано: {0} · {1}	Selected: {0} · {1}	Вибрано: {0} · {1}
+Ничего не найдено.	Nothing found.	Нічого не знайдено.
+Здесь пока нет сообщений.	No messages here yet.	Тут поки що немає повідомлень.
+Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter.	Chats appear as you type a name, files from all chats after you press Enter.	Чати з’являться одразу, щойно почнете вводити назву, а файли з усіх чатів після Enter.
+Файлов не найдено.	No files found.	Файлів не знайдено.
+Здесь нет фото и видео.	No photos or videos here.	Тут немає фото й відео.
+Нет связи с Telegram.	No connection to Telegram.	Немає зв’язку з Telegram.
+Здесь нет музыки.	No music here.	Тут немає музики.
+Таких файлов здесь нет.	No such files here.	Таких файлів тут немає.
+Здесь пока нет файлов.	No files here yet.	Тут поки що немає файлів.
+Выбрать все загруженные файлы (Ctrl+A)	Select all loaded files (Ctrl+A)	Вибрати всі файли у списку (Ctrl+A)
+Выбрать все загруженные файлы	Select all loaded files	Вибрати всі файли у списку
+Имя файла / Чат	File name / Chat	Назва файлу / Чат
+Имя файла	File name	Назва файлу
+Тип	Type	Тип
+Размер	Size	Розмір
+Дата	Date	Дата
+Файл уже скачан	Already downloaded	Файл уже завантажено
+Чат: {0}	Chat: {0}	Чат: {0}
+\nЧат: {0}	\nChat: {0}	\nЧат: {0}
+Скачано, можно слушать без интернета	Downloaded, plays without the internet	Завантажено, можна слухати без інтернету
+Нет связи, показано скачанное · 	No connection, showing downloaded files · 	Немає зв’язку, показано завантажене · 
+Постов: {0}{1}	Posts: {0}{1}	Дописів: {0}{1}
+ · есть ещё	 · there are more	 · є ще
+Треков: {0} · {1}{2}	Tracks: {0} · {1}{2}	Треків: {0} · {1}{2}
+Среди загруженного ничего нет, дальше могут быть. Нажмите «Загрузить ещё».	Nothing among the loaded files, there may be some further on. Click “Load more”.	Серед показаних файлів нічого немає, далі можуть бути. Натисніть «Завантажити ще».
+Отсортированы только загруженные файлы: {0}. Есть и другие.	Only the loaded files are sorted: {0}. There are more.	Відсортовано лише файли у списку: {0}. Є й інші.
+Файлов: {0}{1}	Files: {0}{1}	Файлів: {0}{1}
+Остановить	Stop	Зупинити
+Загрузить весь чат	Load the whole chat	Показати весь чат
+Нет связи с Telegram. Без неё открываются только скачанные чаты.	No connection to Telegram. Only downloaded chats open without it.	Немає зв’язку з Telegram. Без нього відкриваються лише завантажені чати.
+Ищем по всем чатам…	Searching all chats…	Шукаємо в усіх чатах…
+Загружаем файлы…	Loading files…	Завантажуємо файли…
+Возвращаемся к месту, где вы были, файлов: 	Returning to where you were, files: 	Повертаємося до місця, де ви були, файлів: 
+Собираем плейлист, треков: 	Building the playlist, tracks: 	Збираємо плейлист, треків: 
+Для сортировки загружаем весь чат, файлов: 	Loading the whole chat to sort it, files: 	Для сортування завантажуємо весь чат, файлів: 
+, дошли до {0}…	, reached {0}…	, дійшли до {0}…
+{0} Загружено файлов: {1}.	{0} Files loaded: {1}.	{0} Файлів у списку: {1}.
+Загружаем ленту…	Loading the feed…	Завантажуємо стрічку…
+Нет связи с Telegram. Скачанные файлы видны в других режимах.	No connection to Telegram. Downloaded files are shown in the other modes.	Немає зв’язку з Telegram. Завантажені файли видно в інших режимах.
+Найти в ленте: слово из текста, затем Enter	Find in the feed: a word from the text, then Enter	Знайти у стрічці: слово з тексту, потім Enter
+Слушать	Play	Слухати
+Перемешать	Shuffle	Перемішати
+Режим: {0}	Mode: {0}	Режим: {0}
+Сделать первым	Make first	Зробити першим
+Сдвинуть влево	Move left	Пересунути ліворуч
+Сдвинуть вправо	Move right	Пересунути праворуч
+Изображение	Image	Зображення
+Видео	Video	Відео
+Видеокружок	Video message	Відеоповідомлення
+Голосовое	Voice message	Голосове
+Анимация	Animation	Анімація
+Открытие «{0}»	Opening “{0}”	Відкриття «{0}»
+Файл «{0}» открыт.	“{0}” is open.	Файл «{0}» відкрито.
+Windows не смогла открыть этот тип файла.	Windows could not open this type of file.	Windows не змогла відкрити цей тип файлу.
+Файл	File	Файл
+Windows не смогла открыть окно сохранения.	Windows could not open the save window.	Windows не змогла відкрити вікно збереження.
+Сохранение «{0}»	Saving “{0}”	Збереження «{0}»
+Сохранено: {0}	Saved: {0}	Збережено: {0}
+Показ в Проводнике «{0}»	Showing “{0}” in File Explorer	Показ у Провіднику «{0}»
+Файл «{0}» показан в Проводнике.	“{0}” is shown in File Explorer.	Файл «{0}» показано у Провіднику.
+Аккаунт Telegram	Telegram account	Обліковий запис Telegram
+Ключи приложения уже сохранены. Заполняйте поля, только если хотите их заменить.	The app keys are saved. Fill in the fields only to replace them.	Ключі застосунку вже збережено. Заповнюйте поля, лише якщо хочете їх замінити.
+Нужны ключи приложения: api_id и api_hash. Их выдаёт my.telegram.org, раздел API development tools. На этом компьютере они хранятся зашифрованными.	App keys are needed: api_id and api_hash. Get them at my.telegram.org, section API development tools. They are stored encrypted on this computer.	Потрібні ключі застосунку: api_id і api_hash. Їх видає my.telegram.org, розділ API development tools. На цьому комп’ютері вони зберігаються зашифрованими.
+Число	Number	Число
+Секретный ключ	Secret key	Секретний ключ
+Подключиться заново	Reconnect	Підключитися знову
+Вы вошли в аккаунт.	You are signed in.	Ви увійшли в обліковий запис.
+Ключи приложения	App keys	Ключі застосунку
+Скачанные файлы	Downloaded files	Завантажені файли
+Всё, что вы открывали или перетаскивали, хранится на этом компьютере, чтобы не скачивать заново. Если удалить эти копии, в Telegram ничего не пропадёт.	Everything you open or drag is kept on this computer so that it is not downloaded again. Deleting these copies removes nothing from Telegram.	Усе, що ви відкривали або перетягували, зберігається на цьому комп’ютері, щоб не завантажувати знову. Якщо видалити ці копії, у Telegram нічого не зникне.
+Удалить скачанные файлы…	Delete downloaded files…	Видалити завантажені файли…
+Удалить скачанные файлы?	Delete downloaded files?	Видалити завантажені файли?
+Копии исчезнут с этого компьютера, кроме скачанных в последнюю минуту и тех, что вы скачали для доступа без интернета. В Telegram все файлы останутся, вход тоже.	The copies are removed from this computer, except those downloaded in the last minute and those you keep for offline use. All files stay in Telegram, and you stay signed in.	Копії зникнуть із цього комп’ютера, крім завантажених за останню хвилину й тих, що ви завантажили для доступу без інтернету. У Telegram усі файли залишаться, вхід теж.
+Удалить	Delete	Видалити
+Отмена	Cancel	Скасувати
+Размер появится после входа в Telegram.	The size appears after you sign in to Telegram.	Розмір з’явиться після входу в Telegram.
+Обновления	Updates	Оновлення
+Данные на этом компьютере	Data on this computer	Дані на цьому комп’ютері
+Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся.	Signs you out on this computer and deletes the app keys and downloaded files. Chats and files in Telegram stay.	Видаляє вхід в обліковий запис, ключі застосунку й завантажені файли. Чати й файли в Telegram залишаться.
+Удалить все данные…	Delete all data…	Видалити всі дані…
+Удалить все данные с этого компьютера?	Delete all data from this computer?	Видалити всі дані з цього комп’ютера?
+Вход в аккаунт, ключи приложения и скачанные файлы будут удалены. Чтобы пользоваться приложением, придётся войти заново. Этот сеанс останется в списке устройств Telegram. Чтобы завершить и его, сначала выйдите из аккаунта.	The sign-in data, app keys and downloaded files will be deleted. To use the app you will have to sign in again. This session stays in Telegram’s list of devices. To end it too, log out first.	Вхід в обліковий запис, ключі застосунку й завантажені файли буде видалено. Щоб користуватися застосунком, доведеться увійти знову. Цей сеанс залишиться у списку пристроїв Telegram. Щоб завершити і його, спочатку вийдіть з облікового запису.
+Данные удалены с этого компьютера.	The data has been deleted from this computer.	Дані видалено з цього комп’ютера.
+Не удалось удалить данные.	Could not delete the data.	Не вдалося видалити дані.
+Сначала войдите в Telegram.	Sign in to Telegram first.	Спочатку увійдіть у Telegram.
+Удаляем скачанные файлы…	Deleting downloaded files…	Видаляємо завантажені файли…
+Считаем размер…	Calculating the size…	Рахуємо розмір…
+Занято на диске: {0} · Файлов: {1}	Used on disk: {0} · Files: {1}	Зайнято на диску: {0} · Файлів: {1}
+Доступно без интернета: {0}. Очистка это не удаляет: 	Available offline: {0}. Not removed by cleanup: 	Доступно без інтернету: {0}. Очищення цього не видаляє: 
+• {0}: {1} · файлов: {2}	• {0}: {1} · files: {2}	• {0}: {1} · файлів: {2}
+Не удалось посчитать или удалить скачанные файлы.	Could not check or delete the downloaded files.	Не вдалося порахувати або видалити завантажені файли.
+Введите корректный числовой api_id и api_hash.	Enter a valid numeric api_id and api_hash.	Введіть правильний числовий api_id та api_hash.
+Не удалось прочитать или сохранить ключи приложения.	Could not read or save the app keys.	Не вдалося прочитати або зберегти ключі застосунку.
+Сначала укажите api_id и api_hash.	Enter api_id and api_hash first.	Спочатку вкажіть api_id та api_hash.
+Не удалось запустить модуль Telegram (tdjson.dll)	Could not start the Telegram module (tdjson.dll)	Не вдалося запустити модуль Telegram (tdjson.dll)
+Подключено! Загружено чатов: {0}, папок: {1}.	Connected. Chats loaded: {0}, folders: {1}.	Підключено! Завантажено чатів: {0}, папок: {1}.
+Telegram запросил регистрацию нового аккаунта. Зарегистрируйте аккаунт в официальном клиенте Telegram и повторите вход.	Telegram asks to register a new account. Register it in the official Telegram app, then sign in again.	Telegram запросив реєстрацію нового облікового запису. Зареєструйте його в офіційному застосунку Telegram і повторіть вхід.
+Вернуться к входу	Back to sign-in	Повернутися до входу
+Номер телефона с кодом страны	Phone number with the country code	Номер телефону з кодом країни
++<код страны>…	+<country code>…	+<код країни>…
+Код подтверждения Telegram	Telegram confirmation code	Код підтвердження Telegram
+Пароль двухэтапной проверки (2FA)	Two-step verification password (2FA)	Пароль двоетапної перевірки (2FA)
+Пароль двухэтапной проверки (подсказка: {0})	Two-step verification password (hint: {0})	Пароль двоетапної перевірки (підказка: {0})
+Адрес электронной почты	Email address	Адреса електронної пошти
+Код из письма	Code from the email	Код із листа
+Продолжить	Continue	Продовжити
+Не удалось отправить данные в Telegram.	Could not send the data to Telegram.	Не вдалося надіслати дані в Telegram.
+Войти по QR-коду	Sign in with a QR code	Увійти за QR-кодом
+Назад к вводу номера	Back to the phone number	Назад до введення номера
+Переключаемся на вход по номеру телефона…	Switching to sign-in by phone number…	Переходимо до входу за номером телефону…
+Ожидание подтверждения со смартфона… (код обновлён в {0})	Waiting for confirmation on the phone… (code updated at {0})	Очікуємо підтвердження зі смартфона… (код оновлено о {0})
+1. Откройте Telegram на смартфоне.\n2. Перейдите в Настройки → Устройства → Подключить устройство.\n3. Наведите камеру на QR-код выше (если включён 2FA-пароль, приложение запросит его на следующем шаге).	1. Open Telegram on your phone.\n2. Go to Settings → Devices → Link Desktop Device.\n3. Point the camera at the QR code above (if a 2FA password is on, the app asks for it in the next step).	1. Відкрийте Telegram на смартфоні.\n2. Перейдіть у Налаштування → Пристрої → Під’єднати пристрій.\n3. Наведіть камеру на QR-код вище (якщо ввімкнено 2FA-пароль, застосунок запитає його на наступному кроці).
+Скопировать ссылку входа	Copy the sign-in link	Скопіювати посилання для входу
+Ссылка tg://login скопирована в буфер обмена.	The tg://login link is copied to the clipboard.	Посилання tg://login скопійовано до буфера обміну.
+Отменить QR и войти по номеру	Cancel the QR code and use the phone number	Скасувати QR і увійти за номером
+Не удалось отрисовать QR-код. Попробуйте вход по номеру телефона.	Could not draw the QR code. Try signing in by phone number.	Не вдалося намалювати QR-код. Спробуйте вхід за номером телефону.
+Б	B	Б
+КБ	KB	КБ
+МБ	MB	МБ
+ГБ	GB	ГБ
+ТБ	TB	ТБ
+Не удалось воспроизвести. Попробуйте открыть файл в программе Windows.	Could not play this. Try opening the file in a Windows app.	Не вдалося відтворити. Спробуйте відкрити файл у програмі Windows.
+Скачан · {0}	Downloaded · {0}	Завантажено · {0}
+{0} · {1} из {2}	{0} · {1} of {2}	{0} · {1} з {2}
+Плейлист ({0})	Playlist ({0})	Плейлист ({0})
+Свернуть в мини-плеер	Shrink to the mini player	Згорнути в мініплеєр
+Закрыть (Esc)	Close (Esc)	Закрити (Esc)
+Перемеш. вкл	Shuffle: on	Переміш. увімк.
+Повтор: 1	Repeat: one	Повтор: 1
+Повтор: все	Repeat: all	Повтор: усі
+Повтор: выкл	Repeat: off	Повтор: вимк.
+Плейлист · {0} / {1}	Playlist · {0} / {1}	Плейлист · {0} / {1}
+Свойства файла	File properties	Властивості файлу
+Неизвестен	Unknown	Невідомо
+Чат	Chat	Чат
+Разрешение	Resolution	Роздільна здатність
+Длительность	Length	Тривалість
+Трек	Track	Трек
+Подпись	Caption	Підпис
+Предыдущий	Previous	Попередній
+Следующий	Next	Наступний
+Сохранить как…	Save as…	Зберегти як…
+Открыть в Windows	Open in Windows	Відкрити у Windows
+Загружаем…	Loading…	Завантажуємо…
+Загружено {0} из {1} ({2}%)	Loaded {0} of {1} ({2}%)	Завантажено {0} з {1} ({2}%)
+Не удалось запустить потоковое воспроизведение. Нажмите «Открыть в Windows».	Could not start streaming. Click “Open in Windows”.	Не вдалося запустити потокове відтворення. Натисніть «Відкрити у Windows».
+Звук	Zvuk	Звук
+VK Музыка	VK Music	VK Музика
+Яндекс Музыка	Yandex Music	Яндекс Музика
+у бота нет платной подписки на этот сервис	the bot has no paid subscription to this service	у бота немає платної підписки на цей сервіс
+сервис не ответил боту вовремя	the service did not answer the bot in time	сервіс не відповів боту вчасно
+бот не назвал причину	the bot gave no reason	бот не назвав причину
+бот пишет: {0}	the bot says: {0}	бот пише: {0}
+Бот не ответил вовремя. Попробуйте ещё раз.	The bot did not answer in time. Try again.	Бот не відповів вчасно. Спробуйте ще раз.
+Бот не принял запрос. Попробуйте позже.	The bot did not accept the request. Try again later.	Бот не прийняв запит. Спробуйте пізніше.
+Название «{0}…» слишком длинное: в Telegram не больше {1} знаков.	The name “{0}…” is too long: Telegram allows up to {1} characters.	Назва «{0}…» задовга: у Telegram не більше ніж {1} знаків.
+За один раз можно создать не больше {0} каналов, а в списке {1}.	You can create up to {0} channels at a time, the list has {1}.	За один раз можна створити не більше ніж {0} каналів, а у списку {1}.
+{0} ч	{0} h	{0} год
+Telegram просит подождать {0}, прежде чем создавать каналы.	Telegram asks to wait {0} before creating channels.	Telegram просить зачекати {0}, перш ніж створювати канали.
+У вас уже предельное число каналов и групп. Telegram разрешит создать новый, когда вы выйдете из лишних.	You already have the maximum number of channels and groups. Telegram will allow a new one when you leave some.	У вас уже гранична кількість каналів і груп. Telegram дозволить створити новий, коли ви вийдете із зайвих.
+Telegram ограничил создание каналов для этого аккаунта.	Telegram has restricted creating channels for this account.	Telegram обмежив створення каналів для цього облікового запису.
+Telegram не создал канал. Попробуйте позже.	Telegram did not create the channel. Try again later.	Telegram не створив канал. Спробуйте пізніше.
+{0} из {1}	{0} of {1}	{0} з {1}
+Открыть в программе Windows	Open in a Windows app	Відкрити у програмі Windows
+Предыдущее (←)	Previous (←)	Попереднє (←)
+Следующее (→)	Next (→)	Наступне (→)
+По размеру окна или 100% (0)	Fit to window or 100% (0)	За розміром вікна або 100% (0)
+Отдалить (−)	Zoom out (−)	Зменшити (−)
+Приблизить (+)	Zoom in (+)	Збільшити (+)
+Повернуть (R)	Rotate (R)	Повернути (R)
+Изменить	Edit	Редагувати
+Не удалось показать картинку. Попробуйте открыть её в программе Windows.	Could not show the picture. Try opening it in a Windows app.	Не вдалося показати картинку. Спробуйте відкрити її у програмі Windows.
+Картинка слишком большая для редактора.	The picture is too large for the editor.	Картинка завелика для редактора.
+Отменить (Ctrl+Z)	Undo (Ctrl+Z)	Скасувати (Ctrl+Z)
+Вернуть (Ctrl+Y)	Redo (Ctrl+Y)	Повторити (Ctrl+Y)
+Обрезка	Crop	Обрізання
+Рисование	Draw	Малювання
+Повернуть влево	Rotate left	Повернути ліворуч
+Повернуть вправо (R)	Rotate right (R)	Повернути праворуч (R)
+Отразить	Flip	Віддзеркалити
+Рамка: {0}	Frame: {0}	Рамка: {0}
+Свободно	Free	Вільно
+Как у фото	Original	Як у фото
+Кисть	Brush	Пензель
+Маркер	Marker	Маркер
+Стрелка	Arrow	Стрілка
+Красный	Red	Червоний
+Оранжевый	Orange	Помаранчевий
+Жёлтый	Yellow	Жовтий
+Зелёный	Green	Зелений
+Синий	Blue	Синій
+Фиолетовый	Purple	Фіолетовий
+Белый	White	Білий
+Чёрный	Black	Чорний
+Толщина	Thickness	Товщина
+Не сохранять изменения?	Discard the changes?	Не зберігати зміни?
+Картинка в чате останется прежней, а правки пропадут.	The picture in the chat stays as it was, your edits will be lost.	Картинка в чаті залишиться такою, як була, а правки зникнуть.
+Не сохранять	Discard	Не зберігати
+Не удалось сохранить картинку.	Could not save the picture.	Не вдалося зберегти картинку.
+Готовим картинку…	Preparing the picture…	Готуємо картинку…
+Отправляется в {0}. Ход виден в списке передач.	Sending to {0}. The progress is in the list of transfers.	Надсилається до {0}. Хід видно у списку передач.
+Не удалось подготовить картинку.	Could not prepare the picture.	Не вдалося підготувати картинку.
+{0} (изменено){1}	{0} (edited){1}	{0} (змінено){1}
+Картинка	Picture	Картинка
+Предыдущий трек	Previous track	Попередній трек
+Пауза	Pause	Пауза
+Следующий трек	Next track	Наступний трек
+Повтор	Repeat	Повтор
+Место в треке	Position in the track	Місце у треку
+Скорость	Speed	Швидкість
+Громкость	Volume	Гучність
+Развернуть плеер	Open the full player	Розгорнути плеєр
+Остановить и закрыть	Stop and close	Зупинити й закрити
+Играть	Play	Відтворити
+Перемешивание включено	Shuffle is on	Перемішування ввімкнено
+Повтор одного трека	Repeat one track	Повтор одного треку
+Повтор всего списка	Repeat the whole list	Повтор усього списку
+Повтор выключен	Repeat is off	Повтор вимкнено
+{0} раздел «{1}»	{0} the section “{1}”	{0} розділ «{1}»
+Развернуть	Expand	Розгорнути
+Свернуть	Collapse	Згорнути
+Скрыть «Архив»	Hide “Archive”	Приховати «Архів»
+Вернуть можно в настройках	You can bring it back in the settings	Повернути можна в налаштуваннях
+«Архив» скрыт. Вернуть его можно в настройках.	“Archive” is hidden. You can bring it back in the settings.	«Архів» приховано. Повернути його можна в налаштуваннях.
+Боковая панель	Sidebar	Бічна панель
+Показывать «Архив»	Show “Archive”	Показувати «Архів»
+Да	Yes	Так
+Нет	No	Ні
+Поиск находит чаты из архива, даже когда он скрыт. Если архив пуст, пункта в списке нет.	Search finds archived chats even when the archive is hidden. If the archive is empty, the item is not in the list.	Пошук знаходить чати з архіву, навіть коли його приховано. Якщо архів порожній, пункту у списку немає.
+Не удалось загрузить нативную библиотеку TDLib (tdjson.dll) или её зависимости Visual C++ Runtime в папке приложения.	Could not load the TDLib library (tdjson.dll) or the Visual C++ Runtime files it needs from the app folder.	Не вдалося завантажити бібліотеку TDLib (tdjson.dll) або її залежності Visual C++ Runtime у папці застосунку.
+TDLib не смогла создать экземпляр клиента.	TDLib could not create a client.	TDLib не змогла створити екземпляр клієнта.
+нет права отправлять файлы в этот чат	you are not allowed to send files to this chat	немає права надсилати файли в цей чат
+в этом чате нельзя отправлять музыку через ботов	music from bots is not allowed in this chat	у цьому чаті не можна надсилати музику через ботів
+результат поиска устарел, найдите трек заново	the search result has expired, find the track again	результат пошуку застарів, знайдіть трек знову
+файл слишком большой для Telegram	the file is too large for Telegram	файл завеликий для Telegram
+Telegram не принял картинку как фото, отправьте её файлом	Telegram did not accept the picture as a photo, send it as a file	Telegram не прийняв картинку як фото, надішліть її файлом
+файл пустой	the file is empty	файл порожній
+в чате включён медленный режим, повторите позже	slow mode is on in this chat, try again later	у чаті ввімкнено повільний режим, повторіть пізніше
+Telegram не принял файл	Telegram did not accept the file	Telegram не прийняв файл
+Топик #{0}	Topic #{0}	Тема #{0}
+Бот @{0} не найден в Telegram.	The bot @{0} was not found in Telegram.	Бота @{0} не знайдено в Telegram.
+Бот @{0} не умеет искать из других программ.	The bot @{0} cannot be searched from other apps.	Бот @{0} не вміє шукати з інших програм.
+сообщение удалили из чата	the message was deleted from the chat	повідомлення видалили з чату
+бот так и не прислал трек	the bot never sent the track	бот так і не надіслав трек
+Связь с Telegram пропала. Канал может появиться, когда она восстановится: проверьте список, прежде чем создавать его снова.	The connection to Telegram was lost. The channel may appear when it returns: check the list before creating it again.	Зв’язок із Telegram зник. Канал може з’явитися, коли він відновиться: перевірте список, перш ніж створювати його знову.
+Нет доступа к сообщениям этого чата.	No access to the messages of this chat.	Немає доступу до повідомлень цього чату.
+Не удалось загрузить ленту.	Could not load the feed.	Не вдалося завантажити стрічку.
+Вы	You	Ви
+Telegram не разрешил удаление.	Telegram did not allow the deletion.	Telegram не дозволив видалення.
+Мои аудиозаписи	My Music	Мої аудіозаписи
+Аккаунт ещё не загружен.	The account is not loaded yet.	Обліковий запис ще не завантажено.
+Не удалось загрузить аудиозаписи.	Could not load your music.	Не вдалося завантажити аудіозаписи.
+Telegram не добавил этот трек. Возможно, автор канала запретил копировать файлы.	Telegram did not add this track. The channel’s owner may have forbidden copying its files.	Telegram не додав цей трек. Можливо, автор каналу заборонив копіювати файли.
+Telegram не убрал трек. Попробуйте ещё раз.	Telegram did not remove the track. Try again.	Telegram не прибрав трек. Спробуйте ще раз.
+Не удалось найти каналы с музыкой.	Could not find channels with music.	Не вдалося знайти канали з музикою.
+Ожидание сети…	Waiting for the network…	Очікуємо на мережу…
+Подключение к прокси…	Connecting to the proxy…	Підключаємося до проксі…
+Подключение к серверам Telegram…	Connecting to Telegram servers…	Підключаємося до серверів Telegram…
+Синхронизация данных…	Synchronizing…	Синхронізуємо дані…
+Состояние сети обновлено	The network state has changed	Стан мережі оновлено
+Telegram прислал данные в неожиданном виде.	Telegram sent data in an unexpected form.	Telegram надіслав дані в неочікуваному вигляді.
+Папка	Folder	Папка
+Нужен вход	Sign-in needed	Потрібен вхід
+Выходим из аккаунта…	Logging out…	Виходимо з облікового запису…
+Отключаемся от Telegram…	Disconnecting from Telegram…	Відключаємося від Telegram…
+Не удалось войти в Telegram. Проверьте настройки подключения и повторите попытку.	Could not sign in to Telegram. Check the connection settings and try again.	Не вдалося увійти в Telegram. Перевірте налаштування підключення й спробуйте ще раз.
+Не удалось обновить список чатов и папок.	Could not refresh the list of chats and folders.	Не вдалося оновити список чатів і папок.
+Telegram просит подождать {0} сек…	Telegram asks to wait {0} sec…	Telegram просить зачекати {0} с…
+Telegram не ответил после нескольких попыток.	Telegram did not answer after several attempts.	Telegram не відповів після кількох спроб.
+Telegram временно ограничил запросы. Подождите и повторите попытку.	Telegram has limited requests for a while. Wait and try again.	Telegram тимчасово обмежив запити. Зачекайте й спробуйте ще раз.
+Telegram отклонил введённые данные или текущий шаг.	Telegram rejected the data entered or the current step.	Telegram відхилив введені дані або поточний крок.
+Telegram не принял код подтверждения или пароль 2FA.	Telegram did not accept the confirmation code or the 2FA password.	Telegram не прийняв код підтвердження або пароль 2FA.
+Нет прав доступа к выбранному чату или каналу.	No access to the selected chat or channel.	Немає прав доступу до вибраного чату або каналу.
+Telegram не выполнил запрос. Проверьте подключение и повторите попытку.	Telegram did not complete the request. Check the connection and try again.	Telegram не виконав запит. Перевірте підключення й спробуйте ще раз.
+Без названия	Untitled	Без назви
+Не удалось загрузить темы форума.	Could not load the forum topics.	Не вдалося завантажити теми форуму.
+Не удалось загрузить файлы чата.	Could not load the files of the chat.	Не вдалося завантажити файли чату.
+Не удалось выполнить глобальный поиск по чатам Telegram.	Could not search all Telegram chats.	Не вдалося виконати пошук у всіх чатах Telegram.
+Чат {0}	Chat {0}	Чат {0}
+Не загрузился: {0}.	Did not load: {0}.	Не завантажився: {0}.
+загружается	loading	завантажується
+не загрузился	did not load	не завантажився
+Документ	Document	Документ
+Telegram не разрешил скачивание этого файла.	Telegram did not allow downloading this file.	Telegram не дозволив завантаження цього файлу.
+Файл недоступен для скачивания.	The file cannot be downloaded.	Файл недоступний для завантаження.
+Загрузка файла прервана.	The download was interrupted.	Завантаження файлу перервано.
+Не удалось посчитать скачанные файлы.	Could not count the downloaded files.	Не вдалося порахувати завантажені файли.
+Служебные данные	Service data	Службові дані
+Бот ещё загружает этот трек.	The bot is still loading this track.	Бот ще завантажує цей трек.
+Ждёт своей очереди	Waiting for its turn	Чекає своєї черги
+Отменяем…	Canceling…	Скасовуємо…
+Начинаем…	Starting…	Починаємо…
+Отменено.	Canceled.	Скасовано.
+Не получилось: {0}	Failed: {0}	Не вийшло: {0}
+Не получилось.	Failed.	Не вийшло.
+Выйти из аккаунта…	Log out…	Вийти з облікового запису…
+Нет связи с Telegram. Выйти можно, когда она появится.	No connection to Telegram. You can log out when it returns.	Немає зв’язку з Telegram. Вийти можна, коли він з’явиться.
+Сеанс исчезнет из списка устройств Telegram, скачанные файлы, в том числе для доступа без интернета, удалятся с этого компьютера. 	The session disappears from Telegram’s list of devices, and the downloaded files, including those for offline use, are deleted from this computer. 	Сеанс зникне зі списку пристроїв Telegram, завантажені файли, зокрема для доступу без інтернету, видаляться з цього комп’ютера. 
+Чаты и файлы в Telegram останутся. Чтобы войти снова, понадобится номер телефона или QR-код.	Chats and files in Telegram stay. To sign in again you will need the phone number or a QR code.	Чати й файли в Telegram залишаться. Щоб увійти знову, знадобиться номер телефону або QR-код.
+ Незавершённые передачи остановятся: {0}.	 Unfinished transfers will stop: {0}.	 Незавершені передачі зупиняться: {0}.
+Выйти из аккаунта?	Log out?	Вийти з облікового запису?
+Выйти	Log out	Вийти
+Telegram не принял выход. Вы всё ещё в аккаунте, попробуйте позже.	Telegram did not accept the logout. You are still signed in, try again later.	Telegram не прийняв вихід. Ви все ще в обліковому записі, спробуйте пізніше.
+Вы вышли из аккаунта.	You have logged out.	Ви вийшли з облікового запису.
+ Часть скачанных файлов занята другой программой и осталась на диске.	 Some downloaded files are in use by another program and remain on the disk.	 Частину завантажених файлів зайнято іншою програмою, вони залишилися на диску.
+Telegram не подтвердил выход. Проверьте список устройств в Telegram и завершите сеанс там, если он остался.	Telegram did not confirm the logout. Check the list of devices in Telegram and end the session there if it is still listed.	Telegram не підтвердив вихід. Перевірте список пристроїв у Telegram і завершіть сеанс там, якщо він залишився.
+Очистка начнётся, когда файлы займут больше {0} ГБ.	Cleanup starts when the files take up more than {0} GB.	Очищення почнеться, коли файли займуть понад {0} ГБ.
+Файлы удаляются только кнопкой выше.	Files are deleted only with the button above.	Файли видаляються лише кнопкою вище.
+Следующая очистка: {0}{1}.	Next cleanup: {0}{1}.	Наступне очищення: {0}{1}.
+ или раньше, если файлов станет слишком много	 or earlier if there are too many files	 або раніше, якщо файлів стане забагато
+ Удаляются все скачанные файлы, пока приложение открыто. Если вы что-то смотрите, слушаете или передаёте, очистка подождёт.	 All downloaded files are deleted while the app is open. If you are watching, listening or transferring something, cleanup waits.	 Видаляються всі завантажені файли, поки застосунок відкрито. Якщо ви щось дивитеся, слухаєте або передаєте, очищення зачекає.
+Очищать автоматически	Clean up automatically	Очищати автоматично
+Очищать, когда занято больше	Clean up when more than this is used	Очищати, коли зайнято понад
+Без ограничения	No limit	Без обмеження
+{0} ГБ	{0} GB	{0} ГБ
+Режим канала: {0}	Channel mode: {0}	Режим каналу: {0}
+Название канала	Channel name	Назва каналу
+Названия каналов	Channel names	Назви каналів
+Чтобы создать несколько каналов сразу, напишите каждое название с новой строки.	To create several channels at once, write each name on a new line.	Щоб створити кілька каналів одразу, напишіть кожну назву з нового рядка.
+Открывать как:	Open as:	Відкривати як:
+Каналы будут закрытыми: кроме вас, их никто не увидит, пока вы сами кого-нибудь не пригласите.	The channels will be private: nobody but you sees them until you invite someone.	Канали будуть закритими: крім вас, їх ніхто не побачить, доки ви самі когось не запросите.
+Закрыть	Close	Закрити
+Создаём «{0}»	Creating “{0}”	Створюємо «{0}»
+, {0} из {1}…	, {0} of {1}…	, {0} з {1}…
+Telegram не ответил. Проверьте список каналов, прежде чем создавать этот снова.	Telegram did not answer. Check the list of channels before creating this one again.	Telegram не відповів. Перевірте список каналів, перш ніж створювати цей знову.
+Создано каналов: {0}. 	Channels created: {0}. 	Створено каналів: {0}. 
+Новый канал	New channel	Новий канал
+Создать	Create	Створити
+Канал с таким названием уже есть: «{0}».	A channel with this name already exists: “{0}”.	Канал із такою назвою вже є: «{0}».
+Будет создано каналов: {0}.	Channels to be created: {0}.	Буде створено каналів: {0}.
+Канал создан	The channel is created	Канал створено
+Создано каналов: {0}	Channels created: {0}	Створено каналів: {0}
+Лента	Feed	Стрічка
+Переслано: {0}	Forwarded from: {0}	Переслано: {0}
+[скрытый текст]	[hidden text]	[прихований текст]
+Фото	Photo	Фото
+Голосовое сообщение	Voice message	Голосове повідомлення
+Галерея	Gallery	Галерея
+Плейлист	Playlist	Плейлист
+Режимы чатов	Chat modes	Режими чатів
+В таком порядке идут вкладки над файлами. Первый режим открывается сам, если для чата вы не выбрали другой.	The tabs above the files follow this order. The first mode opens by itself unless you chose another one for the chat.	У такому порядку йдуть вкладки над файлами. Перший режим відкривається сам, якщо для чату ви не вибрали інший.
+по умолчанию	default	за замовчуванням
+выше	up	вище
+ниже	down	нижче
+Открыть	Open	Відкрити
+Быстрый просмотр	Quick look	Швидкий перегляд
+Пробел	Space	Пробіл
+Копировать файлы ({0})	Copy files ({0})	Копіювати файли ({0})
+Копировать	Copy	Копіювати
+Показать в Проводнике	Show in File Explorer	Показати у Провіднику
+Отправить в чат ({0})…	Send to a chat ({0})…	Надіслати в чат ({0})…
+Копировать имена	Copy names	Копіювати назви
+Копировать имя	Copy name	Копіювати назву
+Скопировано имён: {0}.	Names copied: {0}.	Скопійовано назв: {0}.
+Перейти в чат «{0}»	Go to the chat “{0}”	Перейти до чату «{0}»
+Удалить файлы ({0})…	Delete files ({0})…	Видалити файли ({0})…
+Удалить…	Delete…	Видалити…
+Скачиваем: {0} из {1} · {2} из {3}	Downloading: {0} of {1} · {2} of {3}	Завантажуємо: {0} з {1} · {2} з {3}
+{0} Не удалось: {1}.	{0} Failed: {1}.	{0} Не вдалося: {1}.
+{0}, файлов: {1}	{0}, files: {1}	{0}, файлів: {1}
+Копирование	Copying	Копіювання
+Файлы скачать не удалось, буфер обмена не изменён.	The files could not be downloaded, the clipboard is unchanged.	Файли завантажити не вдалося, буфер обміну не змінено.
+Скопировано файлов: {0}. Вставьте их в папку: Ctrl+V.	Files copied: {0}. Paste them into a folder: Ctrl+V.	Скопійовано файлів: {0}. Вставте їх у папку: Ctrl+V.
+Сохранение	Saving	Збереження
+Сохранено файлов: {0} в «{1}».	Files saved: {0}, to “{1}”.	Збережено файлів: {0} у «{1}».
+Сохранение отменено. Уже сохранено: {0} из {1}.	Saving canceled. Already saved: {0} of {1}.	Збереження скасовано. Уже збережено: {0} з {1}.
+Перетаскивание отменено: не удалось скачать файлов: {0}.	Dragging canceled: files that could not be downloaded: {0}.	Перетягування скасовано: не вдалося завантажити файлів: {0}.
+Перетаскиваем файлов: {0}.	Files being dragged: {0}.	Перетягуємо файлів: {0}.
+Файлы скачиваются слишком долго для перетаскивания. Скопируйте их: Ctrl+C.	The files take too long to download for dragging. Copy them: Ctrl+C.	Файли завантажуються задовго для перетягування. Скопіюйте їх: Ctrl+C.
+Не удалось подготовить файлы для перетаскивания.	Could not prepare the files for dragging.	Не вдалося підготувати файли для перетягування.
+Проверяем, что можно удалить…	Checking what can be deleted…	Перевіряємо, що можна видалити…
+Не удалось проверить права на удаление.	Could not check whether these files can be deleted.	Не вдалося перевірити права на видалення.
+Нет права удалять эти файлы.	You are not allowed to delete these files.	Немає права видаляти ці файли.
+Из чата исчезнет всё сообщение: файл и подпись к нему. Вернуть его будет нельзя.	The whole message disappears from the chat: the file and its caption. It cannot be brought back.	З чату зникне все повідомлення: файл і підпис до нього. Повернути його не можна буде.
+Исчезнет у всех участников, иначе здесь удалить нельзя: {0}.	Will disappear for everyone, there is no other way to delete here: {0}.	Зникне в усіх учасників, інакше тут видалити не можна: {0}.
+Останется, нет права на удаление: {0}.	Will stay, you are not allowed to delete: {0}.	Залишиться, немає права на видалення: {0}.
+Удалить и у собеседников	Also delete for everyone else	Видалити й у співрозмовників
+Удалить «{0}»?	Delete “{0}”?	Видалити «{0}»?
+Удалить файлы ({0})?	Delete files ({0})?	Видалити файли ({0})?
+Удаление	Deleting	Видалення
+Удаляем: {0} из {1}	Deleting: {0} of {1}	Видаляємо: {0} з {1}
+Удалено файлов: {0}.	Files deleted: {0}.	Видалено файлів: {0}.
+Удаление остановлено. {0}	Deleting stopped. {0}	Видалення зупинено. {0}
+Отправить в {0}	Send to {0}	Надіслати до {0}
+Windows не передала файлы.	Windows did not pass the files.	Windows не передала файли.
+В буфере обмена нет файлов.	There are no files in the clipboard.	У буфері обміну немає файлів.
+Буфер обмена занят другой программой, повторите.	Another program is using the clipboard, try again.	Буфер обміну зайнятий іншою програмою, повторіть.
+Папки отправить нельзя, выберите файлы.	Folders cannot be sent, choose files.	Папки надіслати не можна, виберіть файли.
+Куда: {0}	To: {0}	Куди: {0}
+, общий топик	, general topic	, загальна тема
+\nи ещё файлов: {0}	\nand more files: {0}	\nі ще файлів: {0}
+Отправить файлом, без сжатия	Send as a file, without compression	Надіслати файлом, без стиснення
+Как фото Telegram её не примет: слишком большая или вытянутая.	Telegram will not accept it as a photo: it is too large or too narrow.	Як фото Telegram її не прийме: завелика або надто витягнута.
+Картинку увидят участники чата.	The members of the chat will see the picture.	Картинку побачать учасники чату.
+Уйдут без сжатия, каждый отдельным сообщением.	They are sent without compression, each as its own message.	Буде надіслано без стиснення, кожен окремим повідомленням.
+ Их увидят участники чата.	 The members of the chat will see them.	 Їх побачать учасники чату.
+Папки и недоступные файлы не отправятся: {0}.	Folders and unavailable files will not be sent: {0}.	Папки й недоступні файли не буде надіслано: {0}.
+Отправить картинку?	Send the picture?	Надіслати картинку?
+Отправить файл?	Send the file?	Надіслати файл?
+Отправить файлы ({0})?	Send files ({0})?	Надіслати файли ({0})?
+Отправляем {0} из {1}: {2} · {3} из {4}	Sending {0} of {1}: {2} · {3} of {4}	Надсилаємо {0} з {1}: {2} · {3} з {4}
+Отправлено: {0} из {1}. Не отправлено: {2}.	Sent: {0} of {1}. Not sent: {2}.	Надіслано: {0} з {1}. Не надіслано: {2}.
+Добавить	Add	Додати
+Добавить треки	Add tracks	Додати треки
+Найти треки через @{0} и добавить сюда	Find tracks with @{0} and add them here	Знайти треки через @{0} і додати сюди
+Исполнитель или название, затем Enter	Artist or title, then Enter	Виконавець або назва, потім Enter
+Запрос получит бот @{0}. Добавленный трек 	The request goes to the bot @{0}. The added track 	Запит отримає бот @{0}. Доданий трек 
+увидите только вы.	is visible only to you.	побачите лише ви.
+появится в чате {0}, его увидят все участники.	appears in the chat {0}, all its members will see it.	з’явиться в чаті {0}, його побачать усі учасники.
+Открыть @{0} в Telegram	Open @{0} in Telegram	Відкрити @{0} у Telegram
+Показать ещё	Show more	Показати ще
+Ищем…	Searching…	Шукаємо…
+Нашлось: {0}{1}.	Found: {0}{1}.	Знайдено: {0}{1}.
+, есть ещё	, there are more	, є ще
+Бот просит сначала открыть его: «{0}».	The bot asks to open it first: “{0}”.	Бот просить спочатку відкрити його: «{0}».
+Ничего не нашлось. Попробуйте только название или только исполнителя.	Nothing found. Try only the title or only the artist.	Нічого не знайдено. Спробуйте лише назву або лише виконавця.
+Бот не ответил. Проверьте интернет и попробуйте ещё раз.	The bot did not answer. Check the internet connection and try again.	Бот не відповів. Перевірте інтернет і спробуйте ще раз.
+«{0}» в {1}	“{0}” to {1}	«{0}» до {1}
+Отправляем трек…	Sending the track…	Надсилаємо трек…
+Ждём трек от бота…	Waiting for the track from the bot…	Чекаємо на трек від бота…
+Трек добавлен.	The track is added.	Трек додано.
+Трек не загрузился: {0}.	The track did not load: {0}.	Трек не завантажився: {0}.
+Готово	Done	Готово
+может не загрузиться	may not load	може не завантажитися
+Добавить «{0}»	Add “{0}”	Додати «{0}»
+Добавляем «{0}»	Adding “{0}”	Додаємо «{0}»
+Не загрузился: {0}	Did not load: {0}	Не завантажився: {0}
+Не добавлен, повторить «{0}»	Not added, try again: “{0}”	Не додано, повторити «{0}»
+Добавлен «{0}»	“{0}” is added	Додано «{0}»
+Убрать из моих аудиозаписей	Remove from My Music	Прибрати з моїх аудіозаписів
+Добавить в мои аудиозаписи	Add to My Music	Додати до моїх аудіозаписів
+{0}: трек появится в вашем профиле Telegram	{0}: the track will appear in your Telegram profile	{0}: трек з’явиться у вашому профілі Telegram
+Не удалось загрузить мои аудиозаписи.	Could not load My Music.	Не вдалося завантажити мої аудіозаписи.
+Убрано из моих аудиозаписей	Removed from My Music	Прибрано з моїх аудіозаписів
+Добавлено в мои аудиозаписи	Added to My Music	Додано до моїх аудіозаписів
+Telegram не ответил. Попробуйте ещё раз.	Telegram did not answer. Try again.	Telegram не відповів. Спробуйте ще раз.
+Музыка из вашего профиля Telegram. Кто её видит, решают настройки приватности в самом Telegram. Чтобы добавить трек, нажмите «+» рядом с ним в плейлисте или в плеере.	Music from your Telegram profile. Who sees it is decided by the privacy settings in Telegram itself. To add a track, click “+” next to it in a playlist or in the player.	Музика з вашого профілю Telegram. Хто її бачить, вирішують налаштування приватності в самому Telegram. Щоб додати трек, натисніть «+» поруч із ним у плейлисті або у плеєрі.
+Не удалось загрузить аудиозаписи. Проверьте связь и откройте раздел ещё раз.	Could not load your music. Check the connection and open this section again.	Не вдалося завантажити аудіозаписи. Перевірте зв’язок і відкрийте розділ ще раз.
+Здесь пока пусто.	Nothing here yet.	Тут поки що порожньо.
+Треков: {0} · {1}	Tracks: {0} · {1}	Треків: {0} · {1}
+Подключите аккаунт Telegram, чтобы открыть этот раздел.	Connect a Telegram account to open this section.	Підключіть обліковий запис Telegram, щоб відкрити цей розділ.
+Назад	Back	Назад
+Вперёд	Forward	Уперед
+Вверх	Up	Угору
+Не удалось загрузить топики форума «{0}». Раскройте его снова, чтобы повторить.	Could not load the topics of the forum “{0}”. Expand it again to retry.	Не вдалося завантажити теми форуму «{0}». Розгорніть його знову, щоб повторити.
+Видите только вы	Only you see it	Бачите лише ви
+Канал	Channel	Канал
+Форум	Forum	Форум
+Группа	Group	Група
+Бот	Bot	Бот
+Личный чат	Private chat	Приватний чат
+Найти чат по названию	Find a chat by name	Знайти чат за назвою
+Чаты	Chats	Чати
+Чатов: {0}	Chats: {0}	Чатів: {0}
+Здесь пока нет чатов.	No chats here yet.	Тут поки що немає чатів.
+ · в архиве	 · archived	 · в архіві
+Открыть чат «{0}»	Open the chat “{0}”	Відкрити чат «{0}»
+Чаты: {0}, показаны первые {1}	Chats: {0}, the first {1} are shown	Чати: {0}, показано перші {1}
+Чаты: {0}	Chats: {0}	Чати: {0}
+Не удалось обновить список чатов.	Could not refresh the list of chats.	Не вдалося оновити список чатів.
+Таблица	Table	Таблиця
+Список	List	Список
+Плитка	Tiles	Плитка
+Сетка	Grid	Сітка
+Вид	View	Вигляд
+Скачать	Download	Завантажити
+Скачиваем {0}	Downloading {0}	Завантажуємо {0}
+Скачиваем	Downloading	Завантажуємо
+Скачано	Downloaded	Завантажено
+Скачано: {0}	Downloaded: {0}	Завантажено: {0}
+всю музыку	all the music	всю музику
+все фото и видео	all photos and videos	усі фото й відео
+все файлы	all files	усі файли
+Скачать {0} и слушать или смотреть без интернета. Новое докачается само.	Download {0} for use without the internet. New files are added by themselves.	Завантажити {0} і слухати або дивитися без інтернету. Нове довантажиться саме.
+{0}\nФайлов на компьютере: {1}, {2}	{0}\nFiles on the computer: {1}, {2}	{0}\nФайлів на комп’ютері: {1}, {2}
+Скачать для доступа без интернета	Download for offline use	Завантажити для доступу без інтернету
+Доступ без интернета: {0}	Offline use: {0}	Доступ без інтернету: {0}
+Не удалось создать папку для скачанного.	Could not create a folder for the downloaded files.	Не вдалося створити папку для завантаженого.
+На компьютере: {0}, {1}	On the computer: {0}, {1}	На комп’ютері: {0}, {1}
+Приостановить	Pause	Призупинити
+Продолжить скачивание	Continue downloading	Продовжити завантаження
+Проверить новые	Check for new files	Перевірити нові
+Открыть папку	Open the folder	Відкрити папку
+Удалить с компьютера…	Delete from the computer…	Видалити з комп’ютера…
+Файлов: {0}, {1}. Они исчезнут с этого компьютера и перестанут докачиваться. В Telegram всё останется.	Files: {0}, {1}. They will be deleted from this computer and new ones will no longer be added. Everything stays in Telegram.	Файлів: {0}, {1}. Вони зникнуть із цього комп’ютера й перестануть довантажуватися. У Telegram усе залишиться.
+Удалить скачанное?	Delete the downloaded files?	Видалити завантажене?
+Часть файлов занята другой программой. Закройте её и удалите снова.	Some files are in use by another program. Close it and delete again.	Частину файлів зайнято іншою програмою. Закрийте її та видаліть знову.
+Скачивание «{0}»	Downloading “{0}”	Завантаження «{0}»
+Скачивание приостановлено. Продолжить можно той же кнопкой в чате.	The download is paused. The same button in the chat continues it.	Завантаження призупинено. Продовжити можна тією самою кнопкою в чаті.
+Нет связи с Telegram. Скачаем, когда она появится.	No connection to Telegram. The files will be downloaded when it returns.	Немає зв’язку з Telegram. Завантажимо, коли він з’явиться.
+Ищем файлы: {0}…	Looking for files: {0}…	Шукаємо файли: {0}…
+Связь с Telegram пропала. Скачаем, когда она появится.	The connection to Telegram was lost. The files will be downloaded when it returns.	Зв’язок із Telegram зник. Завантажимо, коли він з’явиться.
+Скачивать пока нечего. Новое докачается само.	Nothing to download yet. New files are added by themselves.	Поки що нема чого завантажувати. Нове довантажиться саме.
+Всё скачано, файлов: {0}.	Everything is downloaded, files: {0}.	Усе завантажено, файлів: {0}.
+Мало места на диске: нужно {0}, свободно {1}.	Not enough space on the disk: {0} needed, {1} free.	Мало місця на диску: потрібно {0}, вільно {1}.
+Скачать всё?	Download everything?	Завантажити все?
+Файлов: {0}, {1}. Свободно на диске: {2}.	Files: {0}, {1}. Free on the disk: {2}.	Файлів: {0}, {1}. Вільно на диску: {2}.
+Скачивание отменено.	The download is canceled.	Завантаження скасовано.
+Доступно без интернета, файлов: {0}.	Available offline, files: {0}.	Доступно без інтернету, файлів: {0}.
+Ищем каналы с музыкой…	Looking for channels with music…	Шукаємо канали з музикою…
+Подбираем треки…	Choosing tracks…	Добираємо треки…
+Среди ваших каналов не нашлось музыкальных.	There are no music channels among yours.	Серед ваших каналів не знайшлося музичних.
+Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов.	No suitable tracks found. Try another mode or turn on more channels.	Відповідних треків не знайдено. Спробуйте інший режим або ввімкніть більше каналів.
+Не удалось подобрать музыку. Попробуйте ещё раз.	Could not choose music. Try again.	Не вдалося дібрати музику. Спробуйте ще раз.
+Музыка без конца из ваших каналов и из похожих на них публичных. Что вы дослушиваете, звучит чаще, что пропускаете, реже. Подписываться на новые каналы не нужно.	Endless music from your channels and from public ones like them. What you listen to the end plays more often, what you skip plays less. You do not need to subscribe to new channels.	Музика без кінця з ваших каналів і зі схожих на них публічних. Що ви дослуховуєте, звучить частіше, що пропускаєте, рідше. Підписуватися на нові канали не потрібно.
+Вперемешку	Mixed	Упереміш
+Радио: вперемешку	Radio: mixed	Радіо: упереміш
+Мои каналы	My channels	Мої канали
+Радио: мои каналы	Radio: my channels	Радіо: мої канали
+Новые каналы	New channels	Нові канали
+Радио: новые каналы	Radio: new channels	Радіо: нові канали
+Откуда музыка	Where the music comes from	Звідки музика
+Найти каналы заново	Find channels again	Знайти канали знову
+Не удалось найти каналы. Проверьте связь и попробуйте ещё раз.	Could not find channels. Check the connection and try again.	Не вдалося знайти канали. Перевірте зв’язок і спробуйте ще раз.
+Музыки нет или очень мало	No music or very little	Музики немає або дуже мало
+Ваш канал	Your channel	Ваш канал
+Похож на «{0}»	Similar to “{0}”	Схожий на «{0}»
+Включать в радио: {0}	Use in the radio: {0}	Вмикати в радіо: {0}
+Каналы появятся после первого запуска радио.	Channels appear after the radio is started for the first time.	Канали з’являться після першого запуску радіо.
+Новые каналы: {0}	New channels: {0}	Нові канали: {0}
+Подобрать заново	Choose again	Дібрати знову
+Включить радио	Turn on the radio	Увімкнути радіо
+Из канала «{0}»	From the channel “{0}”	З каналу «{0}»
+Нравится	Like	Подобається
+Такая музыка будет звучать чаще.	Music like this will play more often.	Така музика звучатиме частіше.
+Не нравится	Dislike	Не подобається
+Открыть канал	Open the channel	Відкрити канал
+Дальше	Next up	Далі
+Все передачи	All transfers	Усі передачі
+Отменить	Cancel	Скасувати
+Убрать завершённые	Clear finished	Прибрати завершені
+Передачи	Transfers	Передачі
+Убрать из списка	Remove from the list	Прибрати зі списку
+Папки больше нет.	The folder no longer exists.	Папки більше немає.
+Скачиваем: {0} из {1}	Downloading: {0} of {1}	Завантажуємо: {0} з {1}
+Скачиваем: {0}	Downloading: {0}	Завантажуємо: {0}
+Скачиваем «{0}»…	Downloading “{0}”…	Завантажуємо «{0}»…
+Закрыть TG-Media?	Close TG-Media?	Закрити TG-Media?
+Правки картинки не сохранены и пропадут.	The edits of the picture are not saved and will be lost.	Правки картинки не збережено, вони зникнуть.
+Передачи ещё идут: {0}. Они будут отменены. Уже отправленное и сохранённое останется.	Transfers still running: {0}. They will be canceled. What is already sent or saved stays.	Передачі ще тривають: {0}. Їх буде скасовано. Уже надіслане й збережене залишиться.
+Проверяем…	Checking…	Перевіряємо…
+У вас последняя версия.	You have the latest version.	У вас остання версія.
+Не удалось проверить. Посмотрите, есть ли интернет, и попробуйте позже.	Could not check for updates. Check your internet connection and try again later.	Не вдалося перевірити. Подивіться, чи є інтернет, і спробуйте пізніше.
+Файл обновления пропал. Скачайте его ещё раз.	The update file is gone. Download it again.	Файл оновлення зник. Завантажте його ще раз.
+Обновление до {0}	Update to {0}	Оновлення до {0}
+Скачиваем обновление: {0} из {1}	Downloading the update: {0} of {1}	Завантажуємо оновлення: {0} з {1}
+Обновление скачано. Программа закроется и сразу откроется новой.	The update is downloaded. The app will close and the new version will open at once.	Оновлення завантажено. Застосунок закриється, і одразу відкриється нова версія.
+Обновление скачано, осталось перезапустить.	The update is downloaded, restart to finish.	Оновлення завантажено, залишилося перезапустити.
+Не удалось скачать обновление. Попробуйте позже.	Could not download the update. Try again later.	Не вдалося завантажити оновлення. Спробуйте пізніше.
+Перезапустить и обновить	Restart and update	Перезапустити й оновити
+Скачиваем обновление…	Downloading the update…	Завантажуємо оновлення…
+Обновить до {0}	Update to {0}	Оновити до {0}
+Проверить сейчас	Check now	Перевірити зараз
+Сообщать о новых версиях	Notify me about new versions	Повідомляти про нові версії
+Версия {0}. 	Version {0}. 	Версія {0}. 
+Вышла версия {0}, {1}.	Version {0} is out, {1}.	Вийшла версія {0}, {1}.
+Повреждён файл установки.	The setup file is damaged.	Файл встановлення пошкоджено.
+Мешает папка «{0}». Уберите её и повторите.	The folder “{0}” is in the way. Move it and try again.	Заважає папка «{0}». Приберіть її та повторіть.
+TG-Media ещё открыта. Закройте её и повторите.	TG-Media is still open. Close it and try again.	TG-Media ще відкрита. Закрийте її та повторіть.
+Файлы из Telegram	Files from Telegram	Файли з Telegram
+Удаление TG-Media	Remove TG-Media	Видалення TG-Media
+Обновление TG-Media	Update TG-Media	Оновлення TG-Media
+Установка TG-Media	Install TG-Media	Встановлення TG-Media
+Куда установить TG-Media	Where to install TG-Media	Куди встановити TG-Media
+Ярлык на рабочем столе	Desktop shortcut	Ярлик на робочому столі
+Версия {0}. Вход и настройки сохранятся.	Version {0}. Your sign-in and settings are kept.	Версія {0}. Вхід і налаштування збережуться.
+Файлы, фото и музыка из ваших чатов Telegram	Files, photos and music from your Telegram chats	Файли, фото й музика з ваших чатів Telegram
+Обновить	Update	Оновити
+Установить	Install	Встановити
+Закрываем старую версию…	Closing the old version…	Закриваємо стару версію…
+Копируем файлы…	Copying files…	Копіюємо файли…
+Обновляем	Updating	Оновлюємо
+Устанавливаем	Installing	Встановлюємо
+Копируем файлы, {0}	Copying files, {0}	Копіюємо файли, {0}
+Почти готово…	Almost done…	Майже готово…
+TG-Media установлена. Она есть в меню «Пуск».	TG-Media is installed. You can find it in the Start menu.	TG-Media встановлено. Вона є в меню «Пуск».
+Открыть TG-Media	Open TG-Media	Відкрити TG-Media
+Удалить также вход, настройки и скачанные файлы	Also delete sign-in data, settings and downloaded files	Видалити також вхід, налаштування й завантажені файли
+Удалить TG-Media?	Remove TG-Media?	Видалити TG-Media?
+В Telegram ничего не изменится.	Nothing changes in Telegram.	У Telegram нічого не зміниться.
+Удаляем	Removing	Видаляємо
+Закрываем программу и убираем файлы…	Closing the app and removing files…	Закриваємо застосунок і прибираємо файли…
+TG-Media удалена	TG-Media is removed	TG-Media видалено
+Вход, настройки и скачанные файлы тоже удалены.	The sign-in data, settings and downloaded files are deleted too.	Вхід, налаштування й завантажені файли теж видалено.
+Вход и скачанные файлы остались на компьютере.	The sign-in data and downloaded files remain on the computer.	Вхід і завантажені файли залишилися на комп’ютері.
+Нет доступа к папке. Выберите другую или закройте программу, которая её занимает.	No access to the folder. Choose another one or close the program that uses it.	Немає доступу до папки. Виберіть іншу або закрийте програму, яка її використовує.
+Не получилось	It did not work	Не вийшло
+Повторить	Try again	Повторити
+Ход установки	Setup progress	Хід встановлення
+Язык	Language	Мова
+Язык: {0}	Language: {0}	Мова: {0}
+Язык сменится после перезапуска программы.	The language changes after the app restarts.	Мова зміниться після перезапуску застосунку.
+Перезапустить	Restart	Перезапустити
+Изменить папку	Change folder	Змінити папку
+Приостановлено	Paused	Призупинено
+«{0}»	“{0}”	«{0}»
+», «	”, “	», «

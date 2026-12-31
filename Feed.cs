@@ -138,19 +138,19 @@ internal static class Feed
                         $"\n• {(option.TryGetProperty("text", out var t) ? ReadString(t, "text") : "")}" +
                         (option.TryGetProperty("vote_percentage", out var p) && p.TryGetInt32(out var percent) && percent > 0 ? $" · {percent} %" : ""))
                     : [];
-                return $"Опрос: {(poll.ValueKind == JsonValueKind.Object && poll.TryGetProperty("question", out var q) ? ReadString(q, "text") : "")}{string.Concat(options)}";
+                return Tr($"Опрос: {(poll.ValueKind == JsonValueKind.Object && poll.TryGetProperty("question", out var q) ? ReadString(q, "text") : "")}{string.Concat(options)}");
             case "messageSticker":
-                return $"Стикер {ReadString(Part("sticker"), "emoji")}".Trim();
+                return Tr($"Стикер {ReadString(Part("sticker"), "emoji")}").Trim();
             case "messageDice":
                 return ReadString(content, "emoji");
             case "messageVenue":
-                return "Место: " + string.Join(", ", new[] { ReadString(Part("venue"), "title"), ReadString(Part("venue"), "address") }.Where(t => t.Length > 0));
+                return Tr("Место: ") + string.Join(", ", new[] { ReadString(Part("venue"), "title"), ReadString(Part("venue"), "address") }.Where(t => t.Length > 0));
             case "messageLocation":
-                return "Место на карте";
+                return Tr("Место на карте");
             case "messageContact":
-                return $"Контакт: {ReadString(Part("contact"), "first_name")} {ReadString(Part("contact"), "last_name")}".Trim();
+                return Tr($"Контакт: {ReadString(Part("contact"), "first_name")} {ReadString(Part("contact"), "last_name")}").Trim();
             case "messageRichMessage" or "messagePaidMedia" or "messageStory" or "messageGame" or "messageChecklist" or "messageInvoice" or "messageUnsupported":
-                return "Это сообщение можно посмотреть только в Telegram.";
+                return Tr("Это сообщение можно посмотреть только в Telegram.");
             default:
                 return string.Empty;
         }
