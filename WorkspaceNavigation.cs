@@ -193,6 +193,9 @@ public sealed partial class MainWindow
 
         Grid.SetColumn(_status, 2);
         bar.Children.Add(_status);
+        var workBar = BuildWorkBar();
+        Grid.SetColumn(workBar, 2);
+        bar.Children.Add(workBar);
         return bar;
     }
 
@@ -360,6 +363,7 @@ public sealed partial class MainWindow
 
     private void RenderSourceList(NavLocation location, NavLocation? from)
     {
+        _filePage = null;
         _workspaceHost.Children.Clear();
         _workspaceHost.RowDefinitions.Clear();
         ShowWorkspaceHost(true);

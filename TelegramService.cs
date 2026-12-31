@@ -83,7 +83,12 @@ internal sealed partial class TelegramService : IAsyncDisposable
                     break;
 
                 case "updateFile" when root.TryGetProperty("file", out var file):
+                    HandleUploadProgress(file);
                     HandleFileUpdate(file);
+                    break;
+
+                case "updateMessageSendSucceeded" or "updateMessageSendFailed":
+                    HandleSendResult(root);
                     break;
 
                 case "updateSupergroup" when root.TryGetProperty("supergroup", out var sg):

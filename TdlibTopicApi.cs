@@ -22,6 +22,15 @@ internal static class TdlibTopicApi
         ["limit"] = 100
     };
 
+    /// <summary>A <c>MessageTopic</c>, or null for 0: the chat as a whole.</summary>
+    public static JsonObject? BuildTopic(int forumTopicId) => forumTopicId == 0
+        ? null
+        : new JsonObject
+        {
+            ["@type"] = "messageTopicForum",
+            ["forum_topic_id"] = forumTopicId
+        };
+
     /// <param name="forumTopicId">Topic to search in, or 0 for the whole chat.</param>
     public static JsonObject BuildSearchChatMessages(
         long chatId,
@@ -31,13 +40,7 @@ internal static class TdlibTopicApi
         JsonObject filter) => new()
     {
         ["chat_id"] = chatId,
-        ["topic_id"] = forumTopicId == 0
-            ? null
-            : new JsonObject
-            {
-                ["@type"] = "messageTopicForum",
-                ["forum_topic_id"] = forumTopicId
-            },
+        ["topic_id"] = BuildTopic(forumTopicId),
         ["query"] = query ?? string.Empty,
         ["sender_id"] = null,
         ["from_message_id"] = fromMessageId,

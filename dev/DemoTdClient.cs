@@ -15,6 +15,10 @@ internal sealed class DemoTdClient : ITdClient
 
     private readonly string _files;
     private readonly HashSet<int> _downloaded = [];
+    private readonly HashSet<(long Chat, long Id)> _deleted = [];
+    private readonly Dictionary<long, (long Chat, int Topic, string Path)> _sent = [];
+    private readonly object _lock = new();
+    private long _lastSentId = 100_000;
 
     public DemoTdClient(string dataDirectory)
     {
@@ -40,8 +44,59 @@ internal sealed class DemoTdClient : ITdClient
         // Never synchronous, like TDLib. Topics and the channel are slow on purpose, to leave a page while it loads.
         var slow = method == "getForumTopics" || method == "searchChatMessages" && (long?)request["chat_id"] == ChannelId;
         await Task.Delay(slow ? 1500 : 40, cancellationToken);
-        return Answer(method, request).ToJsonString();
+        lock (_lock)
+            return Answer(method, request).ToJsonString();
     }
+
+    // Sent files get ids above 100000. A file with "fail" in its name is refused after the upload; the archived chat refuses at once.
+    private JsonObject Send(long chatId, int topicId, string path)
+    {
+        if (chatId == ArchivedId)
+            return Error(400, "Have no write access to the chat");
+        var id = ++_lastSentId;
+        _sent[id] = (chatId, topicId, path);
+        _ = Task.Run(async () =>
+        {
+            var size = new FileInfo(path).Length;
+            for (var step = 1; step <= 10; step++)
+            {
+                await Task.Delay(200);
+                if (_deleted.Contains((chatId, id)))
+                    return;
+                UpdateReceived?.Invoke(new JsonObject
+                {
+                    ["@type"] = "updateFile",
+                    ["file"] = new JsonObject { ["id"] = (int)id, ["size"] = size, ["local"] = new JsonObject(), ["remote"] = new JsonObject { ["uploaded_size"] = size * step / 10 } }
+                }.ToJsonString());
+            }
+            var fails = Path.GetFileName(path).Contains("fail");
+            var update = new JsonObject
+            {
+                ["@type"] = fails ? "updateMessageSendFailed" : "updateMessageSendSucceeded",
+                ["message"] = new JsonObject { ["id"] = id, ["chat_id"] = chatId },
+                ["old_message_id"] = id
+            };
+            if (fails)
+                update["error"] = Error(400, "File is too big");
+            UpdateReceived?.Invoke(update.ToJsonString());
+        });
+        return Message(chatId, id, NameOf(id));
+    }
+
+    private JsonObject Delete(long chatId, JsonArray ids)
+    {
+        foreach (var id in ids)
+            _deleted.Add((chatId, (long)id!));
+        return new() { ["@type"] = "ok" };
+    }
+
+    // Saved: only for me. Forum and channel: only for everyone, every tenth file of the channel is locked. Elsewhere: a choice.
+    private static JsonObject Properties(long chatId, long id) => new()
+    {
+        ["@type"] = "messageProperties",
+        ["can_be_deleted_only_for_self"] = chatId > 0,
+        ["can_be_deleted_for_all_users"] = chatId != SavedId && !(chatId == ChannelId && id % 10 == 0)
+    };
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
@@ -63,6 +118,10 @@ internal sealed class DemoTdClient : ITdClient
             (long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string?)r["query"] ?? "",
             (string?)r["filter"]?["@type"] ?? "", (long)r["from_message_id"]!),
         "searchMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? "", 0),
+        "sendMessage" => Send((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0,
+            (string)r["input_message_content"]!["document"]!["document"]!["path"]!),
+        "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
+        "getMessageProperties" => Properties((long)r["chat_id"]!, (long)r["message_id"]!),
         "downloadFile" or "getFile" => Download((int)r["file_id"]!),
         _ => Error(400, "Not available in the demo")
     };
@@ -98,8 +157,10 @@ internal sealed class DemoTdClient : ITdClient
     private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
     {
         var count = chatId switch { SavedId => 230, EmptyId => 0, _ => 60 };
-        var messages = Enumerable.Range(1, count)
-            .Select(n => (Id: (long)(count - n + 1), Name: NameOf(count - n + 1)))
+        var messages = _sent.Where(s => s.Value.Chat == chatId).Select(s => s.Key).OrderDescending()
+            .Concat(Enumerable.Range(1, count).Select(n => (long)(count - n + 1)))
+            .Where(id => !_deleted.Contains((chatId, id)))
+            .Select(id => (Id: id, Name: NameOf(id)))
             .Where(m => from == 0 || m.Id < from)
             .Where(m => topicId == 0 || TopicOf(m.Id) == topicId)
             .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
@@ -115,11 +176,11 @@ internal sealed class DemoTdClient : ITdClient
         return new() { ["@type"] = "foundChatMessages", ["messages"] = new JsonArray(messages.ToArray()), ["next_offset"] = "" };
     }
 
-    private static int TopicOf(long id) => (int)(id % 3) + 1;
+    private int TopicOf(long id) => _sent.TryGetValue(id, out var sent) ? sent.Topic : (int)(id % 3) + 1;
 
-    private static string TypeOf(long id) => (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
+    private static string TypeOf(long id) => id > 100_000 ? "messageDocument" : (id % 5) switch { 1 or 3 => "messagePhoto", 2 => "messageAudio", _ => "messageDocument" };
 
-    private static string NameOf(long id) => (id % 5) switch
+    private string NameOf(long id) => _sent.TryGetValue(id, out var sent) ? Path.GetFileName(sent.Path) : (id % 5) switch
     {
         0 => id == UnavailableFileId ? "Недоступный файл.zip" : $"Договор № {id} с очень длинным названием приложения и подписями сторон.pdf",
         1 or 3 => $"photo_{id}.jpg",
@@ -156,7 +217,7 @@ internal sealed class DemoTdClient : ITdClient
             ["@type"] = "message",
             ["id"] = id,
             ["chat_id"] = chatId,
-            ["date"] = 1_790_000_000 + id * 7_200,
+            ["date"] = id > 100_000 ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 1_790_000_000 + id * 7_200,
             ["topic_id"] = chatId == ForumId ? new JsonObject { ["@type"] = "messageTopicForum", ["forum_topic_id"] = TopicOf(id) } : null,
             ["content"] = content
         };
@@ -169,7 +230,7 @@ internal sealed class DemoTdClient : ITdClient
         {
             ["@type"] = "file",
             ["id"] = id,
-            ["size"] = 1000 + (long)id * id * 997,
+            ["size"] = _sent.TryGetValue(id, out var sent) ? new FileInfo(sent.Path).Length : 1000 + (long)id * id * 997,
             ["local"] = new JsonObject
             {
                 ["path"] = done ? PathOf(id) : "",

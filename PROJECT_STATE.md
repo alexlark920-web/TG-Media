@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — T-Explorer Live Status
 
-Last verified against project files: **2026-12-31 (Step 3: navigation)**
+Last verified against project files: **2026-12-31 (Step 4: actions on selected files)**
 
 ## 0. Current Work: familiar file-manager logic (not an Explorer clone)
 
@@ -52,11 +52,23 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Known gaps:** only the first 100 topics of a forum are loaded.
 
-**Next:** 4 file actions on the whole selection (menu and drag still act on one file), 5 transfers and full-chat sorting.
+**Step 4 changes (2026-12-31)**
+- `WorkspaceFileActions.cs`: menu, Ctrl+C, save to a folder, drag out, Delete, and sending by button, Ctrl+V or drop. All act on the whole selection. One long action at a time; its progress, Cancel and result are at the top and survive opening another chat.
+- Nothing is sent or deleted without a dialog that names the chat and the files. Delete: Cancel is the default button, "for the other side too" is off by default, and the dialog says when a file can only disappear for everyone.
+- Files are sent as documents, without compression, one message each (`TelegramMessages.cs`, `TdlibMessageApi.cs`). TDLib 1.8.71 wants the file in a nested `inputDocument`; a contract test asks the real tdjson.dll about every field.
+- Files handed to other programs get the names shown in the list, through hard links in `outbox` in the data folder; links older than a day are removed at start.
+- `FileClipboard.cs` writes CF_HDROP itself: the WinRT clipboard was empty after `Flush`.
+
+**Step 4 verified:** 70 tests; with real mouse and keyboard on made-up chats: menus, delete (cancel, locked files, for everyone), sending by Ctrl+V and drop, one failing file, a chat without the right to post, Cancel, leaving the chat while sending, Ctrl+C read by another program, dragging four files into another program and three files in, own files dropped on the own window.
+
+**Step 4 not verified:** a signed-in account (real sending and deleting), Windows Explorer itself as source or target, saving to a folder and the "Send files" picker (system dialogs), large files.
+
+**Next:** 5 transfers and full-chat sorting.
 
 **Queue (owner's request, 2026-12-31), proposed after step 5:**
 - 6: three modes for a channel or chat: folder with files, photo album / gallery, playlist; a player for the playlist mode (extend the existing one).
 - 7: picture viewer with a basic editor, as in Telegram (the viewer exists, the editor does not). Sending an edited picture needs step 4.
+- 8: several colour themes to choose from; pill-shaped search boxes and buttons where it suits, as in Unigram. The owner's picture: search box and the folder tabs are full pills, small round counters, list rows and the window stay ordinary.
 
 ## 1. Verified Codebase Snapshot
 

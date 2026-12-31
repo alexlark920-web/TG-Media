@@ -136,6 +136,7 @@ public sealed partial class MainWindow : Window
 
         BuildShell();
         AttachNavigationInput();
+        CleanOutbox();
 #if DEBUG
         if (DemoTdClient.IsRequested)
         {
@@ -1021,6 +1022,22 @@ public sealed partial class MainWindow : Window
         var viewModeBox = BuildViewModeBox();
         Grid.SetColumn(viewModeBox, 4);
         toolbar.Children.Add(viewModeBox);
+        var sendBtn = new Button
+        {
+            Content = Icon("\uE898", 15),
+            Width = 44,
+            Height = toolbarHeight,
+            Padding = new Thickness(0),
+            CornerRadius = toolbarCorner
+        };
+        AutomationProperties.SetName(sendBtn, "Отправить файлы в этот чат");
+        ToolTipService.SetToolTip(sendBtn, "Отправить файлы в этот чат… (Ctrl+V или перетащите их в список)");
+        if (chat is not null)
+        {
+            toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(sendBtn, 5);
+            toolbar.Children.Add(sendBtn);
+        }
         AddRow(toolbar, GridLength.Auto);
         _searchBox = searchBox;
 
@@ -1030,7 +1047,7 @@ public sealed partial class MainWindow : Window
 
         var fileList = new FileListView(ThemeBrush) { IsKeyboardSuspended = () => _quickLookOverlay is not null };
         _fileList = fileList;
-        var listHost = new Grid();
+        var listHost = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
         listHost.Children.Add(fileList);
         var emptyText = new TextBlock
         {
@@ -1060,10 +1077,8 @@ public sealed partial class MainWindow : Window
 
         var statusButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var loadMoreBtn = new Button { Content = "Загрузить ещё", Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
-        var cancelExportBtn = new Button { Content = "Отменить экспорт", Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
-        var exportBtn = new Button { Content = "Экспортировать в папку…", Style = AccentButtonStyle, Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        var exportBtn = new Button { Content = "Сохранить в папку…", Style = AccentButtonStyle, Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
         statusButtons.Children.Add(loadMoreBtn);
-        statusButtons.Children.Add(cancelExportBtn);
         statusButtons.Children.Add(exportBtn);
         Grid.SetColumn(statusButtons, 2);
         statusBar.Children.Add(statusButtons);
@@ -1078,10 +1093,12 @@ public sealed partial class MainWindow : Window
         var pageRequests = new LatestRequest(ct);
         CheckBox? headerCheck = null;
 
+        List<TelegramMediaItem> SelectedFiles() => fileList.SelectedItems.Cast<TelegramMediaItem>().ToList();
+
         void UpdateSelection()
         {
             _selectedItems.Clear();
-            foreach (var item in fileList.SelectedItems.Cast<TelegramMediaItem>())
+            foreach (var item in SelectedFiles())
                 _selectedItems[(item.ChatId, item.MessageId, item.FileId)] = item;
 
             var count = _selectedItems.Count;
@@ -1218,7 +1235,9 @@ public sealed partial class MainWindow : Window
             element.DragStarting += async (_, args) =>
             {
                 fileList.CancelGesture();
-                await HandleOutboundDragStartingAsync(args, item, infoLine);
+                // The press that began the drag has selected the item, alone or within its group.
+                var dragged = SelectedFiles();
+                await HandleOutboundDragStartingAsync(args, dragged.Contains(item) ? dragged : [item], infoLine);
             };
             return element;
         }
@@ -1445,83 +1464,28 @@ public sealed partial class MainWindow : Window
             fileList.SetAppearance(AppearanceOf(_viewMode));
         };
 
+        var page = new FilePage(chat, topic, infoLine, SelectedFiles, removed =>
+        {
+            if (ct.IsCancellationRequested)
+                return;
+            _loadedItems.RemoveAll(i => removed.Contains((i.ChatId, i.MessageId)));
+            RenderItems();
+        }, () => _ = FetchNextPageAsync(reset: true));
+        _filePage = page;
+        if (chat is not null)
+        {
+            AttachFileDrop(listHost, page);
+            sendBtn.Click += (_, _) => _ = PickAndSendFilesAsync(page);
+        }
+
         fileList.SelectionChanged += UpdateSelection;
         fileList.PreviewRequested += index => _ = ShowQuickLookAsync(shown, index);
         fileList.OpenRequested += index => OpenItem(shown, index, infoLine);
         fileList.MenuRequested += (index, target, position) =>
-            BuildItemContextFlyout(shown[index], shown, index, infoLine, isGlobalSearch).ShowAt(target, position);
+            BuildFileMenu(page, shown, index).ShowAt(target, position);
         fileList.SetAppearance(AppearanceOf(_viewMode));
 
-        CancellationTokenSource? batchExportCts = null;
-        exportBtn.Click += async (_, _) =>
-        {
-            if (_selectedItems.Count == 0 || _telegramService is null)
-                return;
-
-            var picker = new FolderPicker();
-            picker.FileTypeFilter.Add("*");
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder is null)
-                return;
-
-            batchExportCts?.Cancel();
-            var localCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            batchExportCts = localCts;
-            var exportToken = localCts.Token;
-
-            exportBtn.IsEnabled = false;
-            cancelExportBtn.Visibility = Visibility.Visible;
-            var itemsToExport = _selectedItems.Values.ToList();
-            var completedCount = 0;
-
-            try
-            {
-                using var throttler = new SemaphoreSlim(3);
-                var tasks = itemsToExport.Select(async item =>
-                {
-                    await throttler.WaitAsync(exportToken);
-                    try
-                    {
-                        var cachedPath = await _telegramService.DownloadFileAsync(item.FileId, null, exportToken, priority: 20);
-                        await CopyFileCollisionSafeAsync(cachedPath, folder.Path, SanitizeFileName(item.Name), exportToken);
-                        var done = Interlocked.Increment(ref completedCount);
-                        DispatcherQueue.TryEnqueue(() =>
-                            infoLine.Text = $"Экспортировано {done} из {itemsToExport.Count} файлов в «{folder.Path}»…");
-                    }
-                    finally
-                    {
-                        throttler.Release();
-                    }
-                });
-
-                await Task.WhenAll(tasks);
-                infoLine.Text = $"Готово: экспортировано {completedCount} файлов в «{folder.Path}».";
-            }
-            catch (OperationCanceledException)
-            {
-                infoLine.Text = $"Пакетный экспорт отменён ({completedCount} из {itemsToExport.Count} сохранено).";
-            }
-            catch (InvalidOperationException ex)
-            {
-                infoLine.Text = $"Ошибка загрузки из TDLib ({completedCount} из {itemsToExport.Count} сохранено): {ex.Message}";
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                infoLine.Text = $"Ошибка записи в папку «{folder.Path}» ({completedCount} из {itemsToExport.Count} сохранено). Проверьте права доступа и свободное место.";
-            }
-            finally
-            {
-                if (ReferenceEquals(batchExportCts, localCts))
-                    batchExportCts = null;
-                localCts.Dispose();
-                exportBtn.IsEnabled = true;
-                cancelExportBtn.Visibility = Visibility.Collapsed;
-            }
-        };
-
-        cancelExportBtn.Click += (_, _) => batchExportCts?.Cancel();
+        exportBtn.Click += (_, _) => _ = ExportFilesAsync(SelectedFiles());
         loadMoreBtn.Click += (_, _) => _ = FetchNextPageAsync(reset: false);
 
         fileList.NearBottom += () =>
@@ -1567,97 +1531,9 @@ public sealed partial class MainWindow : Window
         _workspaceHost.Children.Clear();
         _onViewModeChanged = null;
         _refreshWorkspace = null;
+        _filePage = null;
         _fileList = null;
         _searchBox = null;
-    }
-
-    private MenuFlyout BuildItemContextFlyout(
-        TelegramMediaItem item,
-        IReadOnlyList<TelegramMediaItem> currentList,
-        int index,
-        TextBlock statusLabel,
-        bool isGlobalSearch)
-    {
-        var flyout = new MenuFlyout();
-
-        var quickLookItem = new MenuFlyoutItem { Text = "Быстрый просмотр" };
-        quickLookItem.Click += (_, _) => _ = ShowQuickLookAsync(currentList, index);
-        flyout.Items.Add(quickLookItem);
-
-        var openItem = new MenuFlyoutItem { Text = "Скачать и открыть" };
-        openItem.Click += (_, _) => _ = DownloadAndOpenAsync(item, statusLabel);
-        flyout.Items.Add(openItem);
-
-        var saveAsItem = new MenuFlyoutItem { Text = "Сохранить как…" };
-        saveAsItem.Click += (_, _) => _ = SaveFileAsAsync(item, statusLabel);
-        flyout.Items.Add(saveAsItem);
-
-        var revealItem = new MenuFlyoutItem { Text = "Открыть в Проводнике" };
-        revealItem.Click += (_, _) => _ = RevealInExplorerAsync(item, statusLabel);
-        flyout.Items.Add(revealItem);
-
-        flyout.Items.Add(new MenuFlyoutSeparator());
-
-        var copyNameItem = new MenuFlyoutItem { Text = "Копировать имя файла" };
-        copyNameItem.Click += (_, _) =>
-        {
-            var pkg = new DataPackage();
-            pkg.SetText(item.Name);
-            Clipboard.SetContent(pkg);
-            statusLabel.Text = $"Имя «{item.Name}» скопировано в буфер обмена.";
-        };
-        flyout.Items.Add(copyNameItem);
-
-        if (isGlobalSearch && _sourceTree is not null && _sourceTree.AllChatsById.TryGetValue(item.ChatId, out var sourceChat))
-        {
-            var jumpItem = new MenuFlyoutItem { Text = $"Перейти в чат «{sourceChat.Title}»" };
-            jumpItem.Click += (_, _) => Navigate(new NavLocation(NavKind.Chat, ChatId: sourceChat.Id));
-            flyout.Items.Add(jumpItem);
-        }
-
-        return flyout;
-    }
-
-    private async Task HandleOutboundDragStartingAsync(DragStartingEventArgs args, TelegramMediaItem item, TextBlock statusLabel)
-    {
-        if (_telegramService is null)
-        {
-            args.Cancel = true;
-            return;
-        }
-
-        var deferral = args.GetDeferral();
-        using var dragTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        var progress = new Progress<TelegramDownloadProgress>(state =>
-        {
-            statusLabel.Text = state.TotalBytes > 0
-                ? $"Подготовка «{item.Name}» для перетаскивания: {FormatSize(state.DownloadedBytes)} из {FormatSize(state.TotalBytes)}…"
-                : $"Подготовка «{item.Name}» для перетаскивания: {FormatSize(state.DownloadedBytes)}…";
-        });
-
-        try
-        {
-            args.Data.RequestedOperation = DataPackageOperation.Copy;
-            statusLabel.Text = $"Подготовка файла «{item.Name}» для перетаскивания…";
-            var localPath = await _telegramService.DownloadFileAsync(item.FileId, progress, dragTimeout.Token, priority: 24);
-            var storageFile = await StorageFile.GetFileFromPathAsync(localPath);
-            args.Data.SetStorageItems([storageFile], readOnly: true);
-            statusLabel.Text = $"Файл «{item.Name}» передан в перетаскивание Windows.";
-        }
-        catch (OperationCanceledException)
-        {
-            args.Cancel = true;
-            statusLabel.Text = $"Превышено время ожидания загрузки «{item.Name}» для перетаскивания.";
-        }
-        catch
-        {
-            args.Cancel = true;
-            statusLabel.Text = $"Не удалось подготовить «{item.Name}» для перетаскивания.";
-        }
-        finally
-        {
-            deferral.Complete();
-        }
     }
 
     private static CheckBox CompactCheckBox(bool? isChecked, bool isThreeState = false) => new()
@@ -1912,6 +1788,11 @@ public sealed partial class MainWindow : Window
             {
                 GoBack();
                 e.Handled = true;
+            }
+            else if (!e.KeyStatus.WasKeyDown && e.OriginalSource is not (TextBox or PasswordBox))
+            {
+                e.Handled = OnFileShortcut(e.Key,
+                    InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down));
             }
             return;
         }

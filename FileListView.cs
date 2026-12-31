@@ -355,8 +355,9 @@ internal sealed class FileListView : ContentControl
         if (!point.Properties.IsLeftButtonPressed)
             return;
 
-        var ctrl = IsDown(VirtualKey.Control);
-        var shift = IsDown(VirtualKey.Shift);
+        // From the click itself: the key state of the thread can lag right after the window is activated.
+        var ctrl = e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control);
+        var shift = e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift);
         if (index < 0)
         {
             if (!ctrl && !shift)
