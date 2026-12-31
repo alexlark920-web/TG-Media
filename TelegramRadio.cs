@@ -12,7 +12,7 @@ internal sealed partial class TelegramService
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var ct = linked.Token;
-        var found = new Dictionary<long, (int Songs, long Newest)>();
+        var found = new Dictionary<long, (int Songs, long Newest, long Oldest)>();
         var offset = string.Empty;
         for (var page = 0; page < OwnChannelPages; page++)
         {
@@ -20,10 +20,11 @@ internal sealed partial class TelegramService
             if (IsError(answer.RootElement, out _))
                 throw new InvalidOperationException("Не удалось найти каналы с музыкой.");
             var (channels, next) = Radio.ReadMusic(answer.RootElement);
-            foreach (var (chatId, songs, newest) in channels)
+            foreach (var (chatId, songs, newest, oldest) in channels)
             {
-                var known = found.GetValueOrDefault(chatId);
-                found[chatId] = (known.Songs + songs, Math.Max(known.Newest, newest));
+                found[chatId] = found.TryGetValue(chatId, out var known)
+                    ? (known.Songs + songs, Math.Max(known.Newest, newest), Math.Min(known.Oldest, oldest))
+                    : (songs, newest, oldest);
             }
             offset = next;
             if (offset.Length == 0)
@@ -31,7 +32,7 @@ internal sealed partial class TelegramService
         }
 
         var own = new List<RadioChannel>();
-        foreach (var (chatId, (songs, newest)) in found.OrderByDescending(f => f.Value.Songs))
+        foreach (var (chatId, (songs, newest, _)) in found.Where(f => Radio.IsMusicChannel(f.Value.Songs, f.Value.Newest, f.Value.Oldest)).OrderByDescending(f => f.Value.Songs))
             own.Add(new RadioChannel(chatId, await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false), true, songs, newest));
 
         var similar = new Dictionary<long, (int Votes, string Like)>();
@@ -46,6 +47,9 @@ internal sealed partial class TelegramService
         return own;
     }
 
+    private static bool IsMusic(TelegramMediaItem item) =>
+        item.IsPlayable && Radio.IsSong(item.DurationSeconds) && Radio.HasPerformer(ChatModes.TrackText(item.Name, item.PerformerOrTitle).Performer);
+
     /// <summary>Some music from a random place of a channel.</summary>
     /// <returns>The channel with what has been learned about it, and its songs.</returns>
     public async Task<(RadioChannel Channel, IReadOnlyList<TelegramMediaItem> Songs)> TakeMusicAsync(RadioChannel channel, Random random, CancellationToken ct)
@@ -56,9 +60,12 @@ internal sealed partial class TelegramService
         if (songs.Count == 0)
         {
             songs = (await SearchChatMediaAsync(channel.Id, 0, 0, MediaFilterKind.Audio, "", ct).ConfigureAwait(false)).Items;
-            channel = channel with { NewestId = songs.Count > 0 ? songs.Max(s => s.MessageId) : 0 };
+            songs = songs.Where(IsMusic).ToList();
+            var isMusic = channel.IsOwn || songs.Count > 0 && Radio.IsMusicChannel(songs.Count, songs.Max(s => s.MessageId), songs.Min(s => s.MessageId));
+            return isMusic
+                ? (channel with { NewestId = songs.Select(s => s.MessageId).DefaultIfEmpty().Max() }, songs)
+                : (channel with { HasNoMusic = true }, []);
         }
-        songs = songs.Where(s => s.IsPlayable && Radio.IsSong(s.DurationSeconds)).ToList();
-        return (channel with { HasNoMusic = songs.Count == 0 && channel.NewestId == 0 }, songs);
+        return (channel, songs.Where(IsMusic).ToList());
     }
 }

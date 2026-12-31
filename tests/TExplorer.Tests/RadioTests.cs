@@ -122,17 +122,26 @@ public class RadioTests
         Assert.Equal(0, Radio.RandomStart(0, new Random(1)));
     }
 
+    [Theory]
+    [InlineData(96, 500, true)]
+    [InlineData(26, 5000, false)] // News with a song now and then.
+    [InlineData(2, 2, false)]
+    [InlineData(3, 3, true)]
+    public void AMusicChannelPostsMusicOften(int songs, int posts, bool expected) =>
+        Assert.Equal(expected, Radio.IsMusicChannel(songs, (10_000L + posts) << 20, 10_001L << 20));
+
     [Fact]
     public void SongsAreCountedByChannel()
     {
         var (channels, next) = Radio.ReadMusic(JsonDocument.Parse("""
             {"next_offset":"n","messages":[
-              {"id":5,"chat_id":-1,"content":{"@type":"messageAudio","audio":{"duration":200}}},
-              {"id":9,"chat_id":-1,"content":{"@type":"messageAudio","audio":{"duration":100}}},
+              {"id":5,"chat_id":-1,"content":{"@type":"messageAudio","audio":{"duration":200,"performer":"Queen"}}},
+              {"id":9,"chat_id":-1,"content":{"@type":"messageAudio","audio":{"duration":100,"performer":"","file_name":"Queen - One.mp3"}}},
+              {"id":4,"chat_id":-3,"content":{"@type":"messageAudio","audio":{"duration":100,"performer":"<unknown>","file_name":"AUDIO-2023.mp3"}}},
               {"id":3,"chat_id":-2,"content":{"@type":"messageAudio","audio":{"duration":5000}}},
               {"id":3,"chat_id":-2,"content":{"@type":"messageText"}}]}
             """).RootElement);
-        Assert.Equal([(-1L, 2, 9L)], channels);
+        Assert.Equal([(-1L, 2, 9L, 5L)], channels);
         Assert.Equal("n", next);
     }
 

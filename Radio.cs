@@ -88,12 +88,21 @@ internal sealed record RadioTrack<TFile>(TFile File, long ChannelId, string Perf
 internal static partial class Radio
 {
     private const int RecentLimit = 400;
+    private const long IdStep = 1 << 20; // Ids of messages on the server are multiples of it.
 
     /// <summary>How many of the last songs must not come again. Shorter ones are for when there is little music.</summary>
     public static readonly int[] RestAfter = [RecentLimit, 100, 20, 3];
 
     /// <summary>Shorter ones are jingles, longer ones are podcasts and mixes.</summary>
     public static bool IsSong(int seconds) => seconds is >= 60 and <= 900;
+
+    /// <summary>Voice notes and recordings of talks come as audio too, but nobody writes a performer on them.</summary>
+    public static bool HasPerformer(string performer) => PerformerKey(performer) is { Length: > 0 } and not "unknown" and not "unknownartist" and not "неизвестен" and not "неизвестныйисполнитель";
+
+    /// <summary>A news channel with a song now and then is not a music channel: at least one post in twenty has to be a song.</summary>
+    /// <param name="newestId">The first and the last of the songs counted.</param>
+    public static bool IsMusicChannel(int songs, long newestId, long oldestId) =>
+        songs >= 3 && songs * 20L >= (newestId - oldestId) / IdStep + 1;
 
     public static JsonObject BuildFindMusic(string offset) => new()
     {
@@ -110,21 +119,25 @@ internal static partial class Radio
     public static JsonObject BuildSimilar(long chatId) => new() { ["chat_id"] = chatId };
 
     /// <summary>Counts songs by channel.</summary>
-    /// <returns>Channels with the number of songs and the newest message, and the offset of the next page.</returns>
-    public static (List<(long ChatId, int Songs, long Newest)> Channels, string Next) ReadMusic(JsonElement found)
+    /// <returns>Channels with the number of songs, the newest and the oldest of them, and the offset of the next page.</returns>
+    public static (List<(long ChatId, int Songs, long Newest, long Oldest)> Channels, string Next) ReadMusic(JsonElement found)
     {
-        var channels = new List<(long, int, long)>();
+        var channels = new List<(long, int, long, long)>();
         if (found.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Array)
         {
             channels = messages.EnumerateArray()
                 .Where(m => m.TryGetProperty("content", out var content) && content.TryGetProperty("audio", out var audio) &&
-                            audio.TryGetProperty("duration", out var duration) && duration.TryGetInt32(out var seconds) && IsSong(seconds))
+                            audio.TryGetProperty("duration", out var duration) && duration.TryGetInt32(out var seconds) && IsSong(seconds) &&
+                            (HasPerformer(Text(audio, "performer")) || Text(audio, "file_name").Contains(" - ")))
                 .GroupBy(m => m.GetProperty("chat_id").GetInt64())
-                .Select(g => (g.Key, g.Count(), g.Max(m => m.GetProperty("id").GetInt64())))
+                .Select(g => (g.Key, g.Count(), g.Max(m => m.GetProperty("id").GetInt64()), g.Min(m => m.GetProperty("id").GetInt64())))
                 .ToList();
         }
         return (channels, found.TryGetProperty("next_offset", out var next) && next.ValueKind == JsonValueKind.String ? next.GetString()! : string.Empty);
     }
+
+    private static string Text(JsonElement parent, string name) =>
+        parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;
 
     public static List<long> ReadChats(JsonElement chats) =>
         chats.TryGetProperty("chat_ids", out var ids) && ids.ValueKind == JsonValueKind.Array ? ids.EnumerateArray().Select(i => i.GetInt64()).ToList() : [];
@@ -132,10 +145,9 @@ internal static partial class Radio
     /// <summary>A random place in the history of a channel, so that the radio does not play only what is new.</summary>
     public static long RandomStart(long newestId, Random random)
     {
-        const long step = 1 << 20; // Ids of messages on the server are multiples of it.
-        var count = newestId / step;
+        var count = newestId / IdStep;
         // A quarter of the time from the newest one: fresh music matters too.
-        return count < 2 || random.Next(4) == 0 ? 0 : random.NextInt64(1, count + 1) * step;
+        return count < 2 || random.Next(4) == 0 ? 0 : random.NextInt64(1, count + 1) * IdStep;
     }
 
     /// <summary>The same song comes from several channels, with other marks around its name.</summary>

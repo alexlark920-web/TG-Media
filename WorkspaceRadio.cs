@@ -43,6 +43,7 @@ public sealed partial class MainWindow
         if (!again && _radio.Known.Count > 0 && DateTimeOffset.Now - _radio.FoundAt < RadioSearchEvery)
             return;
         TellRadio("Ищем каналы с музыкой…");
+        _radio.Failed.Clear();
         var found = await service.FindMusicChannelsAsync(_radio.Muted, _workspaceLifetime.Token);
         // A new channel that turned out to have no music is not tried again.
         var empty = _radio.Known.Where(c => c.HasNoMusic).Select(c => c.Id).ToHashSet();
@@ -115,7 +116,7 @@ public sealed partial class MainWindow
             var tracks = await NextRadioTracksAsync(service, 5);
             if (tracks.Count == 0)
             {
-                TellRadio(_radio.Known.Count == 0 ? "В ваших каналах не нашлось музыки." : "Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов.");
+                TellRadio(_radio.Known.Count == 0 ? "Среди ваших каналов не нашлось музыкальных." : "Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов.");
                 return;
             }
             if (request != _radioRequest)
@@ -278,7 +279,7 @@ public sealed partial class MainWindow
             text.Children.Add(new TextBlock { Text = channel.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock
             {
-                Text = channel.HasNoMusic ? "Музыки не нашлось" : channel.IsOwn ? "Ваш канал" : $"Похож на «{channel.LikeTitle}»",
+                Text = channel.HasNoMusic ? "Музыки нет или очень мало" : channel.IsOwn ? "Ваш канал" : $"Похож на «{channel.LikeTitle}»",
                 FontSize = 12,
                 Foreground = ThemeBrush("MutedBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis

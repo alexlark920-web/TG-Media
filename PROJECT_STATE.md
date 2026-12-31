@@ -189,8 +189,18 @@ Queue, agreed with the user: (1) creating private channels from the app, each wi
 - Fourth mode of a chat, "Лента": posts with formatted text, links (web addresses only), albums in even rows, files, polls. `Feed.cs` (no WinUI) groups messages and arranges pictures, `TelegramFeed.cs` loads, `WorkspaceFeed.cs` shows. Newest first; older posts load while scrolling; Back returns to the same post. Service messages are left out. The feed needs a connection.
 - The order of modes is kept in `ModeOrder`; the first one is for chats without a choice of their own. It is changed in the settings or by a right click on a tab.
 - Newsfeed of Telegram in TDLib 1.8.71: `getNewsfeed`, `getRecommendedNewsfeed`, `searchRecommendedNewsfeed`, interests, hidden channels. Only if the option `is_newsfeed_available`; with `need_premium_for_newsfeed` only for Premium. Never work around it. Asked twice on 31.12.2026, also 26 s after sign-in: the user's account is Premium, but `is_newsfeed_available` is empty, so Telegram does not offer it to this app yet. Why is not known. Ask again later (`option is_newsfeed_available` in the bot probe).
-- The user wants it for music: posts with tracks from the recommended feed go to the player queue ("radio"). Without the newsfeed: own music channels, `getChatSimilarChats`, and ranking by what the user plays and skips.
+- The user wants it for music: when it opens for this account, it becomes one more source of the radio.
 - Not checked: right-click menus of tabs and of files in the feed, dragging a file out of the feed, a real channel with albums and polls.
+
+### Radio (31.12.2026)
+- Page "Радио": endless music, three modes (mixed, own channels, new channels), like / dislike, send the track to a chat, list of channels with switches. `Radio.cs` (no WinUI): choice and taste; `TelegramRadio.cs`: finding channels and taking music; `WorkspaceRadio.cs`: page, player queue.
+- Channels: `searchMessages` with the audio and channel filters, up to 5 pages; similar ones by `getChatSimilarChats` for the 6 with the most music. Searched again once a day or by the button. Nothing is joined or marked as read.
+- A music channel: at least 3 songs and one post in twenty is a song (1 to 15 min, with a performer). Without this rule news channels brought voice notes.
+- Taste: played for 60 % or to the end counts for the channel and the performer, skipped in the first 30 % and first minute counts against, buttons count three times. Halves in 60 days. In an ordinary playlist only listening counts, a skip does not. The last 400 songs do not repeat; with little music the limit gets shorter.
+- `radio.json` in the data folder, only on this PC; deleted on sign-out.
+- Verified: 325 tests; demo: modes, likes, switching a channel off, a collection smaller than the memory; the user's account: 2 own music channels, 20 similar ones, tracks of all three modes play. Not verified: an hour of continuous listening, how well taste works over days, light theme and a narrow window of this page.
+
+---
 
 ## 1. Verified Codebase Snapshot
 
