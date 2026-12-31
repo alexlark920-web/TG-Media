@@ -233,6 +233,8 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Release 1.1.1 is on GitHub. Verified: 346 tests; pause and going on from the post; recorded colours under the pointer in the sidebar, buttons, tabs, feed and a context menu change step by step without a flash, both themes looked at; an installed 1.1.0 found, downloaded and installed 1.1.1 with its own button and started again. Not verified: hover in drop-down lists, a clean Windows.
 - `artifacts\step9` is a copy without the installer: its update button opens the installer's first page instead of updating in place.
 
+- After 1.1.1, not released yet: "Like" on the radio is a switch (`ToggleButton`, `_radioLikes`), not a button that goes grey. A second click takes the like back (`Radio.Learn` with a negative weight), "Dislike" takes it back too, and the mark stays when the page is opened again. Checked in the demo.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**

@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace TExplorer;
 
@@ -14,6 +15,7 @@ public sealed partial class MainWindow
     private RadioMemory _radio = new();
     private readonly List<RadioTrack<TelegramMediaItem>> _radioPool = [];
     private readonly SemaphoreSlim _radioWork = new(1, 1); // The search, the start and the next tracks change the same lists.
+    private readonly HashSet<(long, long, int)> _radioLikes = []; // Tracks liked with the button since the start.
     private string _radioStatus = string.Empty;
     private int _radioRequest;
     private Action? _onRadioChanged;
@@ -363,15 +365,32 @@ public sealed partial class MainWindow
             said.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => said.Visibility = said.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
             said.Visibility = Visibility.Collapsed;
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var like = Pill("\uE8E1", Tr("Нравится"), () =>
+            void SetLiked(bool isLiked)
             {
-                LearnAbout(item, RadioReaction.Liked, true, 3);
-                actions.Children.OfType<Button>().First().IsEnabled = false;
-                said.Text = Tr("Такая музыка будет звучать чаще.");
-            });
+                if (isLiked ? _radioLikes.Add(item.Key) : _radioLikes.Remove(item.Key))
+                    LearnAbout(item, RadioReaction.Liked, true, isLiked ? 3 : -3);
+            }
+            var like = new ToggleButton { Content = IconLabel("\uE8E1", Tr("Нравится")), IsChecked = _radioLikes.Contains(item.Key), Height = 36, Padding = new Thickness(16, 0, 18, 0), CornerRadius = new CornerRadius(18) };
+            AutomationProperties.SetName(like, Tr("Нравится"));
+            foreach (var suffix in new[] { "", "PointerOver", "Pressed" })
+            {
+                like.Resources[$"ToggleButtonBackgroundChecked{suffix}"] = ThemeBrush(suffix == "" ? "AccentSubtleBrush" : "AccentStrongBgBrush");
+                like.Resources[$"ToggleButtonForegroundChecked{suffix}"] = ThemeBrush("AccentBrush");
+                like.Resources[$"ToggleButtonBorderBrushChecked{suffix}"] = ThemeBrush("AccentBrush");
+            }
+            void ExplainLike() => ToolTipService.SetToolTip(like, like.IsChecked == true ? Tr("Нажмите ещё раз, чтобы снять отметку") : null);
+            ExplainLike();
+            like.Click += (_, _) =>
+            {
+                var isLiked = like.IsChecked == true;
+                SetLiked(isLiked);
+                said.Text = isLiked ? Tr("Такая музыка будет звучать чаще.") : string.Empty;
+                ExplainLike();
+            };
             actions.Children.Add(like);
             actions.Children.Add(Pill("\uE8E0", Tr("Не нравится"), () =>
             {
+                SetLiked(false);
                 LearnAbout(item, RadioReaction.Skipped, true, 3);
                 SkipTrack(1);
             }));

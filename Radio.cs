@@ -171,6 +171,7 @@ internal static partial class Radio
     }
 
     /// <param name="channelId">0 for music that did not come from the radio: it tells about the performer only.</param>
+    /// <param name="weight">Negative takes a reaction back.</param>
     public static void Learn(RadioMemory memory, long channelId, string performer, RadioReaction reaction, DateTimeOffset now, double weight = 1)
     {
         if (reaction == RadioReaction.None)
@@ -178,7 +179,7 @@ internal static partial class Radio
         RadioScore Add(RadioScore? score)
         {
             var faded = score?.Fade(now) ?? new RadioScore(0, 0, now);
-            return reaction == RadioReaction.Liked ? faded with { Liked = faded.Liked + weight } : faded with { Skipped = faded.Skipped + weight };
+            return reaction == RadioReaction.Liked ? faded with { Liked = Math.Max(0, faded.Liked + weight) } : faded with { Skipped = Math.Max(0, faded.Skipped + weight) };
         }
         if (channelId != 0)
             memory.Channels[channelId] = Add(memory.Channels.GetValueOrDefault(channelId));

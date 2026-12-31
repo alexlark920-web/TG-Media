@@ -71,6 +71,17 @@ public class RadioTests
     }
 
     [Fact]
+    public void ALikeCanBeTakenBack()
+    {
+        var memory = new RadioMemory();
+        Radio.Learn(memory, 1, "Queen", RadioReaction.Liked, Now, 3);
+        Radio.Learn(memory, 1, "Queen", RadioReaction.Liked, Now.AddHours(1), -3);
+
+        Assert.Equal(1, Radio.Taste(memory.Channels[1], Now.AddHours(1)), 3);
+        Assert.True(memory.Performers["queen"].Liked >= 0); // It has faded a little in between.
+    }
+
+    [Fact]
     public void LikedMusicComesMoreOftenAndPerformersTakeTurns()
     {
         var memory = new RadioMemory();
