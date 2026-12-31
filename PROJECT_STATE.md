@@ -145,7 +145,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 **Verified:** 211 tests; in the demo: cancel, sign out, files deleted, sign in again by phone, a 900 px window; Release starts and closes. **Not verified:** signing out of a real account.
 
 **Foldable sidebar sections (2026-12-31, owner's request)**
-- Telegram folders, channels, groups and private chats fold by a click on the heading; the choice is kept in `view.preferences` (`foldedSections`), all are open at first. Code: `SidebarSections.cs`.
+- (Replaced on 01.01.2027 by one list.) Telegram folders, channels, groups and private chats fold by a click on the heading; the choice is kept in `view.preferences` (`foldedSections`), all are open at first. Code: `SidebarSections.cs`.
 - The sidebar search looks into folded sections. When the open chat is in a folded section, its heading is coloured.
 - Fixed: a sidebar search without results showed the heading of Telegram folders instead of "nothing found".
 
@@ -273,8 +273,11 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Trap: `AttachMediaStreamAsync` calls `StopMedia`, which clears `_activeMediaElement`; compare `element.MediaPlayer` with `_mediaPlayer` instead.
 - Seen in the demo with made-up ads: feed, bar, bot, search, video, views, clicks, question before a link, sponsor info, report. Seen twice in one launch and not reproduced in three later ones: opening a video hid the player bar but no viewer appeared, cause unknown. Not verified: the user's account and real ads. Test channel that always has one: https://t.me/SecretAdTestChannel (the user has to join it themself).
 
-### Queue: a lighter sidebar (asked for on 01.01.2027, layout to be chosen by the user)
-- The same chat stands in its Telegram folder(s), in its section by type and on the page "Обзор", which repeats all sections. Every copy is highlighted.
+### One list of chats on the left (01.01.2027)
+- The user chose one list: each chat stands once, in the order of Telegram. A button above it picks all chats, one kind (channels, groups and forums, private chats and bots) or a Telegram folder; the choice is kept as `chatList` in `view.preferences`. The folding sections are gone, and `foldedSections` with them.
+- A search ignores the choice and looks through all chats and the archive ("(архив)" after the name). Saved messages have only their own button.
+- `ChatLists.cs` decides (tests in `ChatListTests.cs`), `SidebarChats.cs` draws. The page of a folder is still reachable through the path above a chat.
+- The page "Обзор" still lists all chats; not changed.
 
 ## 1. Verified Codebase Snapshot
 

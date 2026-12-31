@@ -113,7 +113,7 @@ public sealed partial class MainWindow
         _miniThumbCache.Clear();
         _thumbFilePathCache.Clear();
         _forumTopicsCache.Clear();
-        _expandedFolderIds.Clear();
+        _chatList = null; // A folder of that account.
         _expandedForumChatIds.Clear();
         _pendingPostLoginNavigate = false;
         _history.Reset(new NavLocation(NavKind.Settings));

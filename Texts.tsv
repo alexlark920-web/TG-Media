@@ -67,17 +67,11 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Избранное	Saved Messages	Збережене
 Радио	Radio	Радіо
 Архив	Archive	Архів
-Найти папку или чат	Find a folder or chat	Знайти папку або чат
 Создать канал	Create a channel	Створити канал
 Создать закрытый канал: плейлист, галерею, папку с файлами или ленту	Create a private channel: a playlist, a gallery, a folder of files or a feed	Створити закритий канал: плейлист, галерею, папку з файлами або стрічку
 Настройки	Settings	Налаштування
 Не подключено	Not connected	Не підключено
 Чаты появятся после входа в Telegram	Chats appear after you sign in to Telegram	Чати з’являться після входу в Telegram
-ПАПКИ TELEGRAM	TELEGRAM FOLDERS	ПАПКИ TELEGRAM
-КАНАЛЫ ({0})	CHANNELS ({0})	КАНАЛИ ({0})
-ГРУППЫ И ФОРУМЫ ({0})	GROUPS AND FORUMS ({0})	ГРУПИ ТА ФОРУМИ ({0})
-ЛИЧНЫЕ ЧАТЫ И БОТЫ ({0})	PRIVATE CHATS AND BOTS ({0})	ПРИВАТНІ ЧАТИ ТА БОТИ ({0})
-АРХИВ ({0})	ARCHIVE ({0})	АРХІВ ({0})
 Ничего не найдено	Nothing found	Нічого не знайдено
 Доступно без интернета	Available offline	Доступно без інтернету
 Раскрыть или свернуть «{0}»	Expand or collapse “{0}”	Розгорнути або згорнути «{0}»
@@ -325,9 +319,6 @@ Telegram не создал канал. Попробуйте позже.	Telegram
 Повтор одного трека	Repeat one track	Повтор одного треку
 Повтор всего списка	Repeat the whole list	Повтор усього списку
 Повтор выключен	Repeat is off	Повтор вимкнено
-{0} раздел «{1}»	{0} the section “{1}”	{0} розділ «{1}»
-Развернуть	Expand	Розгорнути
-Свернуть	Collapse	Згорнути
 Скрыть «Архив»	Hide “Archive”	Приховати «Архів»
 Вернуть можно в настройках	You can bring it back in the settings	Повернути можна в налаштуваннях
 «Архив» скрыт. Вернуть его можно в настройках.	“Archive” is hidden. You can bring it back in the settings.	«Архів» приховано. Повернути його можна в налаштуваннях.
@@ -803,3 +794,10 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Скрыть	Hide	Приховати
 Скрыть через {0}	Hide in {0}	Приховати через {0}
 Открыть рекламу «{0}»	Open the advertisement “{0}”	Відкрити рекламу «{0}»
+Найти чат	Find a chat	Знайти чат
+Все чаты	All chats	Усі чати
+Каналы	Channels	Канали
+Группы и форумы	Groups and forums	Групи та форуми
+Личные чаты и боты	Private chats and bots	Приватні чати та боти
+Список чатов: {0}	List of chats: {0}	Список чатів: {0}
+{0} (архив)	{0} (archive)	{0} (архів)

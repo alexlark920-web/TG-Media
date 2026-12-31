@@ -57,7 +57,6 @@ public sealed partial class MainWindow : Window
 
     private TelegramService? _telegramService;
     private TelegramSourceTree? _sourceTree;
-    private readonly HashSet<int> _expandedFolderIds = [];
     private readonly HashSet<long> _expandedForumChatIds = [];
     private readonly Dictionary<long, IReadOnlyList<TelegramForumTopic>> _forumTopicsCache = [];
 
@@ -130,7 +129,7 @@ public sealed partial class MainWindow : Window
         _showsArchive = viewPrefs.ShowsArchive;
         _playsInBackground = viewPrefs.PlaysInBackground;
         _levelsVolume = viewPrefs.LevelsVolume;
-        _foldedSections = [.. viewPrefs.FoldedSections ?? []];
+        _chatList = viewPrefs.ChatList;
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
         _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
@@ -328,7 +327,7 @@ public sealed partial class MainWindow : Window
 
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });
 
-        var filter = BuildSearchField(Tr("Найти папку или чат"), 34);
+        var filter = BuildSearchField(Tr("Найти чат"), 34);
         var filterRow = new Grid { ColumnSpacing = 6, Margin = new Thickness(2, 0, 2, 2) };
         filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -342,6 +341,7 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(_createChannel, 1);
         filterRow.Children.Add(_createChannel);
         topNav.Children.Add(filterRow);
+        topNav.Children.Add(BuildChatListPicker());
 
         Grid.SetRow(topNav, 1);
         sidebar.Children.Add(topNav);
@@ -423,6 +423,7 @@ public sealed partial class MainWindow : Window
         _topNavButtons["archive"].Button.Visibility = _showsArchive && _sourceTree?.ArchiveChats.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_createChannel is not null)
             _createChannel.Visibility = _sourceTree is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateChatListPicker();
         _sourceTreeHost.Children.Clear();
         var before = _treeKeys;
         _treeKeys = [];
@@ -441,79 +442,19 @@ public sealed partial class MainWindow : Window
         }
 
         var filter = _sourceFilterBox?.Text.Trim() ?? string.Empty;
-        bool Matches(string title) =>
-            string.IsNullOrEmpty(filter) || title.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+        // One list, so that no chat stands here twice. A search goes past the choice above it.
+        var savedId = _telegramService?.SavedMessagesChatId ?? 0;
+        var list = ChatLists.Choose(_sourceTree, _chatList, savedId);
+        var folderId = filter.Length == 0 ? _sourceTree.Folders.FirstOrDefault(f => ChatLists.OfFolder(f.Id) == list)?.Id ?? 0 : 0;
+        var archived = _sourceTree.ArchiveChats.Select(c => c.Id).ToHashSet();
+        foreach (var chat in filter.Length > 0 ? ChatLists.Find(_sourceTree, filter, savedId) : ChatLists.Pick(_sourceTree, list, savedId))
+            AddChatTreeNode(chat, new NavLocation(NavKind.Chat, folderId, chat.Id, FromArchive: filter.Length > 0 && archived.Contains(chat.Id)));
 
-        // 1. Telegram Chat Folders
-        if (_sourceTree.Folders.Count > 0)
-        {
-            var folders = _sourceTree.Folders
-                .Where(f => Matches(f.Title) || f.IncludedChatIds.Any(id => _sourceTree.AllChatsById.TryGetValue(id, out var c) && Matches(c.Title)))
-                .ToList();
-            foreach (var folder in AddTreeSection(TreeSection.Folders, Tr("ПАПКИ TELEGRAM"), folders))
-            {
-                var folderChats = folder.IncludedChatIds
-                    .Select(id => _sourceTree.AllChatsById.TryGetValue(id, out var c) ? c : null)
-                    .Where(c => c is not null)
-                    .Cast<TelegramChat>()
-                    .Where(c => Matches(folder.Title) || Matches(c.Title))
-                    .ToList();
-
-                var isExpanded = _expandedFolderIds.Contains(folder.Id) || !string.IsNullOrEmpty(filter);
-                var chevron = isExpanded ? "\uE70D" : "\uE76C";
-                var folderKey = $"folder:{folder.Id}";
-                _sourceTreeHost.Children.Add(TreeItemButton(folderKey, FolderIcons.Choose(folder.IconName, folder.Title, folder.IncludedChatIds
-                        .Select(id => _sourceTree.AllChatsById.GetValueOrDefault(id)).OfType<TelegramChat>()
-                        .Select(c => c.IsBot ? "Bots" : c.Category == ChatCategory.Channel ? "Channels" : c.Category == ChatCategory.PrivateOrBot ? "Private" : "Groups")), $"{folder.Title} ({folderChats.Count})", 0,
-                    () => Navigate(new NavLocation(NavKind.Folder, folder.Id)), chevron, () =>
-                    {
-                        if (!_expandedFolderIds.Remove(folder.Id))
-                            _expandedFolderIds.Add(folder.Id);
-                        RenderSourceTree();
-                    }));
-
-                if (isExpanded)
-                {
-                    foreach (var chat in folderChats)
-                        AddChatTreeNode(chat, new NavLocation(NavKind.Chat, folder.Id, chat.Id), indent: 16);
-                }
-            }
-        }
-
-        // 2. Channels
-        var channels = _sourceTree.MainChats
-            .Where(c => c.Category == ChatCategory.Channel && Matches(c.Title))
-            .ToList();
-        foreach (var ch in AddTreeSection(TreeSection.Channels, Tr($"КАНАЛЫ ({channels.Count})"), channels))
-            AddChatTreeNode(ch, new NavLocation(NavKind.Chat, ChatId: ch.Id), indent: 0);
-
-        // 3. Groups & Forums
-        var groups = _sourceTree.MainChats
-            .Where(c => c.Category == ChatCategory.GroupOrForum && Matches(c.Title))
-            .ToList();
-        foreach (var grp in AddTreeSection(TreeSection.Groups, Tr($"ГРУППЫ И ФОРУМЫ ({groups.Count})"), groups))
-            AddChatTreeNode(grp, new NavLocation(NavKind.Chat, ChatId: grp.Id), indent: 0);
-
-        // 4. Private & Bots
-        var privates = _sourceTree.MainChats
-            .Where(c => c.Category == ChatCategory.PrivateOrBot && Matches(c.Title))
-            .OrderBy(c => c.IsBot)
-            .ToList();
-        foreach (var p in AddTreeSection(TreeSection.Private, Tr($"ЛИЧНЫЕ ЧАТЫ И БОТЫ ({privates.Count})"), privates))
-            AddChatTreeNode(p, new NavLocation(NavKind.Chat, ChatId: p.Id), indent: 0);
-
-        // 5. The archive has its own button above; its chats are listed here only when searched for
-        var archive = _sourceTree.ArchiveChats
-            .Where(c => filter.Length > 0 && Matches(c.Title))
-            .ToList();
-        foreach (var chat in AddTreeSection(TreeSection.Archive, Tr($"АРХИВ ({archive.Count})"), archive))
-            AddChatTreeNode(chat, new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: true), indent: 0);
-
-        if (_sourceTreeHost.Children.Count == 0 && !string.IsNullOrEmpty(filter))
+        if (_sourceTreeHost.Children.Count == 0)
         {
             _sourceTreeHost.Children.Add(new TextBlock
             {
-                Text = Tr("Ничего не найдено"),
+                Text = filter.Length > 0 ? Tr("Ничего не найдено") : Tr("Здесь пока нет чатов."),
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Foreground = ThemeBrush("MutedBrush"),
@@ -522,19 +463,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void AddChatTreeNode(TelegramChat chat, NavLocation location, int indent)
+    private void AddChatTreeNode(TelegramChat chat, NavLocation location)
     {
         if (_sourceTreeHost is null)
             return;
 
+        var title = location.FromArchive ? Tr($"{chat.Title} (архив)") : chat.Title;
         if (!chat.IsForum)
         {
-            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), chat.Title, indent, () => Navigate(location), isKept: _offline.Sets.Any(s => s.ChatId == chat.Id)));
+            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), title, 0, () => Navigate(location), isKept: _offline.Sets.Any(s => s.ChatId == chat.Id)));
             return;
         }
 
         var expanded = _expandedForumChatIds.Contains(chat.Id);
-        _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), chat.Title, indent,
+        _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), title, 0,
             () => Navigate(location), expanded ? "\uE70D" : "\uE76C", () => ToggleForum(chat)));
 
         if (expanded && _forumTopicsCache.TryGetValue(chat.Id, out var topics))
@@ -542,7 +484,7 @@ public sealed partial class MainWindow : Window
             foreach (var topic in topics)
             {
                 var topicLocation = location with { Kind = NavKind.Topic, TopicId = topic.ForumTopicId };
-                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), "\uE8BD", topic.Name, indent + 20, () => Navigate(topicLocation),
+                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), "\uE8BD", topic.Name, 20, () => Navigate(topicLocation),
                     isKept: _offline.Sets.Any(s => s.ChatId == chat.Id && s.TopicId == topic.ForumTopicId)));
             }
         }
