@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         var found = await service.FindMusicChannelsAsync(_radio.Muted, _workspaceLifetime.Token);
         // A new channel that turned out to have no music is not tried again.
         var empty = _radio.Known.Where(c => c.HasNoMusic).Select(c => c.Id).ToHashSet();
-        _radio.Known = found.Select(c => c with { HasNoMusic = !c.IsOwn && empty.Contains(c.Id) }).ToList();
+        _radio.Known = Radio.WithPerformers(_radio, found.Select(c => c with { HasNoMusic = !c.IsOwn && empty.Contains(c.Id) }).ToList());
         _radio.FoundAt = DateTimeOffset.Now;
         SaveRadio();
     }
@@ -77,12 +77,14 @@ public sealed partial class MainWindow
         }
         for (var round = 0; round < 4 && picked.Count < count; round++)
         {
-            foreach (var channel in Radio.PickChannels(_radio, 3, DateTimeOffset.Now, Random.Shared))
+            foreach (var next in Radio.PickChannels(_radio, 3, DateTimeOffset.Now, Random.Shared))
             {
+                var performer = Radio.PickFavorite(_radio, DateTimeOffset.Now, Random.Shared, always: isStart, chance: ChanceOf);
+                var channel = performer is null ? next : Radio.ChannelFor(_radio, performer, HomesOf(performer), next, Random.Shared);
                 RadioChannel learned;
                 try
                 {
-                    (learned, var songs) = await service.TakeMusicAsync(channel, Radio.PickFavorite(_radio, DateTimeOffset.Now, Random.Shared, always: isStart), Random.Shared, _workspaceLifetime.Token);
+                    (learned, var songs) = await service.TakeMusicAsync(channel, performer, Random.Shared, _workspaceLifetime.Token);
                     var known = _radioPool.Select(t => t.File.Key).ToHashSet();
                     _radioPool.AddRange(songs.Where(s => !known.Contains(s.Key)).Select(WithLocalCopy).Select(s =>
                     {
@@ -121,12 +123,20 @@ public sealed partial class MainWindow
         {
             if (request != _radioRequest)
                 return; // Asked again since then, with another mode.
+            if (_radio.Favorites.Count > 0)
+                _ = FindPerformersAsync(); // Tells in which channels the chosen ones are; the start does not wait for it.
             await FindRadioChannelsAsync(service, again: false);
+            // Right after the choice the first channels of the chosen performers are worth a short wait; without any others, a longer one.
+            if (FindFavoriteChannelsAsync() is { IsCompleted: false } search && _radio.Mode != RadioMode.Own && _radio.Known.All(c => c.Performer.Length == 0))
+            {
+                TellRadio(Tr("Ищем каналы с музыкой…"));
+                await Task.WhenAny(search, WaitForPerformerAsync(TimeSpan.FromSeconds(_radio.Known.Count == 0 ? 40 : 6)));
+            }
             TellRadio(Tr("Подбираем треки…"));
             var tracks = await NextRadioTracksAsync(service, 5, isStart: true);
             if (tracks.Count == 0)
             {
-                TellRadio(_radio.Known.Count == 0 ? Tr("Среди ваших каналов не нашлось музыкальных.") : Tr("Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов."));
+                TellRadio(_radio.Known.Count == 0 ? Tr("Каналов с музыкой не нашлось. Отметьте любимых исполнителей, и радио поищет их в Telegram.") : Tr("Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов."));
                 return;
             }
             if (request != _radioRequest)
@@ -273,6 +283,8 @@ public sealed partial class MainWindow
             {
                 await FindRadioChannelsAsync(service, again: true);
                 TellRadio(string.Empty);
+                _radio.Searched.Clear();
+                _ = FindFavoriteChannelsAsync();
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
             {
@@ -294,7 +306,7 @@ public sealed partial class MainWindow
             text.Children.Add(new TextBlock { Text = channel.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock
             {
-                Text = channel.HasNoMusic ? Tr("Музыки нет или очень мало") : channel.IsOwn ? Tr("Ваш канал") : Tr($"Похож на «{channel.LikeTitle}»"),
+                Text = channel.HasNoMusic ? Tr("Музыки нет или очень мало") : channel.IsOwn ? Tr("Ваш канал") : channel.Performer.Length > 0 ? Tr($"Здесь есть {channel.Performer}") : Tr($"Похож на «{channel.LikeTitle}»"),
                 FontSize = 12,
                 Foreground = ThemeBrush("MutedBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis
@@ -427,7 +439,8 @@ public sealed partial class MainWindow
         void RenderTaste()
         {
             var names = string.Join(", ", _radio.Favorites.Take(6));
-            var state = $"{_performers?.Count} {_radio.Favorites.Count} {names}";
+            var missing = string.Join(", ", _radio.Favorites.Where(f => PlaceOf(f) == PerformerPlace.Nowhere));
+            var state = $"{_performers?.Count} {_radio.Favorites.Count} {names} {missing} {_searchedPerformer}";
             if (state == drawnTaste)
                 return;
             drawnTaste = state;
@@ -436,6 +449,10 @@ public sealed partial class MainWindow
                 chosen.Children.Add(BuildFaces(_radio.Favorites, 44, _workspaceLifetime.Token));
             chosen.Children.Add(Note(_radio.Favorites.Count == 0 ? Tr("Отметьте несколько исполнителей, и радио сразу начнёт с того, что вам близко.")
                 : _radio.Favorites.Count > 6 ? Tr($"{names} и ещё {_radio.Favorites.Count - 6}") : names));
+            if (_searchedPerformer is { } looked)
+                chosen.Children.Add(Note(Tr($"Ищем в Telegram каналы, где есть {looked}…")));
+            else if (missing.Length > 0)
+                chosen.Children.Add(Note(Tr($"Пока не нашлись: {missing}. Радио поищет их снова позже.")));
             chosen.Children.Add(Pill("\uE77B", _radio.Favorites.Count == 0 ? Tr("Выбрать исполнителей") : Tr("Изменить выбор"), () => _ = ChooseTasteAsync()));
         }
 

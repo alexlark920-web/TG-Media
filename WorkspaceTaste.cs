@@ -20,6 +20,87 @@ public sealed partial class MainWindow
 
     private List<Performer<TelegramMediaItem>>? _performers; // Null until the channels have been looked through.
     private bool _isOfferingTaste;
+    private Task<bool>? _performerSearch;
+    private Task _favoriteSearch = Task.CompletedTask;
+    private string? _searchedPerformer; // Whose channels are being looked for.
+    private Action? _onPerformerFound;
+
+    private enum PerformerPlace
+    {
+        Unknown,
+        Searching,
+        Own,
+        Public,
+        Nowhere
+    }
+
+    /// <summary>Where the radio can take songs of a chosen performer from.</summary>
+    private PerformerPlace PlaceOf(string performer)
+    {
+        var key = Radio.PerformerKey(performer);
+        return _performers?.Find(p => p.Key == key) is { Songs: > 0 } ? PerformerPlace.Own
+            : Radio.ChannelsOf(_radio, performer).Count > 0 ? PerformerPlace.Public
+            : _radio.Searched.ContainsKey(key) ? _performers is null ? PerformerPlace.Unknown : PerformerPlace.Nowhere
+            : _favoriteSearch.IsCompleted ? PerformerPlace.Unknown : PerformerPlace.Searching;
+    }
+
+    private IReadOnlySet<long>? HomesOf(string performer) => _performers?.Find(p => p.Key == Radio.PerformerKey(performer))?.Channels;
+
+    private double ChanceOf(string performer) => PlaceOf(performer) switch
+    {
+        PerformerPlace.Own or PerformerPlace.Public => 1,
+        PerformerPlace.Nowhere => 0,
+        _ => 0.1
+    };
+
+    /// <summary>Looks for public channels of the chosen performers, one after another. Nothing is joined.</summary>
+    private Task FindFavoriteChannelsAsync()
+    {
+        if (_favoriteSearch.IsCompleted && _telegramService is { IsReady: true, IsOffline: false } service && Radio.NextToSearch(_radio, DateTimeOffset.Now) is not null)
+            _favoriteSearch = SearchAsync(service);
+        return _favoriteSearch;
+
+        async Task SearchAsync(TelegramService service)
+        {
+            await Task.Yield(); // The task has to be known before anyone asks about it.
+            var memory = _radio;
+            try
+            {
+                while (memory == _radio && Radio.NextToSearch(memory, DateTimeOffset.Now) is { } performer)
+                {
+                    _searchedPerformer = performer;
+                    TellFound();
+                    var channels = await service.FindChannelsOfAsync(performer, memory.Muted, _workspaceLifetime.Token);
+                    if (memory != _radio)
+                        return; // Signed out.
+                    Radio.Found(memory, performer, channels, DateTimeOffset.Now);
+                    SaveRadio();
+                    await Task.Delay(500, _workspaceLifetime.Token); // Telegram does not like many searches in a row.
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                // The next start of the radio goes on from here.
+            }
+            finally
+            {
+                _searchedPerformer = null;
+                DispatcherQueue.TryEnqueue(TellFound); // After the task has ended.
+            }
+        }
+
+        void TellFound()
+        {
+            _onPerformerFound?.Invoke();
+            _onRadioChanged?.Invoke();
+        }
+    }
+
+    private async Task WaitForPerformerAsync(TimeSpan patience)
+    {
+        for (var until = DateTimeOffset.Now + patience; DateTimeOffset.Now < until && _radio.Known.All(c => c.Performer.Length == 0);)
+            await Task.Delay(200, _workspaceLifetime.Token);
+    }
 
     private static string GenreName(Genre genre) => genre switch
     {
@@ -36,10 +117,11 @@ public sealed partial class MainWindow
 
     /// <summary>Looks through the channels once; afterwards the list is ready at once.</summary>
     /// <returns>False when it did not work: then only well-known performers can be shown.</returns>
-    private async Task<bool> FindPerformersAsync()
+    private Task<bool> FindPerformersAsync() =>
+        _performers is not null ? Task.FromResult(true) : _performerSearch is { IsCompleted: false } running ? running : _performerSearch = SearchPerformersAsync();
+
+    private async Task<bool> SearchPerformersAsync()
     {
-        if (_performers is not null)
-            return true;
         if (_telegramService is not { IsReady: true, IsOffline: false } service)
             return false;
         try
@@ -58,17 +140,21 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Once after the installation or an update, when there is music to choose from and nothing else is going on.</summary>
+    /// <summary>Once after the installation or an update, when nothing else is going on.</summary>
     private async void OfferTaste()
     {
         if (_radio.TasteAsked || _isOfferingTaste)
             return;
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("TEXPLORER_BOT_PROBE") is { Length: > 0 })
+            return; // A check must not use up the only offer.
+#endif
         _isOfferingTaste = true;
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(2), _workspaceLifetime.Token); // The window comes up first.
-            if (!await FindPerformersAsync() || _performers is not { Count: >= 5 })
-                return; // The radio could not play the choice yet. The button on its page stays.
+            if (!await FindPerformersAsync())
+                return; // No connection: the next start offers it.
             while (_isAsking || _quickLookOverlay is not null || _isSigningOut || _showingSettings || _transfers.ActiveCount > 0)
                 await Task.Delay(TimeSpan.FromSeconds(5), _workspaceLifetime.Token);
             if (!_radio.TasteAsked && _telegramService is { IsReady: true })
@@ -196,6 +282,8 @@ public sealed partial class MainWindow
             Radio.SetFavorite(_radio, performer.Name, isOn);
             SaveRadio(); // At once: closing the window loses nothing.
             if (isOn)
+                _ = FindFavoriteChannelsAsync(); // Ready by the time the radio starts.
+            if (isOn)
             {
                 var at = shown.FindIndex(p => p.Key == performer.Key);
                 if (at < 0)
@@ -229,7 +317,6 @@ public sealed partial class MainWindow
             var name = new TextBlock { Text = performer.Name, FontSize = 13, Foreground = ThemeBrush("SecondaryBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
             var isWritten = performer is { Songs: 0, Genre: Genre.None };
             var line = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            line.Text = performer.Songs > 0 ? Tr($"Треков: {performer.Songs}") : GenreName(performer.Genre);
             var tile = new ToggleButton
             {
                 Width = 104,
@@ -258,8 +345,16 @@ public sealed partial class MainWindow
                 var isNew = isOn && ring.Visibility == Visibility.Collapsed && tile.IsLoaded;
                 tile.IsChecked = isOn;
                 ring.Visibility = badge.Visibility = isOn ? Visibility.Visible : Visibility.Collapsed;
-                if (isWritten)
-                    line.Text = isOn ? Tr("Добавлен вами") : Tr("Добавить");
+                // Those who are not in the user's channels are looked for in Telegram at once.
+                line.Text = performer.Songs > 0 ? Tr($"Треков: {performer.Songs}")
+                    : !isOn ? isWritten ? Tr("Добавить") : GenreName(performer.Genre)
+                    : PlaceOf(performer.Name) switch
+                    {
+                        PerformerPlace.Searching => Tr("Ищем…"),
+                        PerformerPlace.Public => Tr("Есть в Telegram"),
+                        PerformerPlace.Nowhere => Tr("Пока не нашли"),
+                        _ => isWritten ? Tr("Добавлен вами") : GenreName(performer.Genre)
+                    };
                 AutomationProperties.SetHelpText(tile, line.Text);
                 name.FontWeight = isOn ? FontWeights.SemiBold : FontWeights.Normal;
                 if (isNew)
@@ -356,6 +451,11 @@ public sealed partial class MainWindow
             RenderTiles();
         };
 
+        _onPerformerFound = () =>
+        {
+            foreach (var (_, mark) in tiles.Values)
+                mark();
+        };
         _radio.TasteAsked = true;
         SaveRadio();
         var panel = new StackPanel { Spacing = 14, Width = width, Children = { intro, searchHost, loading, scroller, summary } };
@@ -377,6 +477,7 @@ public sealed partial class MainWindow
             else
                 Fill();
         });
+        _onPerformerFound = null;
         closing.Cancel();
 
         _onRadioChanged?.Invoke();

@@ -129,9 +129,39 @@ public class RadioTests
         Assert.InRange(picked.Count(p => p is null), 150, 250);
         Assert.True(picked.Count(p => p == "Queen") > 5 * picked.Count(p => p == "ABBA"));
         Assert.All(Enumerable.Range(0, 50), seed => Assert.NotNull(Radio.PickFavorite(memory, Now, new Random(seed), always: true)));
+        Assert.All(Enumerable.Range(0, 50), seed => Assert.Equal("ABBA", Radio.PickFavorite(memory, Now, new Random(seed), always: true, chance: f => f == "ABBA" ? 1 : 0)));
         Assert.True(Radio.IsByFavorite(memory, "Queen feat. David Bowie"));
         Assert.False(Radio.IsByFavorite(memory, "Queensryche"));
         Assert.Null(Radio.PickFavorite(new RadioMemory(), Now, new Random(1)));
+    }
+
+    [Fact]
+    public void ChannelsOfAChosenPerformerComeAndGoWithTheChoice()
+    {
+        var memory = new RadioMemory { Known = [new(1, "own", true, 5), new(3, "similar", false, 1)], Favorites = ["ABBA", "Queen"] };
+        Assert.Equal("Queen", Radio.NextToSearch(memory, Now));
+        Radio.Found(memory, "Queen", [new(2, "Queen library", false, 1, 7, Performer: "Queen"), new(3, "similar", false, 1, Performer: "Queen")], Now);
+        Assert.Equal([1, 3, 2], memory.Known.Select(c => c.Id));
+        Assert.Equal("ABBA", Radio.NextToSearch(memory, Now));
+        Radio.Found(memory, "ABBA", [], Now);
+        Assert.Null(Radio.NextToSearch(memory, Now));
+        Assert.NotNull(Radio.NextToSearch(memory, Now.AddDays(15)));
+
+        var own = memory.Known[0];
+        Assert.Equal(2, Radio.ChannelFor(memory, "queen", null, own, new Random(1)).Id);
+        Assert.Equal(1, Radio.ChannelFor(memory, "ABBA", null, own, new Random(1)).Id);
+        Assert.Equal(3, Radio.ChannelFor(memory, "ABBA", new HashSet<long> { 3, 77 }, own, new Random(1)).Id);
+        memory.Mode = RadioMode.Own;
+        Assert.Equal(1, Radio.ChannelFor(memory, "Queen", null, own, new Random(1)).Id);
+        memory.Mode = RadioMode.Mixed;
+        memory.Muted.Add(2);
+        Assert.Equal(1, Radio.ChannelFor(memory, "Queen", null, own, new Random(1)).Id);
+
+        Assert.Equal([1, 2], Radio.WithPerformers(memory, [own]).Select(c => c.Id));
+        Radio.SetFavorite(memory, "Queen", false);
+        Assert.Equal([1, 3], memory.Known.Select(c => c.Id));
+        Radio.Found(memory, "Queen", [new(2, "late", false, 1, Performer: "Queen")], Now); // The answer came after the choice was taken back.
+        Assert.Equal(2, memory.Known.Count);
     }
 
     [Fact]

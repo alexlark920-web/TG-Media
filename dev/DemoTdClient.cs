@@ -80,7 +80,7 @@ internal sealed class DemoTdClient : ITdClient
         // Never synchronous, like TDLib. Topics and the channel are slow on purpose, to leave a page while it loads.
         if (IsOffline && method is ("loadChats" or "searchChatMessages" or "searchMessages" or "getForumTopics" or "downloadFile" or "getMessage"))
             await Task.Delay(Timeout.Infinite, cancellationToken);
-        var slow = method == "getForumTopics" || method == "searchChatMessages" && (long?)request["chat_id"] == ChannelId;
+        var slow = method is "getForumTopics" or "searchPublicChats" || method == "searchChatMessages" && (long?)request["chat_id"] == ChannelId;
         await Task.Delay(slow ? 1500 : 40, cancellationToken);
         lock (_lock)
             return Answer(method, request).ToJsonString();
@@ -219,6 +219,7 @@ internal sealed class DemoTdClient : ITdClient
         "getMessage" when _sent.ContainsKey((long)r["message_id"]!) && !_deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) => Message((long)r["chat_id"]!, (long)r["message_id"]!, NameOf((long)r["message_id"]!)),
         "getMessage" => _deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) ? Error(404, "Not Found") : new() { ["@type"] = "message" },
         "searchPublicChat" => Chat(MusicBotId),
+        "searchPublicChats" => FindPublic((string)r["query"]!),
         "getInlineQueryResults" => FindMusic((string)r["query"]!, (string)r["offset"]!),
         "sendInlineQueryResultMessage" => SendTrack((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string)r["result_id"]!),
         "getMe" => new() { ["@type"] = "user", ["id"] = SavedId },
@@ -282,10 +283,10 @@ internal sealed class DemoTdClient : ITdClient
     {
         ["@type"] = "chat",
         ["id"] = id,
-        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", -1010 => "Тихая музыка", -1011 => "Новинки недели", -1012 => "Канал без музыки", _ => _created.GetValueOrDefault(id, "Demo") },
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", -1010 => "Тихая музыка", -1011 => "Новинки недели", -1012 => "Канал без музыки", _ => _created.GetValueOrDefault(id) ?? (_public.TryGetValue(id, out var of) ? $"{of} (Music Library)" : "Demo") },
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
-            : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id },
+            : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id, ["is_channel"] = id != ForumId },
         ["photo"] = id is ForumId or PersonId ? new JsonObject { ["small"] = new JsonObject { ["id"] = (int)(60_000 + Math.Abs(id)) } } : null
     };
 
@@ -368,6 +369,22 @@ internal sealed class DemoTdClient : ITdClient
         _ => $"Смета {id}.xlsx"
     };
 
+    // Channels of performers, found by "name music". Nobody knows the neighbour.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> _public = new() { [-1100] = "ABBA" }; // Known after a restart too.
+
+    private static JsonObject FindPublic(string query)
+    {
+        var name = query.Replace(" music", "").Replace(" музыка", "");
+        var ids = new JsonArray(PersonId, -1012);
+        if (!name.Contains("сосед", StringComparison.CurrentCultureIgnoreCase))
+        {
+            var id = _public.FirstOrDefault(p => p.Value == name).Key;
+            _public.TryAdd(id = id == 0 ? -1100 - _public.Count : id, name);
+            ids.Add(id);
+        }
+        return new() { ["@type"] = "chats", ["chat_ids"] = ids };
+    }
+
     // Each music channel has its own circle of made-up performers, and a few are in both.
     private static readonly string[] Performers =
     [
@@ -375,7 +392,7 @@ internal sealed class DemoTdClient : ITdClient
         "Иван Полночь", "Copper Birds", "Белый Шум", "Low Tide Club", "Анна Вереск", "Static Bloom", "Ночной Трамвай", "Echo Parade", "Три Реки", "Ivory Coastline", "Соль", "Kite Theory"
     ];
 
-    private static string PerformerOf(long chatId, long id) => id % 4 == 0 ? "" : chatId >= -1001 ? $"Исполнитель {id % 3 + 1}" : Performers[(int)(id / 5 * 5 % (chatId == ChannelId ? 16 : 14)) + (chatId == ChannelId ? 0 : 10)];
+    private static string PerformerOf(long chatId, long id) => id % 4 == 0 ? "" : _public.TryGetValue(chatId, out var of) ? of : chatId >= -1001 ? $"Исполнитель {id % 3 + 1}" : Performers[(int)(id / 5 * 5 % (chatId == ChannelId ? 16 : 14)) + (chatId == ChannelId ? 0 : 10)];
 
     private JsonObject Message(long chatId, long id, string name)
     {

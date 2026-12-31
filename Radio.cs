@@ -33,7 +33,8 @@ internal sealed record RadioScore(double Liked, double Skipped, DateTimeOffset A
 /// <param name="Votes">How many tracks were found in an own channel, or how many own channels a new one is similar to.</param>
 /// <param name="NewestId">The newest message with music, 0 when not known yet.</param>
 /// <param name="LikeTitle">For a new channel: the own channel it is similar to.</param>
-internal sealed record RadioChannel(long Id, string Title, bool IsOwn, int Votes, long NewestId = 0, bool HasNoMusic = false, string LikeTitle = "");
+/// <param name="Performer">The chosen performer it was found for.</param>
+internal sealed record RadioChannel(long Id, string Title, bool IsOwn, int Votes, long NewestId = 0, bool HasNoMusic = false, string LikeTitle = "", string Performer = "");
 
 /// <summary>Everything the radio remembers. It stays on this PC.</summary>
 internal sealed class RadioMemory
@@ -48,6 +49,9 @@ internal sealed class RadioMemory
 
     /// <summary>Performers the user has chosen, as they are written.</summary>
     public List<string> Favorites { get; set; } = [];
+
+    /// <summary>When channels of a chosen performer were looked for, by its key.</summary>
+    public Dictionary<string, DateTimeOffset> Searched { get; set; } = [];
 
     /// <summary>The window with the choice has been offered once.</summary>
     public bool TasteAsked { get; set; }
@@ -94,6 +98,7 @@ internal sealed record RadioTrack<TFile>(TFile File, long ChannelId, string Perf
 internal static partial class Radio
 {
     private const int RecentLimit = 400;
+    private static readonly TimeSpan SearchAgainAfter = TimeSpan.FromDays(14);
     private const double FavoriteLikes = 4; // A chosen performer starts as if liked so many times. It does not fade.
     private const long IdStep = 1 << 20; // Ids of messages on the server are multiples of it.
 
@@ -122,6 +127,8 @@ internal static partial class Radio
         ["min_date"] = 0,
         ["max_date"] = 0
     };
+
+    public static JsonObject BuildFindPublic(string query) => new() { ["query"] = query };
 
     public static JsonObject BuildSimilar(long chatId) => new() { ["chat_id"] = chatId };
 
@@ -227,15 +234,58 @@ internal static partial class Radio
     /// <summary>The choice can be taken back; what was learned by listening stays.</summary>
     public static void SetFavorite(RadioMemory memory, string performer, bool isOn)
     {
-        memory.Favorites.RemoveAll(f => PerformerKey(f) == PerformerKey(performer));
+        var key = PerformerKey(performer);
+        memory.Favorites.RemoveAll(f => PerformerKey(f) == key);
         if (isOn)
+        {
             memory.Favorites.Add(performer);
+            return;
+        }
+        memory.Searched.Remove(key);
+        memory.Known.RemoveAll(c => c.Performer.Length > 0 && PerformerKey(c.Performer) == key);
+    }
+
+    /// <summary>The chosen performer whose channels are to be looked for next, the latest choice first.</summary>
+    public static string? NextToSearch(RadioMemory memory, DateTimeOffset now) =>
+        memory.Favorites.LastOrDefault(f => !memory.Searched.TryGetValue(PerformerKey(f), out var at) || now - at > SearchAgainAfter);
+
+    /// <summary>A name alone finds bots, films and casinos; with "music" it finds channels with songs.</summary>
+    public static string[] PublicQueries(string performer) =>
+        performer.Any(c => c is >= '\u0400' and <= '\u04FF') ? [$"{performer} музыка", $"{performer} music"] : [$"{performer} music", $"{performer} музыка"];
+
+    public static List<RadioChannel> ChannelsOf(RadioMemory memory, string performer) =>
+        memory.Known.Where(c => c.Performer.Length > 0 && PerformerKey(c.Performer) == PerformerKey(performer)).ToList();
+
+    /// <summary>What was found for a performer. A channel that is known already is not added twice.</summary>
+    public static void Found(RadioMemory memory, string performer, IReadOnlyList<RadioChannel> channels, DateTimeOffset now)
+    {
+        var key = PerformerKey(performer);
+        if (memory.Favorites.All(f => PerformerKey(f) != key))
+            return; // Taken back meanwhile.
+        memory.Known.RemoveAll(c => c.Performer.Length > 0 && PerformerKey(c.Performer) == key);
+        memory.Known.AddRange(channels.Where(c => memory.Known.All(k => k.Id != c.Id)));
+        memory.Searched[key] = now;
+    }
+
+    /// <summary>After a new search for channels: those of the chosen performers stay.</summary>
+    public static List<RadioChannel> WithPerformers(RadioMemory memory, IReadOnlyList<RadioChannel> found) =>
+        [.. found, .. memory.Known.Where(c => c.Performer.Length > 0 && found.All(f => f.Id != c.Id))];
+
+    /// <summary>Where to look for a chosen performer: where its songs have been seen, if the mode allows, otherwise where the radio is going anyway.</summary>
+    /// <param name="homes">Channels with its songs besides those that were found for it.</param>
+    public static RadioChannel ChannelFor(RadioMemory memory, string performer, IReadOnlySet<long>? homes, RadioChannel otherwise, Random random)
+    {
+        var found = ChannelsOf(memory, performer);
+        var channels = memory.Known.Where(c => (found.Contains(c) || homes?.Contains(c.Id) == true) &&
+            !c.HasNoMusic && !memory.Muted.Contains(c.Id) && !memory.Failed.Contains(c.Id) && (memory.Mode == RadioMode.Mixed || c.IsOwn == (memory.Mode == RadioMode.Own))).ToList();
+        return channels.Count == 0 ? otherwise : channels[random.Next(channels.Count)];
     }
 
     /// <summary>Whom to look for in the next channel: every other time one of the chosen, less often those who are skipped.</summary>
     /// <param name="always">For the start: the first thing the user hears should be a chosen one.</param>
-    public static string? PickFavorite(RadioMemory memory, DateTimeOffset now, Random random, bool always = false) =>
-        !always && random.Next(2) == 0 ? null : Draw(memory.Favorites.Select(f => (f, Math.Pow(PerformerTaste(memory, f, now), 2))).ToList(), 1, random).FirstOrDefault();
+    /// <param name="chance">0 for those who cannot be played now, more for those who surely can.</param>
+    public static string? PickFavorite(RadioMemory memory, DateTimeOffset now, Random random, bool always = false, Func<string, double>? chance = null) =>
+        !always && random.Next(2) == 0 ? null : Draw(memory.Favorites.Select(f => (f, Math.Pow(PerformerTaste(memory, f, now), 2) * (chance?.Invoke(f) ?? 1))).ToList(), 1, random).FirstOrDefault();
 
     /// <summary>Channels to take the next tracks from, different ones, by taste and mode.</summary>
     public static List<RadioChannel> PickChannels(RadioMemory memory, int count, DateTimeOffset now, Random random)

@@ -608,7 +608,6 @@ Telegram не ответил. Попробуйте ещё раз.	Telegram did n
 Доступно без интернета, файлов: {0}.	Available offline, files: {0}.	Доступно без інтернету, файлів: {0}.
 Ищем каналы с музыкой…	Looking for channels with music…	Шукаємо канали з музикою…
 Подбираем треки…	Choosing tracks…	Добираємо треки…
-Среди ваших каналов не нашлось музыкальных.	There are no music channels among yours.	Серед ваших каналів не знайшлося музичних.
 Подходящих треков не нашлось. Попробуйте другой режим или включите больше каналов.	No suitable tracks found. Try another mode or turn on more channels.	Відповідних треків не знайдено. Спробуйте інший режим або ввімкніть більше каналів.
 Не удалось подобрать музыку. Попробуйте ещё раз.	Could not choose music. Try again.	Не вдалося дібрати музику. Спробуйте ще раз.
 Музыка без конца из ваших каналов и из похожих на них публичных. Что вы дослушиваете, звучит чаще, что пропускаете, реже. Подписываться на новые каналы не нужно.	Endless music from your channels and from public ones like them. What you listen to the end plays more often, what you skip plays less. You do not need to subscribe to new channels.	Музика без кінця з ваших каналів і зі схожих на них публічних. Що ви дослуховуєте, звучить частіше, що пропускаєте, рідше. Підписуватися на нові канали не потрібно.
@@ -730,3 +729,9 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Позже	Later	Пізніше
 Выбрано: {0}	Selected: {0}	Вибрано: {0}
 Добавлен вами	Added by you	Додано вами
+Каналов с музыкой не нашлось. Отметьте любимых исполнителей, и радио поищет их в Telegram.	No channels with music were found. Pick your favorite artists, and the radio will look for them in Telegram.	Каналів з музикою не знайшлося. Позначте улюблених виконавців, і радіо пошукає їх у Telegram.
+Здесь есть {0}	Has music by {0}	Тут є {0}
+Ищем в Telegram каналы, где есть {0}…	Looking in Telegram for channels with {0}…	Шукаємо в Telegram канали, де є {0}…
+Пока не нашлись: {0}. Радио поищет их снова позже.	Not found yet: {0}. The radio will look again later.	Поки не знайшлися: {0}. Радіо пошукає їх знову пізніше.
+Есть в Telegram	Found in Telegram	Є в Telegram
+Пока не нашли	Not found yet	Поки не знайшли

@@ -109,6 +109,26 @@ internal sealed partial class TelegramService
                             throw new InvalidOperationException("Not the empty trial channel, nothing is deleted");
                         Log(await SendTdlibAsync("deleteChat", new JsonObject { ["chat_id"] = trialId }, _lifetime.Token));
                         break;
+                    case "public": // Public channels by a performer, with how many of the first songs are his. Only reads.
+                        foreach (var query in new[] { argument, argument + " music" })
+                        {
+                            var chats = Radio.ReadChats(JsonDocument.Parse(await SendTdlibAsync("searchPublicChats", Radio.BuildFindPublic(query), _lifetime.Token)).RootElement);
+                            Log($"'{query}': {chats.Count}");
+                            foreach (var chatId in chats.Take(8))
+                            {
+                                var info = JsonNode.Parse(await SendTdlibAsync("getChat", new JsonObject { ["chat_id"] = chatId }, _lifetime.Token))!;
+                                if ((bool?)info["type"]?["is_channel"] != true)
+                                {
+                                    Log($"  {info["title"]}: {info["type"]?["@type"]}");
+                                    continue;
+                                }
+                                var watch = System.Diagnostics.Stopwatch.StartNew();
+                                var byHim = (await SearchChatMediaAsync(chatId, 0, 0, MediaFilterKind.Audio, argument, _lifetime.Token)).Items.Where(IsMusic).ToList();
+                                var any = (await SearchChatMediaAsync(chatId, 0, 0, MediaFilterKind.Audio, "", _lifetime.Token)).Items.Where(IsMusic).ToList();
+                                Log($"  {info["title"]}: channel, by query {byHim.Count}, of them his {byHim.Count(s => Performers.IsBy(PerformerOf(s), Radio.PerformerKey(argument)))}, any songs {any.Count}, music channel {any.Count > 0 && Radio.IsMusicChannel(any.Count, any.Max(s => s.MessageId), any.Min(s => s.MessageId))}, {watch.ElapsedMilliseconds} ms");
+                            }
+                        }
+                        break;
                     case "option":
                         Log(await SendTdlibAsync("getOption", new JsonObject { ["name"] = argument }, _lifetime.Token));
                         break;

@@ -9,6 +9,9 @@ internal sealed partial class TelegramService
     private const int SimilarSources = 6;
     private const int PerformerPages = 3;
     private const int PerformerChannels = 4;
+    private const int PublicChecked = 4;
+    private const int PublicWanted = 2;
+    private const int PublicSongs = 3;
 
     public async Task<List<RadioChannel>> FindMusicChannelsAsync(IReadOnlySet<long> muted, CancellationToken cancellationToken)
     {
@@ -87,6 +90,50 @@ internal sealed partial class TelegramService
             }
         }
         return songs.Where(s => !muted.Contains(s.ChatId)).ToList();
+    }
+
+    /// <summary>Public channels with songs of a performer. Only those where the songs have been seen are returned.</summary>
+    public async Task<List<RadioChannel>> FindChannelsOfAsync(string performer, IReadOnlySet<long> muted, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        var ct = linked.Token;
+        var key = Radio.PerformerKey(performer);
+        var seen = new HashSet<long>(muted);
+        var found = new List<RadioChannel>();
+        foreach (var query in Radio.PublicQueries(performer))
+        {
+            using var answer = JsonDocument.Parse(await SendTdlibAsync("searchPublicChats", Radio.BuildFindPublic(query), ct).ConfigureAwait(false));
+            if (IsError(answer.RootElement, out _))
+                throw new InvalidOperationException(Tr("Не удалось найти каналы с музыкой."));
+            var channels = new List<(long Id, string Title)>();
+            foreach (var id in Radio.ReadChats(answer.RootElement).Where(seen.Add))
+            {
+                using var chat = JsonDocument.Parse(await SendTdlibAsync("getChat", new { chat_id = id }, ct).ConfigureAwait(false));
+                if (chat.RootElement.TryGetProperty("type", out var type) && type.TryGetProperty("is_channel", out var isChannel) && isChannel.ValueKind == JsonValueKind.True)
+                    channels.Add((id, chat.RootElement.GetProperty("title").GetString() ?? string.Empty));
+            }
+            // The performer in the title is the best sign.
+            foreach (var (id, title) in channels.OrderByDescending(c => Radio.PerformerKey(c.Title).Contains(key)).Take(PublicChecked))
+            {
+                List<TelegramMediaItem> songs;
+                try
+                {
+                    songs = (await SearchChatMediaAsync(id, 0, 0, MediaFilterKind.Audio, performer, ct).ConfigureAwait(false)).Items
+                        .Where(s => IsMusic(s) && Performers.IsBy(PerformerOf(s), key)).ToList();
+                }
+                catch (InvalidOperationException) when (!IsOffline)
+                {
+                    continue; // This one cannot be read without joining.
+                }
+                if (songs.Count >= PublicSongs)
+                    found.Add(new RadioChannel(id, title, false, 1, songs.Max(s => s.MessageId), Performer: performer));
+                if (found.Count == PublicWanted)
+                    return found;
+            }
+            if (found.Count > 0)
+                break;
+        }
+        return found;
     }
 
     /// <summary>Some music from a random place of a channel.</summary>

@@ -89,6 +89,7 @@ public sealed class FileActionTests
         await AssertEveryFieldKnown(client, "removeProfileAudio", MyAudio.BuildRemove(1));
         await AssertEveryFieldKnown(client, "createNewSupergroupChat", NewChannels.BuildCreate("Name"));
         await AssertEveryFieldKnown(client, "getChatSimilarChats", Radio.BuildSimilar(-100));
+        await AssertEveryFieldKnown(client, "searchPublicChats", Radio.BuildFindPublic("Queen music"));
         await AssertEveryFieldKnown(client, "searchPublicChat", MusicBots.BuildFind("some_bot"));
         await AssertEveryFieldKnown(client, "getInlineQueryResults", MusicBots.BuildSearch(7, -100, "queen", ""));
         await AssertEveryFieldKnown(client, "sendInlineQueryResultMessage", MusicBots.BuildSend(-100, 7, track));
