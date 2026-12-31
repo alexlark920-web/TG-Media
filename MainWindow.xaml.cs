@@ -2082,7 +2082,7 @@ public sealed partial class MainWindow : Window
 
         TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = Brush("#697386"), TextWrapping = TextWrapping.Wrap };
 
-        // 1. Account. Someone who is signed in rarely needs the keys, so they are folded away.
+        // 1. Account. Once the keys work they are rarely needed, so they are folded away.
         var panel = AddCard("Аккаунт Telegram");
         var isSignedIn = _telegramService is { IsReady: true };
         var keys = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Left };
@@ -2095,22 +2095,24 @@ public sealed partial class MainWindow : Window
         keys.Children.Add(apiHash);
         var connect = new Button
         {
-            Content = isSignedIn ? "Подключиться заново" : "Войти в Telegram",
+            Content = _telegramService is not null ? "Подключиться заново" : "Войти в Telegram",
             Style = AccentButtonStyle,
             Padding = new Thickness(16, 9, 16, 9)
         };
         keys.Children.Add(connect);
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#697386"), FontSize = 12 };
         if (isSignedIn)
         {
             panel.Children.Add(Note("Вы вошли в аккаунт."));
-            panel.Children.Add(new Expander { Header = "Ключи приложения", Content = keys });
+            panel.Children.Add(BuildSignOutButton(result));
         }
+        if (_telegramService is not null)
+            panel.Children.Add(new Expander { Header = "Ключи приложения", Content = keys });
         else
         {
             panel.Children.Add(keys);
         }
 
-        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#697386"), FontSize = 12 };
         connect.Click += async (_, _) => await ConnectTelegramAsync(apiId, apiHash, result);
         var feedback = new StackPanel();
         panel.Children.Add(feedback);
@@ -2164,7 +2166,7 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 Title = "Удалить все данные с этого компьютера?",
-                Content = "Вход в аккаунт, ключи приложения и скачанные файлы будут удалены. Чтобы пользоваться приложением, придётся войти заново. Этот сеанс останется в списке устройств Telegram, завершить его можно там.",
+                Content = "Вход в аккаунт, ключи приложения и скачанные файлы будут удалены. Чтобы пользоваться приложением, придётся войти заново. Этот сеанс останется в списке устройств Telegram. Чтобы завершить и его, сначала выйдите из аккаунта.",
                 PrimaryButtonText = "Удалить",
                 CloseButtonText = "Отмена",
                 DefaultButton = ContentDialogButton.Close,
@@ -2175,30 +2177,7 @@ public sealed partial class MainWindow : Window
             {
                 try
                 {
-                    _workspaceCts?.Cancel();
-                    DisposeActiveMedia();
-                    await _transfers.CancelAllAsync(TimeSpan.FromSeconds(5));
-                    if (_telegramService is not null)
-                    {
-                        UnsubscribeTelegramEvents(_telegramService);
-                        await _telegramService.DisposeAsync();
-                        _telegramService = null;
-                    }
-                    _sourceTree = null;
-                    _loadedItems.Clear();
-                    _selectedItems.Clear();
-                    _miniThumbCache.Clear();
-                    _thumbFilePathCache.Clear();
-                    _forumTopicsCache.Clear();
-                    _expandedFolderIds.Clear();
-                    _expandedForumChatIds.Clear();
-                    _pendingPostLoginNavigate = false;
-                    _history.Reset(new NavLocation(NavKind.Settings));
-                    UpdateNavigationBar();
-                    RenderSourceTree();
-                    _authActions?.Children.Clear();
-                    if (_authErrorText is not null) _authErrorText.Text = string.Empty;
-                    ResetQrUiState();
+                    await ForgetSessionAsync();
                     _vm.DeleteLocalData();
                     _status.Text = "Не подключено";
                     ShowSettings();

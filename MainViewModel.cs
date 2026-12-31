@@ -180,6 +180,21 @@ public sealed class MainViewModel
         }
     }
 
+    /// <summary>The account's database and downloaded files. The app keys and the look stay. False when a file is in use.</summary>
+    public bool DeleteTelegramFiles()
+    {
+        var folder = Path.Combine(_dataDirectory, "tdlib");
+        var isEmpty = true;
+        if (!Directory.Exists(folder))
+            return true;
+        foreach (var file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        {
+            TryDelete(file);
+            isEmpty &= !File.Exists(file);
+        }
+        return isEmpty;
+    }
+
     public void DeleteLocalData()
     {
         if (Directory.Exists(_dataDirectory))

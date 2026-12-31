@@ -34,7 +34,7 @@ public sealed partial class MainWindow
     private async Task CleanCacheIfNeededAsync()
     {
         var now = DateTimeOffset.Now;
-        if (_isCleaningCache || _isClosing || IsCacheInUse || (_cacheDays == 0 && _cacheLimit == 0) ||
+        if (_isCleaningCache || _isClosing || _isSigningOut || IsCacheInUse || (_cacheDays == 0 && _cacheLimit == 0) ||
             now - _cacheCheckedAt < CacheCheckEvery || _telegramService is not { IsReady: true } service)
             return;
 
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
                 _limitCleanedAt = now;
             }
             _cacheCheckedAt = now;
-            if (!isDue || IsCacheInUse || _isClosing)
+            if (!isDue || IsCacheInUse || _isClosing || _isSigningOut)
                 return;
             await service.OptimizeStorageAsync();
             OnCacheCleaned();

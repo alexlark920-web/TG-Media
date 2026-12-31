@@ -136,6 +136,14 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Verified:** 207 tests; in the demo an overdue cleaning, cleaning over the size limit, waiting while the player is open, a 900 px window; Release starts and closes. **Not verified:** real files of a signed-in account.
 
+**Signing out (2026-12-31, owner's request)**
+- Settings, "Telegram account", "Sign out": `logOut` ends the session in Telegram, then the `tdlib` folder (database, downloaded files) is deleted and the sign-in form comes back. App keys, look and view choices stay. Code: `TdlibSignOut.cs`, `WorkspaceAccount.cs`.
+- "You signed out" is shown only after TDLib has closed itself. Without an answer in 20 seconds the app says so and keeps the database, so that TDLib may finish later. Without a connection signing out is not started.
+- "Delete all data" still leaves the session in the device list and now says to sign out first.
+- Once a connection exists, the app keys are folded away in the sign-in form too; the status at the top right is only "sign-in needed".
+
+**Verified:** 211 tests; in the demo: cancel, sign out, files deleted, sign in again by phone, a 900 px window; Release starts and closes. **Not verified:** signing out of a real account.
+
 **Desktop shortcut** `TG-Media.lnk` points to `artifacts\step9\TG-Media.exe`: move it when the build moves.
 
 **Next:** update `publish\win-x64` when the owner says so (the old `TExplorer.exe` would stay there beside the new one).

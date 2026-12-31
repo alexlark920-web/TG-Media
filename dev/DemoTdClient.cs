@@ -22,8 +22,11 @@ internal sealed class DemoTdClient : ITdClient
     private long _lastSentId = 100_000;
     private long _storage = 3L << 30; // 3 GB of downloaded files; cleaning leaves the thumbnails.
 
-    public DemoTdClient(string dataDirectory)
+    private readonly bool _signedOut;
+
+    public DemoTdClient(string dataDirectory, bool signedOut = false)
     {
+        _signedOut = signedOut;
         _files = Path.Combine(dataDirectory, "demo-files");
         Directory.CreateDirectory(_files);
     }
@@ -34,10 +37,26 @@ internal sealed class DemoTdClient : ITdClient
 
     public event Action<string>? UpdateReceived;
 
+    private void Authorize(string state) =>
+        UpdateReceived?.Invoke($$$"""{"@type":"updateAuthorizationState","authorization_state":{"@type":"{{{state}}}"}}""");
+
+    private JsonObject Later(params string[] states)
+    {
+        _ = Task.Run(async () =>
+        {
+            foreach (var state in states)
+            {
+                await Task.Delay(700);
+                Authorize(state);
+            }
+        });
+        return new() { ["@type"] = "ok" };
+    }
+
     public void Start() => Task.Run(() =>
     {
         UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"icon":{"name":"Work"},"name":{"text":{"text":"Работа"}}},{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}}]}""");
-        UpdateReceived?.Invoke("""{"@type":"updateAuthorizationState","authorization_state":{"@type":"authorizationStateReady"}}""");
+        Authorize(_signedOut ? "authorizationStateWaitPhoneNumber" : "authorizationStateReady");
     });
 
     public async Task<string> SendAsync(string method, object? parameters = null, CancellationToken cancellationToken = default)
@@ -125,6 +144,8 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject Answer(string method, JsonObject r) => method switch
     {
+        "logOut" => Later("authorizationStateLoggingOut", "authorizationStateClosed"),
+        "setAuthenticationPhoneNumber" => Later("authorizationStateReady"),
         "getMe" => new() { ["@type"] = "user", ["id"] = SavedId },
         "createPrivateChat" => Chat(SavedId),
         "loadChats" => Error(404, "No more chats"),
