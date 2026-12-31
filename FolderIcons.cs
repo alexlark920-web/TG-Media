@@ -8,6 +8,43 @@ internal static class FolderIcons
 {
     public const string Default = "\uE8B7";
 
+    // Beginnings of words. The first match wins, so "Рабочие чаты" is work and not groups.
+    private static readonly (string Icon, string[] Words)[] Titles =
+    [
+        ("Work", ["work", "job", "office", "business", "работ", "рабоч", "офис", "бизнес"]),
+        ("Bots", ["bot", "бот"]),
+        ("Channels", ["channel", "news", "канал", "новост"]),
+        ("Private", ["personal", "private", "direct", "лично", "личны", "персонал"]),
+        ("Study", ["study", "school", "university", "course", "учеб", "учёб", "школ", "универ", "курс"]),
+        ("Home", ["home", "family", "дом", "семь", "семей"]),
+        ("Travel", ["travel", "trip", "путешеств", "поезд", "отпуск"]),
+        ("Money", ["money", "finance", "bank", "деньг", "финанс", "банк"]),
+        ("Trade", ["trade", "trading", "crypto", "трейд", "крипт", "инвест"]),
+        ("Game", ["game", "gaming", "игр"]),
+        ("Sport", ["sport", "football", "спорт", "футбол"]),
+        ("Book", ["book", "книг"]),
+        ("Palette", ["theme", "design", "art", "тем", "дизайн", "искусств"]),
+        ("Favorite", ["favorite", "favourite", "избранн"]),
+        ("Unread", ["unread", "непрочит"]),
+        ("Groups", ["group", "chat", "групп", "чат", "бесед"])
+    ];
+
+    /// <summary>
+    /// Telegram names an icon only when it was chosen by hand or follows from the rules of the folder. For the others it is
+    /// guessed: from the title, then from the chats when they are all of one kind.
+    /// </summary>
+    /// <param name="kinds">An icon name for each chat of the folder.</param>
+    public static string Choose(string? iconName, string title, IEnumerable<string> kinds)
+    {
+        if (Glyph(iconName) != Default)
+            return Glyph(iconName);
+        var words = title.Split(title.Where(c => !char.IsLetter(c)).Distinct().ToArray(), StringSplitOptions.RemoveEmptyEntries);
+        foreach (var (icon, beginnings) in Titles)
+            if (words.Any(w => beginnings.Any(b => w.StartsWith(b, StringComparison.OrdinalIgnoreCase))))
+                return Glyph(icon);
+        return kinds.Distinct().Take(2).ToList() is [var only] ? Glyph(only) : Default;
+    }
+
     public static string Glyph(string? iconName) => iconName switch
     {
         "All" => "\uE8BD",

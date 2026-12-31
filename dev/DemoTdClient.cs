@@ -68,7 +68,7 @@ internal sealed class DemoTdClient : ITdClient
                 _channelCount = 422;
                 UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateNewMessage", ["message"] = new JsonObject { ["id"] = 422, ["chat_id"] = ChannelId } }.ToJsonString());
             });
-        UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"icon":{"name":"Work"},"name":{"text":{"text":"Работа"}}},{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}}]}""");
+        UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"icon":{"name":"Work"},"name":{"text":{"text":"Работа"}}},{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}},{"id":4,"icon":{"name":"Custom"},"name":{"text":{"text":"Personal"}}},{"id":5,"icon":{"name":"Custom"},"name":{"text":{"text":"Group chats"}}},{"id":6,"name":{"text":{"text":"Work"}}},{"id":7,"icon":{"name":"Custom"},"name":{"text":{"text":"Bots"}}}]}""");
         Authorize(_signedOut ? "authorizationStateWaitPhoneNumber" : "authorizationStateReady");
     });
 

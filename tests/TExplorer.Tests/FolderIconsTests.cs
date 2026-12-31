@@ -29,4 +29,28 @@ public sealed class FolderIconsTests
     [InlineData("SomethingNew")]
     public void UnknownOrEmptyNameIsAPlainFolder(string? name) =>
         Assert.Equal(FolderIcons.Default, FolderIcons.Glyph(name));
+
+    [Theory]
+    [InlineData("Personal", "Private")]
+    [InlineData("Group chats", "Groups")]
+    [InlineData("Channels", "Channels")]
+    [InlineData("Work", "Work")]
+    [InlineData("Bots", "Bots")]
+    [InlineData("💼 Рабочие чаты", "Work")]
+    [InlineData("Личные", "Private")]
+    [InlineData("Party", null)]
+    public void AFolderWithoutAnIconGetsOneFromItsTitle(string title, string? expected)
+    {
+        foreach (var icon in new[] { null, "", "Custom" })
+            Assert.Equal(FolderIcons.Glyph(expected), FolderIcons.Choose(icon, title, ["Bots", "Groups"]));
+    }
+
+    [Fact]
+    public void TheChosenIconWinsAndTheChatsDecideLast()
+    {
+        Assert.Equal(FolderIcons.Glyph("Cat"), FolderIcons.Choose("Cat", "Work", []));
+        Assert.Equal(FolderIcons.Glyph("Channels"), FolderIcons.Choose("Custom", "Разное", ["Channels", "Channels"]));
+        Assert.Equal(FolderIcons.Default, FolderIcons.Choose("Custom", "Разное", ["Channels", "Bots"]));
+        Assert.Equal(FolderIcons.Default, FolderIcons.Choose("Custom", "", []));
+    }
 }

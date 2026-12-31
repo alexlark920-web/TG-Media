@@ -414,7 +414,9 @@ public sealed partial class MainWindow : Window
                 var isExpanded = _expandedFolderIds.Contains(folder.Id) || !string.IsNullOrEmpty(filter);
                 var chevron = isExpanded ? "\uE70D" : "\uE76C";
                 var folderKey = $"folder:{folder.Id}";
-                _sourceTreeHost.Children.Add(TreeItemButton(folderKey, FolderIcons.Glyph(folder.IconName), $"{folder.Title} ({folderChats.Count})", 0,
+                _sourceTreeHost.Children.Add(TreeItemButton(folderKey, FolderIcons.Choose(folder.IconName, folder.Title, folder.IncludedChatIds
+                        .Select(id => _sourceTree.AllChatsById.GetValueOrDefault(id)).OfType<TelegramChat>()
+                        .Select(c => c.IsBot ? "Bots" : c.Category == ChatCategory.Channel ? "Channels" : c.Category == ChatCategory.PrivateOrBot ? "Private" : "Groups")), $"{folder.Title} ({folderChats.Count})", 0,
                     () => Navigate(new NavLocation(NavKind.Folder, folder.Id)), chevron, () =>
                     {
                         if (!_expandedFolderIds.Remove(folder.Id))
