@@ -83,6 +83,7 @@ public sealed class FileActionTests
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendFile(-100, 7, "C:\\a.txt"));
         await AssertEveryFieldKnown(client, "sendMessage", TdlibMessageApi.BuildSendPhoto(-100, 7, "C:\\a.jpg", 640, 480));
         await AssertEveryFieldKnown(client, "forwardMessages", TdlibMessageApi.BuildForward(-100, [5, 6], -200, 7, asCopy: true));
+        await AssertEveryFieldKnown(client, "getUser", TdlibChatApi.BuildGetUser(5));
         await AssertEveryFieldKnown(client, "getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(-100, 5));
         await AssertEveryFieldKnown(client, "deleteMessages", TdlibMessageApi.BuildDeleteMessages(-100, [5], true));
     }

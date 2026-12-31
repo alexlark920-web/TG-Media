@@ -15,12 +15,10 @@ public sealed partial class MainWindow
     private readonly NavigationHistory _history = new(NavLocation.Home);
     private readonly StackPanel _pathBar = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private readonly HashSet<long> _loadingForumIds = [];
-    private StackPanel? _heading;
     private Button? _backButton;
     private Button? _forwardButton;
     private Button? _upButton;
     private Action? _onSourcesChanged;
-    private bool _archiveExpanded;
 
     /// <summary>A folder or chat shown as an item of a list.</summary>
     private sealed record SourceEntry(NavLocation Location, string Name, string Kind, string Glyph, TelegramChat? Chat = null) : IFileListEntry
@@ -88,8 +86,8 @@ public sealed partial class MainWindow
     private string NameOf(NavLocation location) => location.Kind switch
     {
         NavKind.Home => "Обзор",
-        NavKind.Settings => "Настройки и данные",
-        NavKind.GlobalSearch => "Глобальный поиск",
+        NavKind.Settings => "Настройки",
+        NavKind.GlobalSearch => "Поиск",
         NavKind.Folder => FindFolder(location.FolderId)?.Title ?? "Папка",
         NavKind.Archive => "Архив",
         NavKind.Topic => FindTopic(location)?.Name ?? "Топик",
@@ -327,16 +325,17 @@ public sealed partial class MainWindow
         ChatCategory.Channel => "\uE789",
         _ when chat.IsForum => "\uE8F2",
         ChatCategory.GroupOrForum => "\uE716",
-        ChatCategory.Archive => "\uE8F1",
+        _ when chat.IsBot => "\uE99A",
         _ => "\uE77B"
     };
 
     private static string KindOf(TelegramChat chat) => chat.Category switch
     {
-        ChatCategory.SavedMessages => "Избранное",
+        ChatCategory.SavedMessages => "Видите только вы",
         ChatCategory.Channel => "Канал",
         _ when chat.IsForum => "Форум",
         ChatCategory.GroupOrForum => "Группа",
+        _ when chat.IsBot => "Бот",
         _ => "Личный чат"
     };
 
@@ -358,20 +357,14 @@ public sealed partial class MainWindow
                 return _sourceTree.ArchiveChats.Select(Entry).ToList();
         }
 
-        var entries = new List<SourceEntry>();
-        if (_telegramService?.SavedMessagesChatId is long savedId && FindChat(savedId) is { } saved)
-            entries.Add(Entry(saved));
-        // Telegram folders are only in the sidebar: their chats are all here already.
-        if (_sourceTree.ArchiveChats.Count > 0)
-            entries.Add(new SourceEntry(new NavLocation(NavKind.Archive), "Архив", $"Папка · {CountOf(_sourceTree.ArchiveChats.Count)}", "\uE7B8"));
-        entries.AddRange(_sourceTree.MainChats
+        // Saved messages, the archive and Telegram folders are in the sidebar.
+        return _sourceTree.MainChats
             .Where(c => !c.IsSavedMessages && c.Id != _telegramService?.SavedMessagesChatId)
             .OrderBy(c => c.Category)
-            .Select(Entry));
-        return entries;
+            .ThenBy(c => c.IsBot)
+            .Select(Entry)
+            .ToList();
     }
-
-    private static string CountOf(int chats) => $"чатов: {chats}";
 
     private void RenderSourceList(NavLocation location, NavLocation? from)
     {
@@ -425,8 +418,8 @@ public sealed partial class MainWindow
         }, GridLength.Auto);
 
         void UpdateInfo() => info.Text = list.SelectedCount > 0
-            ? $"Элементов: {list.Items.Count} · Выбрано: {list.SelectedCount}"
-            : $"Элементов: {list.Items.Count}";
+            ? $"Чатов: {list.Items.Count} · Выбрано: {list.SelectedCount}"
+            : $"Чатов: {list.Items.Count}";
 
         void Fill()
         {
@@ -470,6 +463,65 @@ public sealed partial class MainWindow
         _onViewModeChanged = mode => viewModeBox.SelectedIndex = (int)mode;
         _onSourcesChanged = Fill;
         _refreshWorkspace = () => _ = RefreshSourcesFromTelegramAsync();
+    }
+
+    /// <summary>Chats whose name fits what is being typed, the archive included. They come from memory, so no Enter is needed.</summary>
+    private FrameworkElement BuildFoundChats(TextBox searchBox)
+    {
+        const int most = 30;
+        var title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(0, 0, 0, 12) };
+        var host = new StackPanel
+        {
+            Spacing = 8,
+            Margin = new Thickness(0, 12, 0, 0),
+            Visibility = Visibility.Collapsed,
+            Children =
+            {
+                title,
+                new ScrollViewer
+                {
+                    Content = row,
+                    HorizontalScrollMode = ScrollMode.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollMode = ScrollMode.Disabled,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+                }
+            }
+        };
+
+        Button Found(TelegramChat chat, bool isArchived)
+        {
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = chat.Title, FontSize = 13, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = KindOf(chat) + (isArchived ? " · в архиве" : ""), FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
+            var button = new Button
+            {
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { BuildAvatar(chat, 34), text } },
+                Padding = new Thickness(8, 6, 16, 6),
+                CornerRadius = new CornerRadius(24)
+            };
+            AutomationProperties.SetName(button, $"Открыть чат «{chat.Title}»");
+            ToolTipService.SetToolTip(button, chat.Title);
+            button.Click += (_, _) => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: isArchived));
+            return button;
+        }
+
+        searchBox.TextChanged += (_, _) =>
+        {
+            row.Children.Clear();
+            var isSearching = _sourceTree is not null && !string.IsNullOrWhiteSpace(searchBox.Text);
+            var found = isSearching
+                ? ChatSearch.Find(_sourceTree!.MainChats.Select(c => (Chat: c, IsArchived: false))
+                    .Concat(_sourceTree.ArchiveChats.Select(c => (Chat: c, IsArchived: true)))
+                    .DistinctBy(c => c.Chat.Id), c => c.Chat.Title, searchBox.Text)
+                : [];
+            foreach (var (chat, isArchived) in found.Take(most))
+                row.Children.Add(Found(chat, isArchived));
+            title.Text = found.Count > most ? $"Чаты: {found.Count}, показаны первые {most}" : $"Чаты: {found.Count}";
+            host.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        return host;
     }
 
     private async Task RefreshSourcesFromTelegramAsync()
@@ -574,7 +626,7 @@ public sealed partial class MainWindow
         };
         box.Items.Add(IconLabel("\uE8FD", "Таблица"));
         box.Items.Add(IconLabel("\uE8A9", "Список"));
-        box.Items.Add(IconLabel("\uECA5", "Ярлыки"));
+        box.Items.Add(IconLabel("\uECA5", "Плитка"));
         box.Items.Add(IconLabel("\uE80A", "Сетка"));
         box.SelectedIndex = (int)_viewMode;
         AutomationProperties.SetName(box, "Вид");

@@ -32,8 +32,6 @@ public sealed partial class MainWindow : Window
     private readonly Grid _layout = new();
     private readonly StackPanel _content = new();
     private readonly TextBlock _status = new();
-    private readonly TextBlock _pageTitle = new();
-    private readonly TextBlock _pageSubtitle = new();
 
     private ScrollViewer? _mainScroll;
     private readonly Grid _workspaceHost = new() { RowSpacing = 10, Visibility = Visibility.Collapsed };
@@ -211,7 +209,7 @@ public sealed partial class MainWindow : Window
 
     private void AutoConnectSavedCredentials()
     {
-        ShowConnect("Найдены сохранённые API-ключи (Windows DPAPI). Нажмите «Войти в Telegram» в настройках или подождите инициализации.");
+        ShowConnect("Подключаемся к Telegram…");
         try
         {
             var creds = _vm.ReadCredentials();
@@ -220,7 +218,7 @@ public sealed partial class MainWindow : Window
         }
         catch
         {
-            ShowConnect("Не удалось расшифровать сохранённые API-ключи. Проверьте настройки подключения.");
+            ShowConnect("Не удалось прочитать сохранённые ключи приложения. Введите их заново в настройках.");
         }
     }
 
@@ -283,13 +281,14 @@ public sealed partial class MainWindow : Window
         _topNavButtons.Clear();
         var topNav = new StackPanel { Spacing = 3, Margin = new Thickness(12, 0, 12, 8) };
         topNav.Children.Add(NavButton("home", "\uE80F", "Обзор", () => Navigate(NavLocation.Home)));
-        topNav.Children.Add(NavButton("global", "\uE721", "Глобальный поиск", () => Navigate(new NavLocation(NavKind.GlobalSearch))));
+        topNav.Children.Add(NavButton("global", "\uE721", "Поиск", () => Navigate(new NavLocation(NavKind.GlobalSearch))));
         topNav.Children.Add(NavButton("saved", "\uE734", "Избранное", () =>
             Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
+        topNav.Children.Add(NavButton("archive", "\uE7B8", "Архив", () => Navigate(new NavLocation(NavKind.Archive))));
 
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });
 
-        var filter = BuildSearchField("Фильтр папок и чатов…", 34);
+        var filter = BuildSearchField("Найти папку или чат", 34);
         filter.Host.Margin = new Thickness(2, 0, 2, 2);
         _sourceFilterBox = filter.Box;
         _sourceFilterBox.TextChanged += (_, _) => RenderSourceTree();
@@ -318,7 +317,7 @@ public sealed partial class MainWindow : Window
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(0, 10, 0, 0)
         };
-        foot.Children.Add(NavButton("settings", "\uE713", "Настройки и данные", () => Navigate(new NavLocation(NavKind.Settings))));
+        foot.Children.Add(NavButton("settings", "\uE713", "Настройки", () => Navigate(new NavLocation(NavKind.Settings))));
         Grid.SetRow(foot, 3);
         sidebar.Children.Add(foot);
         ApplyActiveNavHighlight();
@@ -336,17 +335,6 @@ public sealed partial class MainWindow : Window
 
         var top = new StackPanel { Margin = new Thickness(24, 12, 32, 6), Spacing = 10 };
 
-        var heading = new StackPanel { Spacing = 2, Margin = new Thickness(4, 0, 0, 4) };
-        _pageTitle.Text = "Ваша медиатека";
-        _pageTitle.FontSize = 24;
-        _pageTitle.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        _pageSubtitle.Text = "Файлы и вложения из доступных чатов, каналов и форумов";
-        _pageSubtitle.FontSize = 13;
-        _pageSubtitle.Foreground = ThemeBrush("MutedBrush");
-        heading.Children.Add(_pageTitle);
-        heading.Children.Add(_pageSubtitle);
-        _heading = heading;
-
         _status.Text = "Не подключено";
         _status.FontSize = 12;
         _status.Foreground = ThemeBrush("MutedBrush");
@@ -354,7 +342,6 @@ public sealed partial class MainWindow : Window
         _status.MaxWidth = 340;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
         top.Children.Add(BuildNavigationBar());
-        top.Children.Add(heading);
         UpdateNavigationBar();
         main.Children.Add(top);
 
@@ -381,6 +368,7 @@ public sealed partial class MainWindow : Window
         if (_sourceTreeHost is null)
             return;
 
+        _topNavButtons["archive"].Button.Visibility = _sourceTree?.ArchiveChats.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _sourceTreeHost.Children.Clear();
         var before = _treeKeys;
         _treeKeys = [];
@@ -389,7 +377,7 @@ public sealed partial class MainWindow : Window
         {
             _sourceTreeHost.Children.Add(new TextBlock
             {
-                Text = "Источники появятся после входа в Telegram",
+                Text = "Чаты появятся после входа в Telegram",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Foreground = Brush("#8992A3"),
@@ -462,41 +450,31 @@ public sealed partial class MainWindow : Window
         // 4. Private & Bots
         var privates = _sourceTree.MainChats
             .Where(c => c.Category == ChatCategory.PrivateOrBot && Matches(c.Title))
+            .OrderBy(c => c.IsBot)
             .ToList();
         if (privates.Count > 0)
         {
-            AddTreeSectionHeader($"ЛИЧНЫЕ И БОТЫ ({privates.Count})");
+            AddTreeSectionHeader($"ЛИЧНЫЕ ЧАТЫ И БОТЫ ({privates.Count})");
             foreach (var p in privates)
                 AddChatTreeNode(p, new NavLocation(NavKind.Chat, ChatId: p.Id), indent: 0);
         }
 
-        // 5. Archive
+        // 5. The archive has its own button above; its chats are listed here only when searched for
         var archive = _sourceTree.ArchiveChats
-            .Where(c => Matches(c.Title))
+            .Where(c => filter.Length > 0 && Matches(c.Title))
             .ToList();
         if (archive.Count > 0)
         {
-            var isExpanded = _archiveExpanded || !string.IsNullOrEmpty(filter);
-            var archiveNode = TreeItemButton("archive", "\uE7B8", $"Архив ({archive.Count})", 0,
-                () => Navigate(new NavLocation(NavKind.Archive)), isExpanded ? "\uE70D" : "\uE76C", () =>
-                {
-                    _archiveExpanded = !_archiveExpanded;
-                    RenderSourceTree();
-                });
-            archiveNode.Margin = new Thickness(0, 12, 0, 0);
-            _sourceTreeHost.Children.Add(archiveNode);
-            if (isExpanded)
-            {
-                foreach (var arch in archive)
-                    AddChatTreeNode(arch, new NavLocation(NavKind.Chat, ChatId: arch.Id, FromArchive: true), indent: 16);
-            }
+            AddTreeSectionHeader($"АРХИВ ({archive.Count})");
+            foreach (var chat in archive)
+                AddChatTreeNode(chat, new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: true), indent: 0);
         }
 
         if (_sourceTreeHost.Children.Count == 0 && !string.IsNullOrEmpty(filter))
         {
             _sourceTreeHost.Children.Add(new TextBlock
             {
-                Text = "По фильтру ничего не найдено",
+                Text = "Ничего не найдено",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Foreground = Brush("#8992A3"),
@@ -662,7 +640,7 @@ public sealed partial class MainWindow : Window
 
     private Button NavButton(string navKey, string iconGlyph, string label, Action action)
     {
-        var isActive = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal);
+        var isActive = IsActiveNav(navKey);
         var b = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -708,12 +686,12 @@ public sealed partial class MainWindow : Window
         b.Content = grid;
         b.PointerEntered += (_, _) =>
         {
-            if (!string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal))
+            if (!IsActiveNav(navKey))
                 grid.Background = ThemeBrush("SubtleBrush");
         };
         b.PointerExited += (_, _) =>
         {
-            grid.Background = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal)
+            grid.Background = IsActiveNav(navKey)
                 ? ThemeBrush("AccentSubtleBrush")
                 : new SolidColorBrush(Colors.Transparent);
         };
@@ -722,6 +700,10 @@ public sealed partial class MainWindow : Window
         _topNavButtons[navKey] = (b, indicator, icon, text);
         return b;
     }
+
+    // A chat opened from the archive has no row in the sidebar, so the archive itself stays marked.
+    private bool IsActiveNav(string key) =>
+        string.Equals(_selectedNavKey, key, StringComparison.Ordinal) || key == "archive" && _history.Current.FromArchive;
 
     private void SetSelectedNav(string key)
     {
@@ -736,7 +718,7 @@ public sealed partial class MainWindow : Window
     {
         foreach (var (key, pair) in _topNavButtons)
         {
-            var active = string.Equals(_selectedNavKey, key, StringComparison.Ordinal);
+            var active = IsActiveNav(key);
             ((Grid)pair.Button.Content).Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
             pair.Indicator.Opacity = active ? 1 : 0;
             pair.Icon.Foreground = active ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush");
@@ -868,8 +850,6 @@ public sealed partial class MainWindow : Window
         ShowWorkspaceHost(false);
         SetSelectedNav("home");
         ResetQrUiState();
-        _pageTitle.Text = "Ваша медиатека";
-        _pageSubtitle.Text = "Облачный файловый менеджер поверх Telegram TDLib";
         _content.Children.Clear();
 
         var hero = new Border
@@ -885,14 +865,14 @@ public sealed partial class MainWindow : Window
         var copy = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 680 };
         copy.Children.Add(new TextBlock
         {
-            Text = "Все файлы Telegram — как в локальном Проводнике",
+            Text = "Файлы из ваших чатов Telegram",
             FontSize = 23,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap
         });
         copy.Children.Add(new TextBlock
         {
-            Text = "Просматривайте вложения из Избранного, папок, каналов, групп и топиков форумов в табличном или плиточном виде, ищите по всем чатам сразу, экспортируйте пакетно и перетаскивайте файлы прямо в Проводник Windows.",
+            Text = "Фото, видео, музыка и документы из каналов, групп и личных чатов. Смотрите, ищите, сохраняйте на компьютер и отправляйте в другие чаты.",
             FontSize = 14,
             Foreground = Brush("#515B6D"),
             TextWrapping = TextWrapping.Wrap,
@@ -902,23 +882,12 @@ public sealed partial class MainWindow : Window
         var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var connect = new Button
         {
-            Content = "Настройки подключения и вход",
+            Content = _vm.HasSavedCredentials() ? "Настройки подключения" : "Войти в Telegram",
             Style = AccentButtonStyle,
             Padding = new Thickness(16, 10, 16, 10)
         };
         connect.Click += (_, _) => Navigate(new NavLocation(NavKind.Settings));
         actionsRow.Children.Add(connect);
-
-        if (_telegramService is not null && _telegramService.IsReady)
-        {
-            var globalBtn = new Button
-            {
-                Content = "Открыть глобальный поиск",
-                Padding = new Thickness(16, 10, 16, 10)
-            };
-            globalBtn.Click += (_, _) => Navigate(new NavLocation(NavKind.GlobalSearch));
-            actionsRow.Children.Add(globalBtn);
-        }
 
         copy.Children.Add(actionsRow);
         heroGrid.Children.Add(copy);
@@ -941,23 +910,6 @@ public sealed partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(message))
             AddNotice(message, "#FFF5E4");
 
-        var featuresCard = Card();
-        var fp = new StackPanel { Spacing = 10 };
-        fp.Children.Add(new TextBlock { Text = "Возможности этой сборки (Stage 5)", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        fp.Children.Add(new TextBlock
-        {
-            Text = "• Дерево источников: Избранное, папки Telegram, каналы, группы, топики форумов и архив с мгновенным фильтром.\n" +
-                   "• Серверный поиск вложений (searchChatMessages / searchMessages) с сортировкой по дате, имени, размеру и типу.\n" +
-                   "• Табличный режим и сетка миниатюр, Quick Look предпросмотр (Esc, ←/→), контекстное меню правой кнопки.\n" +
-                   "• Пакетный экспорт выбранных файлов в папку Windows и прямой Drag & Drop в Проводник.\n" +
-                   "• Шифрование API-ключей и базы TDLib через Windows DPAPI + менеджер очистки локального кэша TDLib.",
-            FontSize = 13,
-            Foreground = Brush("#697386"),
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 22
-        });
-        featuresCard.Child = fp;
-        _content.Children.Add(featuresCard);
     }
 
     private async Task RenderExplorerWorkspaceAsync(
@@ -1015,8 +967,8 @@ public sealed partial class MainWindow : Window
         toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var (searchHost, searchBox, searchBtn) = BuildSearchField(isGlobalSearch
-            ? "Название файла или подпись (Enter)…"
-            : "Поиск файлов в этом источнике (Enter)…", toolbarHeight);
+            ? "Найти чат или файл. Файлы ищутся по Enter"
+            : (topic is null ? "Найти файл в этом чате: имя или подпись, затем Enter" : "Найти файл в этом топике: имя или подпись, затем Enter"), toolbarHeight);
         toolbar.Children.Add(searchHost);
 
         var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -1043,7 +995,7 @@ public sealed partial class MainWindow : Window
             VerticalContentAlignment = VerticalAlignment.Center,
             SelectedIndex = 0
         };
-        foreach (var opt in new[] { "Все вложения", "Документы", "Фото и видео", "Аудио" })
+        foreach (var opt in new[] { "Все файлы", "Документы", "Фото и видео", "Аудио" })
             typeFilter.Items.Add(opt);
         filters.Children.Add(typeFilter);
 
@@ -1062,9 +1014,9 @@ public sealed partial class MainWindow : Window
             "Сначала старые",
             "Имя (А → Я)",
             "Имя (Я → А)",
-            "Размер (убыв.)",
-            "Размер (возр.)",
-            "Тип файла"
+            "Сначала большие",
+            "Сначала маленькие",
+            "По типу"
         })
             sortBox.Items.Add(opt);
         filters.Children.Add(sortBox);
@@ -1083,6 +1035,8 @@ public sealed partial class MainWindow : Window
         if (chat is not null)
             filters.Children.Add(sendBtn);
         AddRow(toolbar, GridLength.Auto);
+        if (isGlobalSearch)
+            AddRow(BuildFoundChats(searchBox), GridLength.Auto);
         _searchBox = searchBox;
 
         // 2. Column headers, file list and empty state
@@ -1183,11 +1137,12 @@ public sealed partial class MainWindow : Window
                 (!hasMore || sorted.Count >= _queue.Items.Count) && _queue.Update(sorted))
                 UpdatePlayerButtons();
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
-                ? "Введите запрос выше или выберите тип файла для поиска вложений по всем чатам."
-                : !string.IsNullOrWhiteSpace(searchBox.Text) ? "Ничего не найдено."
+                ? "Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter."
+                : !string.IsNullOrWhiteSpace(searchBox.Text) ? "Файлов не найдено."
                 : chatMode == ChatMode.Gallery ? "Здесь нет фото и видео."
                 : chatMode == ChatMode.Playlist ? "Здесь нет музыки."
-                : "По выбранным параметрам вложений не найдено.";
+                : typeFilter.SelectedIndex > 0 ? "Таких файлов здесь нет."
+                : "Здесь пока нет файлов.";
             emptyText.Visibility = sorted.Count == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -1511,11 +1466,11 @@ public sealed partial class MainWindow : Window
             ? $"Треков: {_loadedItems.Count} · {ChatModes.TotalTime(_loadedItems.Sum(i => (long)i.DurationSeconds))}{(hasMore ? " · загружены не все" : "")}"
             : _loadedItems.Count == 0
             ? (hasMore
-                ? "На текущих страницах вложений не найдено. Нажмите «Загрузить ещё» или уточните фильтр."
-                : "Вложений по заданным условиям не найдено.")
+                ? "Среди загруженного ничего нет, дальше могут быть. Нажмите «Загрузить ещё»."
+                : string.Empty)
             : hasMore && FileSorting.NeedsWholeChat(CurrentSort())
                 ? $"Отсортированы только загруженные файлы: {_loadedItems.Count}. Есть и другие."
-                : $"Найдено вложений: {_loadedItems.Count}{(hasMore ? " (прокрутите вниз для подгрузки)" : " (весь список загружен)")}.";
+                : $"Файлов: {_loadedItems.Count}{(hasMore ? " · есть ещё" : "")}";
 
         void UpdateLoadButton()
         {
@@ -1583,8 +1538,8 @@ public sealed partial class MainWindow : Window
             var pageCt = pageRequests.Begin();
             isFetching = true;
             infoLine.Text = isGlobalSearch
-                ? "Выполняем глобальный поиск по чатам Telegram…"
-                : "Загружаем вложения из TDLib…";
+                ? "Ищем по всем чатам…"
+                : "Загружаем файлы…";
             UpdateLoadButton();
 
             try
@@ -1799,8 +1754,6 @@ public sealed partial class MainWindow : Window
         _workspaceHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (_mainScroll is not null)
             _mainScroll.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
-        if (_heading is not null)
-            _heading.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
         if (visible)
             return;
         _workspaceHost.Children.Clear();
@@ -2114,134 +2067,105 @@ public sealed partial class MainWindow : Window
         SetSelectedNav("settings");
         ResetQrUiState();
         _content.Children.Clear();
-        _pageTitle.Text = "Настройки и данные";
-        _pageSubtitle.Text = "Авторизация Telegram, тема оформления и управление кэшем TDLib";
-
         _content.Children.Add(BuildAppearanceCard());
-        var card = Card();
-        var panel = new StackPanel { Spacing = 14, MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
-        panel.Children.Add(new TextBlock { Text = "Подключение Telegram", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
-        panel.Children.Add(new TextBlock
+        StackPanel AddCard(string title)
         {
-            Text = "Укажите api_id и api_hash, созданные на my.telegram.org → API development tools. Ключи шифруются через Windows DPAPI.",
-            FontSize = 13,
-            Foreground = Brush("#697386"),
-            TextWrapping = TextWrapping.Wrap
-        });
+            var section = new StackPanel { Spacing = 14, MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
+            section.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            var card = Card();
+            card.Child = section;
+            _content.Children.Add(card);
+            return section;
+        }
 
-        var apiId = new TextBox { Header = "api_id", PlaceholderText = "Числовой ID приложения", Width = 340, HorizontalAlignment = HorizontalAlignment.Left };
-        var apiHash = new PasswordBox { Header = "api_hash", PlaceholderText = "Секрет приложения", Width = 340, HorizontalAlignment = HorizontalAlignment.Left };
-        panel.Children.Add(apiId);
-        panel.Children.Add(apiHash);
+        TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = Brush("#697386"), TextWrapping = TextWrapping.Wrap };
 
-        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        var save = new Button
-        {
-            Content = "Сохранить ключи (DPAPI)",
-            Padding = new Thickness(14, 9, 14, 9)
-        };
+        // 1. Account. Someone who is signed in rarely needs the keys, so they are folded away.
+        var panel = AddCard("Аккаунт Telegram");
+        var isSignedIn = _telegramService is { IsReady: true };
+        var keys = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Left };
+        keys.Children.Add(Note(_vm.HasSavedCredentials()
+            ? "Ключи приложения уже сохранены. Заполняйте поля, только если хотите их заменить."
+            : "Нужны ключи приложения: api_id и api_hash. Их выдаёт my.telegram.org, раздел API development tools. На этом компьютере они хранятся зашифрованными."));
+        var apiId = new TextBox { Header = "api_id", PlaceholderText = "Число", Width = 340, HorizontalAlignment = HorizontalAlignment.Left };
+        var apiHash = new PasswordBox { Header = "api_hash", PlaceholderText = "Секретный ключ", Width = 340, HorizontalAlignment = HorizontalAlignment.Left };
+        keys.Children.Add(apiId);
+        keys.Children.Add(apiHash);
         var connect = new Button
         {
-            Content = "Войти в Telegram",
+            Content = isSignedIn ? "Подключиться заново" : "Войти в Telegram",
             Style = AccentButtonStyle,
             Padding = new Thickness(16, 9, 16, 9)
         };
-        btnRow.Children.Add(save);
-        btnRow.Children.Add(connect);
-        panel.Children.Add(btnRow);
+        keys.Children.Add(connect);
+        if (isSignedIn)
+        {
+            panel.Children.Add(Note("Вы вошли в аккаунт."));
+            panel.Children.Add(new Expander { Header = "Ключи приложения", Content = keys });
+        }
+        else
+        {
+            panel.Children.Add(keys);
+        }
 
-        var result = new TextBlock
-        {
-            Text = _vm.HasSavedCredentials()
-                ? "Найдены сохранённые API-ключи (Windows DPAPI). Оставьте поля пустыми для входа с ними или введите новые значения для замены."
-                : string.Empty,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = Brush("#697386"),
-            FontSize = 12
-        };
-        save.Click += (_, _) =>
-        {
-            if (!int.TryParse(apiId.Text, out var id) || id <= 0 || string.IsNullOrWhiteSpace(apiHash.Password))
-            {
-                result.Text = "Введите числовой api_id и api_hash.";
-                return;
-            }
-            try
-            {
-                _vm.SaveCredentials(id, apiHash.Password);
-                apiHash.Password = string.Empty;
-                result.Text = "API-ключи сохранены с защитой Windows DPAPI.";
-            }
-            catch
-            {
-                result.Text = "Не удалось сохранить настройки. Проверьте доступ к %LOCALAPPDATA%\\TExplorer.";
-            }
-        };
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#697386"), FontSize = 12 };
         connect.Click += async (_, _) => await ConnectTelegramAsync(apiId, apiHash, result);
-        panel.Children.Add(result);
-
+        var feedback = new StackPanel();
+        panel.Children.Add(feedback);
+        feedback.Children.Add(result);
         _authActions = new StackPanel { Spacing = 10 };
-        panel.Children.Add(_authActions);
+        feedback.Children.Add(_authActions);
         _authErrorText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8B5E18"), FontSize = 12 };
-        panel.Children.Add(_authErrorText);
+        feedback.Children.Add(_authErrorText);
         _settingsApiId = apiId;
         _settingsApiHash = apiHash;
         _settingsResult = result;
 
-        // TDLib Cache Manager Card (Stage 5)
-        panel.Children.Add(new Border { Height = 1, Background = Brush("#E8EAF0"), Margin = new Thickness(0, 6, 0, 2) });
-        panel.Children.Add(new TextBlock { Text = "Кэш файлов TDLib", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        panel.Children.Add(new TextBlock
-        {
-            Text = "Скачанные для просмотра или перетаскивания файлы кэшируются в %LOCALAPPDATA%\\TExplorer\\tdlib\\files. Очистка кэша не удаляет сообщения из Telegram и не завершает сессию.",
-            FontSize = 12,
-            Foreground = Brush("#697386"),
-            TextWrapping = TextWrapping.Wrap
-        });
+        // 2. Files on this PC
+        panel = AddCard("Скачанные файлы");
+        panel.Children.Add(Note("Всё, что вы открывали или перетаскивали, хранится на этом компьютере, чтобы не скачивать заново. Если удалить эти копии, в Telegram ничего не пропадёт."));
 
         _cacheStatsHost = new StackPanel { Spacing = 6 };
         panel.Children.Add(_cacheStatsHost);
 
-        var cacheBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        var refreshCacheBtn = new Button { Content = "Обновить статистику кэша", Padding = new Thickness(14, 8, 14, 8) };
-        var cleanCacheBtn = new Button { Content = "Очистить кэш файлов TDLib", Padding = new Thickness(14, 8, 14, 8) };
-        refreshCacheBtn.Click += async (_, _) => await RefreshCacheStatsUiAsync(clean: false);
+        var cleanCacheBtn = new Button { Content = "Удалить скачанные файлы…", Padding = new Thickness(14, 8, 14, 8) };
         cleanCacheBtn.Click += async (_, _) =>
         {
             var dialog = new ContentDialog
             {
-                Title = "Очистить кэш файлов TDLib?",
-                Content = "Локальные кэшированные копии файлов будут удалены с диска (с защитой 60 сек для активных файлов). Облачные файлы в Telegram и ваша сессия останутся нетронутыми.",
-                PrimaryButtonText = "Очистить",
+                Title = "Удалить скачанные файлы?",
+                Content = "Копии исчезнут с этого компьютера, кроме открытых в последнюю минуту. В Telegram все файлы останутся, вход тоже.",
+                PrimaryButtonText = "Удалить",
                 CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Close,
                 XamlRoot = Root.XamlRoot,
                 RequestedTheme = Root.ActualTheme
             };
             if (await dialog.ShowAsync() == ContentDialogResult.Primary)
                 await RefreshCacheStatsUiAsync(clean: true);
         };
-        cacheBtns.Children.Add(refreshCacheBtn);
-        cacheBtns.Children.Add(cleanCacheBtn);
-        panel.Children.Add(cacheBtns);
+        panel.Children.Add(cleanCacheBtn);
 
         if (_telegramService is not null && _telegramService.IsReady)
             _ = RefreshCacheStatsUiAsync(clean: false);
         else
-            _cacheStatsHost.Children.Add(new TextBlock { Text = "Подключите аккаунт Telegram, чтобы просмотреть статистику дискового кэша.", FontSize = 12, Foreground = Brush("#8992A3") });
+            _cacheStatsHost.Children.Add(new TextBlock { Text = "Размер появится после входа в Telegram.", FontSize = 12, Foreground = Brush("#8992A3") });
 
-        // Delete all local data
-        panel.Children.Add(new Border { Height = 1, Background = Brush("#E8EAF0"), Margin = new Thickness(0, 6, 0, 2) });
-        panel.Children.Add(new TextBlock { Text = "Локальные данные и выход", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        var delete = new Button { Content = "Удалить сохранённые ключи, сессию и локальные данные", Padding = new Thickness(14, 9, 14, 9) };
+        // 3. Delete all local data
+        panel = AddCard("Данные на этом компьютере");
+        panel.Children.Add(Note("Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся."));
+        var delete = new Button { Content = "Удалить все данные…", Padding = new Thickness(14, 9, 14, 9) };
+        var deleteError = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8B5E18"), FontSize = 12 };
         delete.Click += async (_, _) =>
         {
             var dialog = new ContentDialog
             {
-                Title = "Удалить локальные данные?",
-                Content = "API-ключи, зашифрованная база TDLib и кэш будут удалены с этого ПК.",
+                Title = "Удалить все данные с этого компьютера?",
+                Content = "Вход в аккаунт, ключи приложения и скачанные файлы будут удалены. Чтобы пользоваться приложением, придётся войти заново. Этот сеанс останется в списке устройств Telegram, завершить его можно там.",
                 PrimaryButtonText = "Удалить",
                 CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Close,
                 XamlRoot = Root.XamlRoot,
                 RequestedTheme = Root.ActualTheme
             };
@@ -2275,18 +2199,17 @@ public sealed partial class MainWindow : Window
                     ResetQrUiState();
                     _vm.DeleteLocalData();
                     _status.Text = "Не подключено";
-                    result.Text = "Все локальные данные TG-Media удалены.";
+                    ShowSettings();
+                    _settingsResult!.Text = "Данные удалены с этого компьютера.";
                 }
                 catch
                 {
-                    result.Text = "Не удалось удалить локальные данные.";
+                    deleteError.Text = "Не удалось удалить данные.";
                 }
             }
         };
         panel.Children.Add(delete);
-
-        card.Child = panel;
-        _content.Children.Add(card);
+        panel.Children.Add(deleteError);
     }
 
     private async Task RefreshCacheStatsUiAsync(bool clean)
@@ -2311,7 +2234,7 @@ public sealed partial class MainWindow : Window
                 new ProgressRing { IsActive = true, Width = 16, Height = 16 },
                 new TextBlock
                 {
-                    Text = clean ? "Очищаем кэш файлов TDLib…" : "Подсчитываем размер кэша TDLib…",
+                    Text = clean ? "Удаляем скачанные файлы…" : "Считаем размер…",
                     FontSize = 12,
                     Foreground = ThemeBrush("MutedBrush"),
                     VerticalAlignment = VerticalAlignment.Center
@@ -2330,7 +2253,7 @@ public sealed partial class MainWindow : Window
             _cacheStatsHost.Children.Clear();
             _cacheStatsHost.Children.Add(new TextBlock
             {
-                Text = $"Занято на диске: {FormatSize(stats.TotalSizeBytes)} · Файлов в кэше: {stats.TotalFileCount}",
+                Text = $"Занято на диске: {FormatSize(stats.TotalSizeBytes)} · Файлов: {stats.TotalFileCount}",
                 FontSize = 13,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
             });
@@ -2339,7 +2262,7 @@ public sealed partial class MainWindow : Window
             {
                 _cacheStatsHost.Children.Add(new TextBlock
                 {
-                    Text = $"• {chatStat.ChatTitle}: {FormatSize(chatStat.SizeBytes)} ({chatStat.FileCount} файлов)",
+                    Text = $"• {chatStat.ChatTitle}: {FormatSize(chatStat.SizeBytes)} · файлов: {chatStat.FileCount}",
                     FontSize = 12,
                     Foreground = Brush("#697386")
                 });
@@ -2350,7 +2273,7 @@ public sealed partial class MainWindow : Window
             _cacheStatsHost.Children.Clear();
             _cacheStatsHost.Children.Add(new TextBlock
             {
-                Text = "Не удалось получить или очистить статистику хранилища TDLib.",
+                Text = "Не удалось посчитать или удалить скачанные файлы.",
                 FontSize = 12,
                 Foreground = Brush("#8B5E18")
             });
@@ -2378,7 +2301,7 @@ public sealed partial class MainWindow : Window
         }
         catch
         {
-            result.Text = "Не удалось прочитать или сохранить защищённые API-настройки.";
+            result.Text = "Не удалось прочитать или сохранить ключи приложения.";
             return;
         }
 
@@ -2413,7 +2336,7 @@ public sealed partial class MainWindow : Window
             if (_authErrorText is not null)
                 _authErrorText.Text = string.Empty;
             if (result is not null)
-                result.Text = "Подключаем TDLib…";
+                result.Text = "Подключаемся к Telegram…";
             _telegramService.Start();
         }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or InvalidOperationException)
@@ -2421,7 +2344,7 @@ public sealed partial class MainWindow : Window
             if (result is not null)
                 result.Text = ex.Message;
             else
-                _status.Text = "Ошибка загрузки TDLib (tdjson.dll)";
+                _status.Text = "Не удалось запустить модуль Telegram (tdjson.dll)";
         }
     }
 
@@ -2551,7 +2474,7 @@ public sealed partial class MainWindow : Window
             catch
             {
                 if (_authErrorText is not null)
-                    _authErrorText.Text = "Не удалось отправить данные в TDLib.";
+                    _authErrorText.Text = "Не удалось отправить данные в Telegram.";
             }
             finally
             {

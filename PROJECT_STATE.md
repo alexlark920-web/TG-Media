@@ -120,7 +120,14 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 
 **Step 9 not verified:** a signed-in account (real photos, real forwarding), "show where it came from" in the window, a list with hundreds of chats, the desktop shortcut by a click. The dialog colour has no unit test (it lives in WinUI resources).
 
-**After step 9 (2026-12-31, owner's request):** Home no longer repeats the Telegram folders, they are only in the sidebar. The archive is still in both places.
+**After step 9: interface review (2026-12-31, owner's request)**
+- Home lists only channels, groups, private chats and bots. Saved messages, the archive (moved up next to them) and Telegram folders are only in the sidebar. The sidebar search still finds archived chats; the archive stays marked while one of its chats is open.
+- "Search" (was "Global search") also finds chats by name, archive included, while typing (`BuildFoundChats`); files are searched on Enter.
+- Fixed: archived channels and groups were called "private chat" (`ChatCategory.Archive` is gone). Bots are told from people (`getUser`).
+- Settings: account, downloaded files and data on this PC are separate cards; the app keys are folded away when signed in. Removed: the duplicate page title, "save keys" (signing in saves them), "refresh statistics" (it is counted on opening), the list of features on the start page. Cancel is the default button when deleting data.
+- The status at the top right is empty while everything works. Words such as TDLib, DPAPI, cache and "source" are gone from the texts.
+
+**Verified:** 191 tests, including `getUser` against the real `tdjson.dll`; Release starts with an empty profile and closes; Home, archive, search, settings, delete dialog (cancelled) in the demo through UI Automation, not with mouse and keyboard; light mode, a 900 px window. **Not verified:** a signed-in account, size of downloaded files (the demo has no such answer), sign-in with the new page.
 
 **Desktop shortcut** `TG-Media.lnk` points to `artifacts\step9\TG-Media.exe`: move it when the build moves.
 

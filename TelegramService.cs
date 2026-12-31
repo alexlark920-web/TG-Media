@@ -16,6 +16,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
     private readonly ConcurrentDictionary<int, DownloadOperation> _downloads = new();
     private readonly ConcurrentDictionary<long, string> _chatTitleCache = new();
     private readonly ConcurrentDictionary<long, SupergroupMeta> _supergroupMeta = new();
+    private readonly ConcurrentDictionary<long, bool> _isBot = new();
     private readonly ConcurrentDictionary<long, TelegramChat> _chatCache = new();
     private List<TelegramChatFolder> _folders = [];
     private readonly object _foldersLock = new();
@@ -46,7 +47,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
     public void Start()
     {
-        StatusChanged?.Invoke("Подключаемся к Telegram через TDLib…");
+        StatusChanged?.Invoke("Подключаемся к Telegram…");
         _client.Start();
     }
 
@@ -75,7 +76,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                             "connectionStateConnectingToProxy" => "Подключение к прокси…",
                             "connectionStateConnecting" => "Подключение к серверам Telegram…",
                             "connectionStateUpdating" => "Синхронизация данных…",
-                            "connectionStateReady" => "Подключено к Telegram",
+                            "connectionStateReady" => string.Empty, // Only trouble is worth a place on the screen.
                             _ => "Состояние сети обновлено"
                         };
                         StatusChanged?.Invoke(label);
@@ -123,7 +124,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         catch (JsonException)
         {
-            ErrorOccurred?.Invoke("TDLib вернула данные в неожиданном формате.");
+            ErrorOccurred?.Invoke("Telegram прислал данные в неожиданном виде.");
         }
     }
 
@@ -228,19 +229,19 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
                 case "authorizationStateReady":
                     IsReady = true;
-                    StatusChanged?.Invoke("Аккаунт Telegram подключён.");
+                    StatusChanged?.Invoke(string.Empty);
                     if (Interlocked.Exchange(ref _sourcesLoaded, 1) == 0)
                         await RefreshSourcesAsync().ConfigureAwait(false);
                     break;
 
                 case "authorizationStateClosing":
                     IsReady = false;
-                    StatusChanged?.Invoke("Завершаем работу TDLib…");
+                    StatusChanged?.Invoke("Отключаемся от Telegram…");
                     break;
 
                 case "authorizationStateClosed":
                     IsReady = false;
-                    StatusChanged?.Invoke("TDLib отключена.");
+                    StatusChanged?.Invoke("Не подключено");
                     break;
             }
         }
@@ -249,7 +250,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or JsonException or TimeoutException)
         {
-            ErrorOccurred?.Invoke("Не удалось подготовить TDLib или продолжить авторизацию. Проверьте локальные настройки и повторите попытку.");
+            ErrorOccurred?.Invoke("Не удалось войти в Telegram. Проверьте настройки подключения и повторите попытку.");
         }
     }
 
@@ -264,7 +265,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException or TimeoutException)
         {
-            ErrorOccurred?.Invoke("Не удалось обновить список чатов и папок из TDLib.");
+            ErrorOccurred?.Invoke("Не удалось обновить список чатов и папок.");
         }
     }
 
@@ -386,7 +387,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var retryAfter = ParseFloodWaitSeconds(code, msg, root);
                 if (retryAfter > 0 && attempt < 2)
                 {
-                    StatusChanged?.Invoke($"Ограничение Telegram (FLOOD_WAIT): пауза {retryAfter} сек…");
+                    StatusChanged?.Invoke($"Telegram просит подождать {retryAfter} сек…");
                     await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(retryAfter, 1, 120)), cancellationToken).ConfigureAwait(false);
                     continue;
                 }
@@ -394,7 +395,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
             return response;
         }
 
-        throw new InvalidOperationException("Превышено число попыток запроса к TDLib.");
+        throw new InvalidOperationException("Telegram не ответил после нескольких попыток.");
     }
 
     private static int ParseFloodWaitSeconds(int code, string message, JsonElement root)
@@ -420,14 +421,14 @@ internal sealed partial class TelegramService : IAsyncDisposable
     private static string SafeErrorText(int code, string? description)
     {
         if (description?.Contains("FLOOD_WAIT", StringComparison.OrdinalIgnoreCase) == true || code == 429)
-            return "Telegram временно ограничил запросы (FLOOD_WAIT). Подождите и повторите попытку.";
+            return "Telegram временно ограничил запросы. Подождите и повторите попытку.";
 
         return code switch
         {
             400 => "Telegram отклонил введённые данные или текущий шаг.",
             401 => "Telegram не принял код подтверждения или пароль 2FA.",
             403 => "Нет прав доступа к выбранному чату или каналу.",
-            _ => "Не удалось выполнить запрос TDLib. Проверьте подключение и повторите попытку."
+            _ => "Telegram не выполнил запрос. Проверьте подключение и повторите попытку."
         };
     }
 
@@ -580,7 +581,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var isForum = false;
         var canPost = true;
         long supergroupId = 0;
-        var category = isArchive ? ChatCategory.Archive : ChatCategory.PrivateOrBot;
+        var isBot = false;
+        var category = ChatCategory.PrivateOrBot;
 
         if (root.TryGetProperty("type", out var chatTypeObj) &&
             chatTypeObj.TryGetProperty("@type", out var tdChatTypeEl))
@@ -597,15 +599,14 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         SavedMessagesChatId = chatId;
                         category = ChatCategory.SavedMessages;
                     }
-                    else if (!isArchive)
+                    else if (chatTypeObj.TryGetProperty("user_id", out var otherIdEl) && otherIdEl.TryGetInt64(out var otherId))
                     {
-                        category = ChatCategory.PrivateOrBot;
+                        isBot = await IsBotAsync(otherId, ct).ConfigureAwait(false);
                     }
                     break;
 
                 case "chatTypeBasicGroup":
-                    if (!isArchive)
-                        category = ChatCategory.GroupOrForum;
+                    category = ChatCategory.GroupOrForum;
                     break;
 
                 case "chatTypeSupergroup":
@@ -614,8 +615,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         var meta = await GetSupergroupMetaAsync(supergroupId, ct).ConfigureAwait(false);
                         isForum = meta.IsForum;
                         canPost = meta.CanPost;
-                        if (!isArchive)
-                            category = meta.IsChannel ? ChatCategory.Channel : ChatCategory.GroupOrForum;
+                        category = meta.IsChannel ? ChatCategory.Channel : ChatCategory.GroupOrForum;
                     }
                     break;
             }
@@ -624,9 +624,17 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var title = isSavedMessages ? "Избранное" : rawTitle;
         _chatTitleCache[chatId] = title;
         var (photoFileId, miniPhoto) = TdlibChatApi.ReadPhoto(root);
-        var chat = new TelegramChat(chatId, title, category, isSavedMessages, isForum, supergroupId, unreadCount, photoFileId, miniPhoto, canPost);
+        var chat = new TelegramChat(chatId, title, category, isSavedMessages, isForum, supergroupId, unreadCount, photoFileId, miniPhoto, canPost, isBot);
         _chatCache[chatId] = chat;
         return chat;
+    }
+
+    private async Task<bool> IsBotAsync(long userId, CancellationToken ct)
+    {
+        if (_isBot.TryGetValue(userId, out var known))
+            return known;
+        using var doc = JsonDocument.Parse(await SendTdlibAsync("getUser", TdlibChatApi.BuildGetUser(userId), ct).ConfigureAwait(false));
+        return _isBot[userId] = TdlibChatApi.IsBot(doc.RootElement);
     }
 
     private async Task<SupergroupMeta> GetSupergroupMetaAsync(long supergroupId, CancellationToken ct)
@@ -689,7 +697,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var code = root.TryGetProperty("code", out var cEl) ? cEl.GetInt32() : 0;
                 throw new InvalidOperationException(code == 403
                     ? "Нет доступа к сообщениям этого чата."
-                    : "TDLib не смогла выполнить поиск вложений в чате.");
+                    : "Не удалось загрузить файлы чата.");
             }
 
             if (!root.TryGetProperty("messages", out var messagesEl) || messagesEl.ValueKind != JsonValueKind.Array)
@@ -1221,7 +1229,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         }
         else if (operation.SawActive && !state.CanBeDownloaded)
         {
-            operation.Completion.TrySetException(new InvalidOperationException("Загрузка файла была прервана TDLib."));
+            operation.Completion.TrySetException(new InvalidOperationException("Загрузка файла прервана."));
         }
     }
 
@@ -1363,7 +1371,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.TryGetProperty("@type", out var typeEl) && typeEl.GetString() == "error")
-            throw new InvalidOperationException("Не удалось получить статистику кэша TDLib.");
+            throw new InvalidOperationException("Не удалось посчитать скачанные файлы.");
 
         var totalSize = root.TryGetProperty("size", out var sizeEl) && sizeEl.TryGetInt64(out var s) ? s : 0;
         var totalCount = root.TryGetProperty("count", out var countEl) && countEl.TryGetInt32(out var c) ? c : 0;
@@ -1377,7 +1385,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 var chatSize = entry.TryGetProperty("size", out var csEl) && csEl.TryGetInt64(out var cs) ? cs : 0;
                 var chatCount = entry.TryGetProperty("count", out var ccEl) && ccEl.TryGetInt32(out var cc) ? cc : 0;
                 var title = chatId == 0
-                    ? "Системный и служебный кэш TDLib"
+                    ? "Служебные данные"
                     : await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false);
                 byChat.Add(new TelegramChatCacheStat(chatId, title, chatSize, chatCount));
             }
@@ -1414,8 +1422,7 @@ internal enum ChatCategory
     Folder,
     Channel,
     GroupOrForum,
-    PrivateOrBot,
-    Archive
+    PrivateOrBot
 }
 
 internal sealed record TelegramChatFolder(int Id, string Title, string IconName, IReadOnlyList<long> IncludedChatIds);
@@ -1430,7 +1437,8 @@ internal sealed record TelegramChat(
     int UnreadCount = 0,
     int PhotoFileId = 0,
     string? MiniPhoto = null,
-    bool CanPost = true);
+    bool CanPost = true,
+    bool IsBot = false);
 
 internal sealed record TelegramSourceTree(
     IReadOnlyList<TelegramChat> MainChats,

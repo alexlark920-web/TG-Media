@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace TExplorer;
 
@@ -18,6 +19,12 @@ internal static class TdlibChatApi
                    preview.TryGetProperty("data", out var data) ? data.GetString() : null;
         return (fileId, mini);
     }
+
+    public static JsonObject BuildGetUser(long userId) => new() { ["user_id"] = userId };
+
+    public static bool IsBot(JsonElement user) =>
+        user.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.Object &&
+        type.TryGetProperty("@type", out var kind) && kind.GetString() == "userTypeBot";
 
     /// <summary>
     /// Whether it makes sense to offer the chat as a recipient. In channels only the owner and some administrators post.

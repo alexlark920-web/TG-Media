@@ -288,7 +288,7 @@ public sealed partial class MainWindow
         var streamBadgeText = new TextBlock
         {
             Text = item.IsDownloaded
-                ? $"В локальном кэше · {FormatSize(item.Size)}"
+                ? $"Скачан · {FormatSize(item.Size)}"
                 : $"{item.Kind} · {mappedIndex + 1} из {playlist.Count}" + (item.Size > 0 ? $" · {FormatSize(item.Size)}" : string.Empty),
             FontSize = 11,
             Foreground = ThemeBrush("MutedBrush")
@@ -699,7 +699,7 @@ public sealed partial class MainWindow
             metaStack.Children.Add(MetaRow("Тип", $"{item.Kind} ({item.MimeType})"));
             metaStack.Children.Add(MetaRow("Размер", item.Size > 0 ? FormatSize(item.Size) : "Неизвестен"));
             metaStack.Children.Add(MetaRow("Дата", item.Date.LocalDateTime.ToString("dd.MM.yyyy HH:mm:ss")));
-            metaStack.Children.Add(MetaRow("Источник", item.ChatTitle));
+            metaStack.Children.Add(MetaRow("Чат", item.ChatTitle));
             if (item.Width > 0 && item.Height > 0)
                 metaStack.Children.Add(MetaRow("Разрешение", $"{item.Width} × {item.Height} px"));
             if (item.DurationSeconds > 0)
@@ -815,14 +815,14 @@ public sealed partial class MainWindow
                 _mediaSource = MediaSource.CreateFromUri(new Uri(item.LocalPath));
                 player.Source = isAudio ? DescribedForWindows(_mediaSource, item) : _mediaSource;
                 if (bufferText is not null)
-                    bufferText.Text = $"Локальный кэш · {FormatSize(item.Size)}";
+                    bufferText.Text = $"Скачан · {FormatSize(item.Size)}";
                 if (bufferBar is not null)
                     bufferBar.Value = 100;
                 return;
             }
 
             if (bufferText is not null)
-                bufferText.Text = "Запускаем потоковую буферизацию через TDLib…";
+                bufferText.Text = "Загружаем…";
 
             var stream = new TdlibStreamingRandomAccessStream(
                 _telegramService,
@@ -835,13 +835,13 @@ public sealed partial class MainWindow
 
                     if (state.IsDownloadingCompleted)
                     {
-                        bufferText.Text = $"В кэше · {FormatSize(state.TotalSize)}";
+                        bufferText.Text = $"Скачан · {FormatSize(state.TotalSize)}";
                         if (bufferBar is not null) bufferBar.Value = 100;
                     }
                     else if (state.TotalSize > 0)
                     {
                         var pct = Math.Clamp((double)state.DownloadedSize * 100.0 / state.TotalSize, 0, 100);
-                        bufferText.Text = $"Поток TDLib · загружено {FormatSize(state.DownloadedSize)} из {FormatSize(state.TotalSize)} ({pct:0}%)";
+                        bufferText.Text = $"Загружено {FormatSize(state.DownloadedSize)} из {FormatSize(state.TotalSize)} ({pct:0}%)";
                         if (bufferBar is not null) bufferBar.Value = pct;
                     }
                 }));

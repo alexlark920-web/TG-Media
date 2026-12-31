@@ -294,7 +294,7 @@ public sealed partial class MainWindow
         row.Children.Add(BuildAvatar(chat, 36));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = chat.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = chat.IsSavedMessages ? "Видите только вы" : KindOf(chat), FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
+        text.Children.Add(new TextBlock { Text = KindOf(chat), FontSize = 12, Foreground = ThemeBrush("MutedBrush") });
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
         return row;

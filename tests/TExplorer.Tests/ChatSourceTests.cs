@@ -22,6 +22,12 @@ public sealed class ChatSourceTests
     public void ChatWithoutPhotoHasNoFile(string chat) => Assert.Equal((0, null), TdlibChatApi.ReadPhoto(Json(chat)));
 
     [Theory]
+    [InlineData("""{"type":{"@type":"userTypeBot"}}""", true)]
+    [InlineData("""{"type":{"@type":"userTypeRegular"}}""", false)]
+    [InlineData("""{"@type":"error","code":404}""", false)]
+    public void BotsAreToldFromPeople(string user, bool expected) => Assert.Equal(expected, TdlibChatApi.IsBot(Json(user)));
+
+    [Theory]
     [InlineData(true, """{"@type":"chatMemberStatusCreator"}""", true)]
     [InlineData(true, """{"@type":"chatMemberStatusAdministrator","rights":{"can_post_messages":true}}""", true)]
     [InlineData(true, """{"@type":"chatMemberStatusAdministrator","rights":{"can_post_messages":false}}""", false)]

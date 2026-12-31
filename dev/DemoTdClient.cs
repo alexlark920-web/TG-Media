@@ -10,7 +10,7 @@ namespace TExplorer;
 /// </summary>
 internal sealed class DemoTdClient : ITdClient
 {
-    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4, PersonId = 6, NewsId = -1003;
+    private const long SavedId = 1, ForumId = -1001, ChannelId = -1002, EmptyId = 3, ArchivedId = 4, PersonId = 6, NewsId = -1003, BotId = 7, ArchivedChannelId = -1004;
     private const int UnavailableFileId = 5;
 
     private readonly string _files;
@@ -129,10 +129,11 @@ internal sealed class DemoTdClient : ITdClient
         "loadChats" => Error(404, "No more chats"),
         "getChats" => new() { ["@type"] = "chats", ["chat_ids"] = ChatIds((string?)r["chat_list"]?["@type"]) },
         "getChat" => Chat((long)r["chat_id"]!),
+        "getUser" => new() { ["@type"] = "user", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! == BotId ? "userTypeBot" : "userTypeRegular" } },
         "getSupergroup" => new()
         {
             ["@type"] = "supergroup",
-            ["is_channel"] = (long)r["supergroup_id"]! is -ChannelId or -NewsId,
+            ["is_channel"] = (long)r["supergroup_id"]! is -ChannelId or -NewsId or -ArchivedChannelId,
             ["status"] = new JsonObject { ["@type"] = (long)r["supergroup_id"]! == -NewsId ? "chatMemberStatusMember" : "chatMemberStatusCreator" },
             ["is_forum"] = (long)r["supergroup_id"]! == -ForumId
         },
@@ -157,9 +158,9 @@ internal sealed class DemoTdClient : ITdClient
 
     private static JsonArray ChatIds(string? list) => list switch
     {
-        "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId, PersonId, NewsId],
+        "chatListMain" => [SavedId, ForumId, ChannelId, EmptyId, PersonId, NewsId, BotId],
         "chatListFolder" => [ForumId, ChannelId],
-        "chatListArchive" => [ArchivedId],
+        "chatListArchive" => [ArchivedId, ArchivedChannelId],
         _ => []
     };
 
@@ -167,7 +168,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         ["@type"] = "chat",
         ["id"] = id,
-        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", _ => "Demo" },
+        ["title"] = id switch { ForumId => "Проект «Север»", ChannelId => "Дизайн-архив", EmptyId => "Пустой чат", PersonId => "Анна Смирнова", NewsId => "Чужие новости", ArchivedId => "Старый проект", BotId => "Погода", ArchivedChannelId => "Архив новостей", _ => "Demo" },
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
             : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id },
