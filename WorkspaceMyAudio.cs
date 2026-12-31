@@ -63,17 +63,16 @@ public sealed partial class MainWindow
 
     private Button BuildMyAudioButton(TelegramMediaItem? item, double size = 32)
     {
-        var button = new Button
+        var button = Quiet(new Button
         {
             Width = size,
             Height = size,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(size / 2),
             BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             Content = Icon("\uE710", 13),
             AllowFocusOnInteraction = false
-        };
+        });
         button.Click += (_, _) =>
         {
             if (button.Tag is TelegramMediaItem track)
@@ -255,16 +254,15 @@ public sealed partial class MainWindow
             var length = new TextBlock { Text = ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)), FontSize = 12, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(length, 2);
             content.Children.Add(length);
-            var play = new Button
+            var play = Quiet(new Button
             {
                 Content = content,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(8, 6, 12, 6),
                 CornerRadius = new CornerRadius(10),
-                BorderThickness = new Thickness(0),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
-            };
+                BorderThickness = new Thickness(0)
+            });
             AutomationProperties.SetName(play, performer.Length > 0 ? $"{performer} — {title}" : title);
             play.Click += (_, _) => Play(index);
 

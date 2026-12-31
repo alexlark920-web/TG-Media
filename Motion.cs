@@ -14,7 +14,7 @@ internal static class Motion
     /// <summary>False when the user has turned animations off in Windows.</summary>
     public static bool IsOn => Settings.AnimationsEnabled;
 
-    private static readonly TimeSpan HoverTime = TimeSpan.FromMilliseconds(260);
+    private static readonly TimeSpan HoverTime = TimeSpan.FromMilliseconds(220);
 
     /// <summary>For the background of what lights up under the pointer. The brushes are HoverBrush and HoverOffBrush.</summary>
     public static BrushTransition? Hover() => IsOn ? new BrushTransition { Duration = HoverTime } : null;

@@ -50,6 +50,7 @@ public sealed partial class MainWindow
         private readonly List<FeedMessage<TelegramMediaItem>> _messages = [];
         private readonly ObservableCollection<FeedPost<TelegramMediaItem>> _posts = [];
         private readonly ItemsRepeater _list = new() { Layout = new StackLayout { Spacing = 12 }, MaxWidth = FeedWidth, Margin = new Thickness(0, 4, 0, 16) };
+        private readonly List<WeakReference<Button>> _tracks = []; // Tag: marks the row when its track plays. Posts come and go while scrolling.
         private ScrollViewer? _view;
 
         public event Action? NearBottom;
@@ -73,6 +74,17 @@ public sealed partial class MainWindow
                 _view.ViewChanged += (_, _) => AskForMore();
                 _list.SizeChanged += (_, _) => AskForMore(); // A page of short posts may not fill the window.
                 return _view;
+            }
+        }
+
+        /// <summary>Shows in the posts which track plays now.</summary>
+        public void MarkCurrent()
+        {
+            _tracks.RemoveAll(t => !t.TryGetTarget(out _));
+            foreach (var track in _tracks)
+            {
+                if (track.TryGetTarget(out var button))
+                    ((Action)button.Tag)();
             }
         }
 
@@ -252,6 +264,7 @@ public sealed partial class MainWindow
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 VerticalContentAlignment = VerticalAlignment.Stretch
             };
+            window.SetHover(button, "SubtleHoverBrush");
             AutomationProperties.SetName(button, name);
             button.Click += (_, _) => open(item);
             button.ContextRequested += (_, e) =>
@@ -302,14 +315,17 @@ public sealed partial class MainWindow
             var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(10, 8, 14, 8) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(new Border
+            var icon = Icon(!item.IsPlayable ? "\uE783" : isAudio ? "\uE768" : GetMediaGlyph(item.Kind), 17, window.ThemeBrush(item.IsPlayable ? "AccentBrush" : "WarningTextBrush"));
+            var tile = new Border
             {
                 Width = 40,
                 Height = 40,
                 CornerRadius = new CornerRadius(8),
                 Background = window.ThemeBrush("AccentStrongBgBrush"),
-                Child = Icon(!item.IsPlayable ? "\uE783" : isAudio ? "\uE768" : GetMediaGlyph(item.Kind), 17, window.ThemeBrush(item.IsPlayable ? "AccentBrush" : "WarningTextBrush"))
-            });
+                BackgroundTransition = Motion.Hover(),
+                Child = icon
+            };
+            row.Children.Add(tile);
             var (title, performer) = item.Kind == "Аудио" ? ChatModes.TrackText(item.Name, item.PerformerOrTitle) : item.Kind == "Голосовое" ? (Tr("Голосовое сообщение"), "") : (item.Name, "");
             var details = !item.IsPlayable ? item.Problem : string.Join(" · ", new[]
             {
@@ -318,12 +334,35 @@ public sealed partial class MainWindow
                 item.Size > 0 ? FormatSize(item.Size) : ""
             }.Where(t => t.Length > 0));
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+            var name = new TextBlock { Text = title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+            text.Children.Add(name);
             text.Children.Add(new TextBlock { Text = details, FontSize = 12, Foreground = window.ThemeBrush(item.IsPlayable ? "MutedBrush" : "WarningTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
             var button = Clickable(item, row, title);
             ToolTipService.SetToolTip(button, title);
+            if (isAudio && item.IsPlayable)
+            {
+                row.Background = window.ThemeBrush("HoverOffBrush");
+                row.BackgroundTransition = Motion.Hover();
+                void Mark()
+                {
+                    var isCurrent = window.IsCurrentTrack(item);
+                    row.Background = window.ThemeBrush(isCurrent ? "AccentSubtleBrush" : "HoverOffBrush");
+                    tile.Background = window.ThemeBrush(isCurrent ? "AccentBrush" : "AccentStrongBgBrush");
+                    icon.Glyph = isCurrent && window.IsPlaying ? "\uE769" : "\uE768";
+                    icon.Foreground = window.ThemeBrush(isCurrent ? "CardBrush" : "AccentBrush");
+                    name.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
+                    if (isCurrent)
+                        name.Foreground = window.ThemeBrush("AccentBrush");
+                    else
+                        name.ClearValue(TextBlock.ForegroundProperty);
+                    AutomationProperties.SetName(button, !isCurrent ? title : window.IsPlaying ? Tr($"{title}, играет") : Tr($"{title}, на паузе"));
+                }
+                button.Tag = (Action)Mark;
+                _tracks.Add(new(button));
+                Mark();
+            }
             if (item.Kind != "Аудио")
                 return button;
             var track = new Grid { ColumnSpacing = 6 };
@@ -385,7 +424,7 @@ public sealed partial class MainWindow
                 row.Children.Add(label);
                 foreach (var (step, arrow, word) in new[] { (-1, "\uE70E", Tr("выше")), (1, "\uE70D", Tr("ниже")) })
                 {
-                    var button = new Button
+                    var button = Quiet(new Button
                     {
                         Content = Icon(arrow, 12),
                         Width = 32,
@@ -393,9 +432,8 @@ public sealed partial class MainWindow
                         Padding = new Thickness(0),
                         CornerRadius = new CornerRadius(16),
                         BorderThickness = new Thickness(0),
-                        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                         IsEnabled = index + step >= 0 && index + step < _modeOrder.Count
-                    };
+                    });
                     var title = $"{name}: {word}";
                     AutomationProperties.SetName(button, title);
                     ToolTipService.SetToolTip(button, char.ToUpper(word[0]) + word[1..]);

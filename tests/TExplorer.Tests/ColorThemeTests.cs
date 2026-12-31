@@ -81,6 +81,14 @@ public sealed class ColorThemeTests : IDisposable
         var guilty = Directory.GetFiles(root, "*.cs").Where(f => File.ReadAllText(f).Contains("Brush(\"#")).Select(System.IO.Path.GetFileName);
         Assert.Empty(guilty);
 
+        // Colors.Transparent is a transparent white: a button that fades from it to its hover colour flashes.
+        var flashing = Directory.GetFiles(root, "*.cs")
+            .Where(f => System.IO.Path.GetFileName(f) != "PhotoViewer.cs") // White on black there.
+            .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f),
+                @"new Button\s*\{[^;]*?\bBackground = [^,;]*Colors\.Transparent|\(\(Grid\)\S+Content\)\.Background = [^;]*Colors\.Transparent"))
+            .Select(System.IO.Path.GetFileName);
+        Assert.Empty(flashing);
+
         static string Path([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
     }
 }

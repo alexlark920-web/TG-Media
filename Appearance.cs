@@ -30,6 +30,14 @@ public sealed partial class MainWindow
         ("SystemFillColorAttentionBrush", UIColorType.AccentDark1, UIColorType.AccentLight2)
     ];
 
+    // Backgrounds of buttons and menu items under the pointer. The transparent one has the colour of the visible one, or the fade flashes.
+    private static readonly (string Key, Windows.UI.Color Light, Windows.UI.Color Dark)[] ControlVeils =
+    [
+        ("ControlFillColorSecondaryBrush", ToColor(0xEEF2F8, 0xE6), ToColor(0xFFFFFF, 0x1F)),
+        ("SubtleFillColorTransparentBrush", ToColor(0x000000, 0), ToColor(0xFFFFFF, 0)),
+        ("SubtleFillColorSecondaryBrush", ToColor(0x000000, 0x0D), ToColor(0xFFFFFF, 0x14))
+    ];
+
     private Storyboard? _recolor;
     private Action? _finishRecolor;
 
@@ -152,6 +160,11 @@ public sealed partial class MainWindow
                 if (brushes.TryGetValue(key, out var value) && value is SolidColorBrush brush)
                     brush.Color = _colorTheme.FollowsWindows ? _uiSettings.GetColorValue(dark ? darkShade : light) : ToColor(_colorTheme.Accent(dark));
             }
+            foreach (var (key, light, darkShade) in ControlVeils)
+            {
+                if (brushes.TryGetValue(key, out var value) && value is SolidColorBrush brush)
+                    brush.Color = dark ? darkShade : light;
+            }
             if (brushes.TryGetValue(FocusBorderKey, out var border) && border is LinearGradientBrush { GradientStops: [var accent, ..] })
                 accent.Color = _colorTheme.FollowsWindows
                     ? _uiSettings.GetColorValue(dark ? UIColorType.AccentLight2 : UIColorType.AccentDark1)
@@ -248,15 +261,14 @@ public sealed partial class MainWindow
                 Child = new Border { CornerRadius = new CornerRadius(17), Background = circle }
             };
             var name = new TextBlock { Text = Tr(theme.Name), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
-            var button = new Button
+            var button = Quiet(new Button
             {
                 Content = new StackPanel { Spacing = 5, Children = { ring, name } },
                 Width = 100,
                 Padding = new Thickness(4, 6, 4, 6),
                 CornerRadius = new CornerRadius(12),
-                Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0)
-            };
+            });
             AutomationProperties.SetName(button, Tr($"Цветовая тема: {Tr(theme.Name)}"));
             button.Click += (_, _) =>
             {
@@ -292,7 +304,7 @@ public sealed partial class MainWindow
         box.Resources["TextControlBorderBrushFocused"] = ThemeBrush("AccentBrush");
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1.5);
 
-        var go = new Button
+        var go = Quiet(new Button
         {
             Content = Icon("\uE721", 13, ThemeBrush("MutedBrush")),
             Width = height - 6,
@@ -302,10 +314,9 @@ public sealed partial class MainWindow
             CornerRadius = new CornerRadius((height - 6) / 2),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
             IsTabStop = false
-        };
+        });
         AutomationProperties.SetName(go, Tr("Найти"));
         go.Click += (_, _) => box.Focus(FocusState.Programmatic);
         var host = new Grid();

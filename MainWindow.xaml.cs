@@ -632,7 +632,7 @@ public sealed partial class MainWindow : Window
         }
 
         // The name opens the folder, the chevron only expands it.
-        var chevron = new Button
+        var chevron = Quiet(new Button
         {
             Content = Icon(chevronGlyph, 10, ThemeBrush("SubtleTextBrush")),
             Width = 22,
@@ -640,9 +640,8 @@ public sealed partial class MainWindow : Window
             Margin = new Thickness(13 + leftIndent, 3, 0, 3),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Stretch,
-            Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0)
-        };
+        });
         AutomationProperties.SetName(chevron, Tr($"Раскрыть или свернуть «{label}»"));
         chevron.Click += (_, _) => toggle();
         // It lies on the row: the row must not go dark when the pointer gets to it.
@@ -752,7 +751,7 @@ public sealed partial class MainWindow : Window
         foreach (var (key, pair) in _topNavButtons)
         {
             var active = IsActiveNav(key);
-            ((Grid)pair.Button.Content).Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+            ((Grid)pair.Button.Content).Background = active ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
             pair.Indicator.Opacity = active ? 1 : 0;
             pair.Icon.Foreground = active ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush");
             pair.Label.FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
@@ -796,6 +795,18 @@ public sealed partial class MainWindow : Window
         return icon;
     }
 
+    /// <summary>A button without a background of its own: it only gets a veil under the pointer.</summary>
+    private Button Quiet(Button button)
+    {
+        button.Background = ThemeBrush("HoverOffBrush");
+        button.Resources["ButtonBackgroundDisabled"] = ThemeBrush("HoverOffBrush");
+        SetHover(button, "HoverBrush");
+        return button;
+    }
+
+    private void SetHover(Button button, string brush) =>
+        button.Resources["ButtonBackgroundPointerOver"] = button.Resources["ButtonBackgroundPressed"] = ThemeBrush(brush);
+
     private static Style AccentButtonStyle => (Style)Application.Current.Resources["AccentPillButtonStyle"];
 
     /// <summary>
@@ -813,13 +824,20 @@ public sealed partial class MainWindow : Window
     {
         if (key[0] == '#')
             return ResolveHexColor(key);
+        // A veil with a drop of the accent: it is seen on any surface.
         if (key == "HoverBrush" && !_accessibility.HighContrast)
-            return ResolveColor("SubtleBrush") with { A = _darkTheme ? (byte)0x90 : (byte)0xC8 };
-        // Colors.Transparent is a transparent white: fading from it flashes on a dark background.
-        if (key == "HoverOffBrush")
-            return ResolveColor("SubtleBrush") with { A = 0 };
+            return ToColor(ColorThemes.Mix(_darkTheme ? 0xDCE6F5u : 0x1B2A44u, ToRgb(Accent(255)), 0.3), _darkTheme ? (byte)0x1A : (byte)0x14);
         if (key == "HoverBrush")
             return ResolveColor("SubtleBrush");
+        // The same colour, only transparent. Colors.Transparent is a transparent white: fading from it flashes.
+        if (key == "HoverOffBrush")
+            return ResolveColor("HoverBrush") with { A = 0 };
+        // Under the pointer on something that is SubtleBrush itself.
+        if (key == "SubtleHoverBrush")
+        {
+            var (subtle, veil) = (ResolveColor("SubtleBrush"), ResolveColor("HoverBrush"));
+            return _accessibility.HighContrast ? subtle : ToColor(ColorThemes.Mix(ToRgb(subtle), ToRgb(veil), veil.A / 255.0));
+        }
 
         if (!_accessibility.HighContrast)
         {
@@ -880,6 +898,8 @@ public sealed partial class MainWindow : Window
         color.A = alpha;
         return color;
     }
+
+    private static uint ToRgb(Windows.UI.Color color) => (uint)(color.R << 16 | color.G << 8 | color.B);
 
     private static Windows.UI.Color ToColor(uint rgb, byte alpha = 255) =>
         Microsoft.UI.ColorHelper.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
@@ -1412,6 +1432,7 @@ public sealed partial class MainWindow : Window
                 mine.VerticalAlignment = VerticalAlignment.Bottom;
                 mine.Margin = new Thickness(6);
                 mine.Background = ThemeBrush("CardBrush"); // Readable on any cover.
+                SetHover(mine, "SubtleBrush");
                 card.Children.Add(mine);
             }
             ToolTipService.SetToolTip(card, item.Name);
@@ -1450,7 +1471,7 @@ public sealed partial class MainWindow : Window
 
         UIElement BuildTrackRow(TelegramMediaItem item)
         {
-            var isCurrent = _mediaPlayer is not null && _queue.Current?.Key == item.Key;
+            var isCurrent = IsCurrentTrack(item);
             var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
 
             var row = new Grid { ColumnSpacing = 12 };
@@ -1777,7 +1798,13 @@ public sealed partial class MainWindow : Window
             restore = null;
         }
 
-        void OpenFromFeed(TelegramMediaItem item) => Open(shown.ToList().IndexOf(item));
+        void OpenFromFeed(TelegramMediaItem item)
+        {
+            if (_isBarActive && IsCurrentTrack(item))
+                TogglePlay();
+            else
+                Open(shown.ToList().IndexOf(item));
+        }
 
         void ShowFeedMenu(TelegramMediaItem item, FrameworkElement target, Windows.Foundation.Point at)
         {
@@ -1880,7 +1907,7 @@ public sealed partial class MainWindow : Window
             listenButtons.Visibility = chatMode == ChatMode.Playlist ? Visibility.Visible : Visibility.Collapsed;
             addHost.Visibility = listenButtons.Visibility;
             _onViewModeChanged = chatMode == ChatMode.Files ? nextMode => viewModeBox.SelectedIndex = (int)nextMode : null;
-            _onTrackChanged = chatMode == ChatMode.Playlist ? fileList.RefreshItems : null;
+            _onTrackChanged = chatMode == ChatMode.Playlist ? fileList.RefreshItems : isFeed ? feed!.MarkCurrent : null;
             _onZoom = chatMode == ChatMode.Gallery ? Zoom : null;
             RenderHeader();
             fileList.SetItems([]);
@@ -2143,14 +2170,13 @@ public sealed partial class MainWindow : Window
         if (sortGlyph is not null)
             panel.Children.Add(Icon(sortGlyph, 10, ThemeBrush("AccentBrush")));
 
-        var btn = new Button
+        var btn = Quiet(new Button
         {
             Content = panel,
-            Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(4, 2, 4, 2),
             HorizontalAlignment = HorizontalAlignment.Left
-        };
+        });
         btn.Click += (_, _) => onClick();
         return btn;
     }

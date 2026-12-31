@@ -226,6 +226,10 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 
 ---
 
+### Playing track in the feed, soft hover (31.12.2026)
+- A track that plays is marked in its post (`FeedView.MarkCurrent`): accent tile with Pause, or Play when paused; a click on it pauses and goes on. `IsCurrentTrack` is shared with the playlist.
+- Hover: the white flash came from fading out of `Colors.Transparent`, which is a transparent white, and from WinUI's own menu items without any transition. `HoverBrush` is now a veil with a drop of the accent, `HoverOffBrush` the same colour at zero; buttons without a background go through `Quiet()`; `SoftHover.cs` (set by the styles in `App.xaml`) gives buttons, menu and list items a 220 ms transition; `ControlVeils` recolours the WinUI brushes. A test forbids `Colors.Transparent` on buttons.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**

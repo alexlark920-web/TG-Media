@@ -1,7 +1,8 @@
 <Application
     x:Class="TExplorer.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TExplorer">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -65,12 +66,27 @@
             <!-- Buttons and drop-down lists are pills; list rows, cards and text fields are not. -->
             <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
             </Style>
             <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
                 <Setter Property="CornerRadius" Value="19" />
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
+            </Style>
+            <Style TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
+            </Style>
+            <Style TargetType="MenuFlyoutItem" BasedOn="{StaticResource DefaultMenuFlyoutItemStyle}">
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
+            </Style>
+            <Style TargetType="RadioMenuFlyoutItem" BasedOn="{StaticResource DefaultRadioMenuFlyoutItemStyle}">
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
+            </Style>
+            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource DefaultComboBoxItemStyle}">
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
             </Style>
             <Style x:Key="AccentPillButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
                 <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="local:SoftHover.IsOn" Value="True" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

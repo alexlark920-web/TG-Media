@@ -100,6 +100,8 @@ public sealed partial class MainWindow
         }
     }
 
+    private bool IsCurrentTrack(TelegramMediaItem item) => _mediaPlayer is not null && _queue.Current?.Key == item.Key;
+
     private void TogglePlay()
     {
         if (_mediaPlayer is not { } player)
@@ -236,17 +238,16 @@ public sealed partial class MainWindow
         // The buttons do not take the focus, so the arrow keys keep moving through the list.
         Button RoundButton(string glyph, string name, Action action, double size = 34, double iconSize = 14)
         {
-            var button = new Button
+            var button = Quiet(new Button
             {
                 Content = Icon(glyph, iconSize),
                 Width = size,
                 Height = size,
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(size / 2),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 AllowFocusOnInteraction = false
-            };
+            });
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, name);
             button.Click += (_, _) => action();
@@ -449,7 +450,7 @@ public sealed partial class MainWindow
         }
 
         void Highlight(Button button, bool active) =>
-            button.Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            button.Background = active ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
 
         _bar.PlayIcon.Glyph = IsPlaying ? "\uE769" : "\uE768";
         Label(_bar.Play, IsPlaying ? Tr("Пауза") : Tr("Играть"));

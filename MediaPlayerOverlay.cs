@@ -313,10 +313,11 @@ public sealed partial class MainWindow
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
                 Padding = new Thickness(10, 0, 10, 0),
-                Background = showPlaylistPanel ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+                Background = showPlaylistPanel ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush"),
                 BorderThickness = new Thickness(1),
                 BorderBrush = ThemeBrush("BorderBrush")
             };
+            SetHover(plToggle, "HoverBrush");
             plToggle.Click += (_, _) =>
             {
                 _playlistVisible = !_playlistVisible;
@@ -327,31 +328,29 @@ public sealed partial class MainWindow
 
         if (isAudio)
         {
-            var minBtn = new Button
+            var minBtn = Quiet(new Button
             {
                 Content = Icon("\uE921", 12),
                 Width = 32,
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
                 Padding = new Thickness(0),
-                Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0)
-            };
+            });
             ToolTipService.SetToolTip(minBtn, Tr("Свернуть в мини-плеер"));
             minBtn.Click += (_, _) => MinimizeAudioToMiniPlayer();
             headerBtns.Children.Add(minBtn);
         }
 
-        var closeBtn = new Button
+        var closeBtn = Quiet(new Button
         {
             Content = Icon("\uE711", 13),
             Width = 32,
             Height = 32,
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0)
-        };
+        });
         ToolTipService.SetToolTip(closeBtn, Tr("Закрыть (Esc)"));
         closeBtn.Click += (_, _) => CloseQuickLook();
         headerBtns.Children.Add(closeBtn);
@@ -453,15 +452,16 @@ public sealed partial class MainWindow
                 Content = IconLabel("\uE8B1", _queue.Shuffle ? Tr("Перемеш. вкл") : Tr("Перемешать")),
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
-                Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+                Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush"),
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1)
             };
+            SetHover(shuffleBtn, "HoverBrush");
             shuffleBtn.Click += (_, _) =>
             {
                 _queue.SetShuffle(!_queue.Shuffle);
                 _ = GrowQueueAsync();
-                shuffleBtn.Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+                shuffleBtn.Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
                 shuffleBtn.Content = IconLabel("\uE8B1", _queue.Shuffle ? Tr("Перемеш. вкл") : Tr("Перемешать"));
             };
 
@@ -476,10 +476,11 @@ public sealed partial class MainWindow
                 Content = IconLabel("\uE8EE", repeatLabel),
                 Height = 32,
                 CornerRadius = new CornerRadius(16),
-                Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent),
+                Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush"),
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1)
             };
+            SetHover(repeatBtn, "HoverBrush");
             repeatBtn.Click += (_, _) =>
             {
                 _queue.Repeat = _queue.Repeat switch
@@ -488,7 +489,7 @@ public sealed partial class MainWindow
                     RepeatMode.All => RepeatMode.One,
                     _ => RepeatMode.Off
                 };
-                repeatBtn.Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+                repeatBtn.Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
                 repeatBtn.Content = IconLabel("\uE8EE", _queue.Repeat switch
                 {
                     RepeatMode.One => Tr("Повтор: 1"),
@@ -641,7 +642,7 @@ public sealed partial class MainWindow
                         holder.Index = plIdx;
                         var active = plIdx == mappedIndex;
 
-                        row.Background = active ? ThemeBrush("AccentSubtleBrush") : new SolidColorBrush(Colors.Transparent);
+                        row.Background = active ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
 
                         var rg = new Grid { ColumnSpacing = 8 };
                         rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });

@@ -195,15 +195,14 @@ public sealed partial class MainWindow
 
         Button NavigationButton(string glyph, string name, string keys, Action action)
         {
-            var button = new Button
+            var button = Quiet(new Button
             {
                 Content = Icon(glyph, 14),
                 Width = 34,
                 Height = 34,
                 Padding = new Thickness(0),
-                Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0)
-            };
+            });
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, $"{name} ({keys})");
             button.Click += (_, _) => action();
@@ -263,15 +262,14 @@ public sealed partial class MainWindow
                 continue;
             }
 
-            var link = new Button
+            var link = Quiet(new Button
             {
                 Content = NameOf(location),
                 FontSize = 14,
                 Padding = new Thickness(6, 4, 6, 5),
-                Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 Foreground = ThemeBrush("MutedBrush")
-            };
+            });
             link.Click += (_, _) => Navigate(location);
             _pathBar.Children.Add(link);
             _pathBar.Children.Add(Icon("\uE76C", 9, ThemeBrush("SubtleTextBrush")));
