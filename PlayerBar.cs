@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     private string? _queueSource;
     private QueueTail? _queueTail;
     private bool _isQueueGrowing;
+    private TaskbarButtons? _taskbarButtons;
     private Action? _onTrackChanged;
     private bool _isBarActive;
     private bool _returnToBar;
@@ -425,8 +426,17 @@ public sealed partial class MainWindow
         _movingSeek = false;
     }
 
+    private void UpdateTaskbarButtons()
+    {
+        var isMusic = _mediaPlayer is not null && _activeMediaItem is { } item && IsAudioItem(item);
+        if (isMusic)
+            _taskbarButtons ??= new TaskbarButtons(WinRT.Interop.WindowNative.GetWindowHandle(this), direction => SkipTrack(direction), TogglePlay);
+        _taskbarButtons?.Update(new(isMusic, isMusic && IsPlaying, _queue.CurrentIndex >= 0, _queue.PeekNext() >= 0));
+    }
+
     private void UpdatePlayerButtons()
     {
+        UpdateTaskbarButtons();
         if (_bar is null)
             return;
 
@@ -458,5 +468,5 @@ public sealed partial class MainWindow
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList()));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, [.. _foldedSections], _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive));
 }

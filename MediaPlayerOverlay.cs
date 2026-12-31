@@ -75,6 +75,7 @@ public sealed partial class MainWindow
         _queue.Clear();
         _queueSource = null;
         _queueTail = null;
+        UpdateTaskbarButtons();
         _onTrackChanged?.Invoke();
     }
 

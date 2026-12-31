@@ -76,6 +76,47 @@ public sealed partial class MainWindow
             .Focus(focus == FocusState.Unfocused ? FocusState.Programmatic : focus);
     }
 
+    // ---- The archive can be taken off the list
+
+    private MenuFlyout BuildArchiveMenu()
+    {
+        var hide = new MenuFlyoutItem { Text = "Скрыть «Архив»", Icon = Icon("\uED1A", 14) };
+        ToolTipService.SetToolTip(hide, "Вернуть можно в настройках");
+        hide.Click += (_, _) =>
+        {
+            ShowArchive(false);
+            _status.Text = "«Архив» скрыт. Вернуть его можно в настройках.";
+        };
+        return new MenuFlyout { Items = { hide } };
+    }
+
+    private void ShowArchive(bool isShown)
+    {
+        _showsArchive = isShown;
+        SavePreferences();
+        RenderSourceTree();
+    }
+
+    private Border BuildSidebarCard()
+    {
+        var panel = new StackPanel { Spacing = 14 };
+        panel.Children.Add(new TextBlock { Text = "Боковая панель", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var archive = new ToggleSwitch { Header = "Показывать «Архив»", IsOn = _showsArchive, OnContent = "Да", OffContent = "Нет" };
+        AutomationProperties.SetName(archive, "Показывать «Архив»");
+        archive.Toggled += (_, _) => ShowArchive(archive.IsOn);
+        panel.Children.Add(archive);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Поиск находит чаты из архива, даже когда он скрыт. Если архив пуст, пункта в списке нет.",
+            FontSize = 13,
+            Foreground = ThemeBrush("MutedBrush"),
+            TextWrapping = TextWrapping.Wrap
+        });
+        var card = Card();
+        card.Child = panel;
+        return card;
+    }
+
     private TelegramChat? ChatById(long id) => _sourceTree?.AllChatsById.GetValueOrDefault(id);
 }
 

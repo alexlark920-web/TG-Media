@@ -76,6 +76,7 @@ public sealed partial class MainWindow : Window
     private ExplorerViewMode _viewMode;
     private Dictionary<string, int> _chatModes = [];
     private Button? _createChannel;
+    private bool _showsArchive = true;
     private List<ChatMode> _modeOrder = ChatModes.Order(null);
     private int _gallerySize = 1;
     private Action<int>? _onZoom;
@@ -125,6 +126,7 @@ public sealed partial class MainWindow : Window
             : ExplorerViewMode.Table;
         _chatModes = viewPrefs.ChatModes ?? [];
         _modeOrder = ChatModes.Order(viewPrefs.ModeOrder);
+        _showsArchive = viewPrefs.ShowsArchive;
         _foldedSections = [.. viewPrefs.FoldedSections ?? []];
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
@@ -180,6 +182,8 @@ public sealed partial class MainWindow : Window
         _uiSettings.ColorValuesChanged -= OnSystemColorsChanged;
         _workspaceCts?.Cancel();
         DisposeActiveMedia();
+        _taskbarButtons?.Dispose();
+        _taskbarButtons = null;
 
         try
         {
@@ -305,7 +309,9 @@ public sealed partial class MainWindow : Window
         topNav.Children.Add(NavButton("saved", "\uE734", "Избранное", () =>
             Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
         topNav.Children.Add(NavButton("radio", "\uEC05", "Радио", () => Navigate(new NavLocation(NavKind.Radio))));
-        topNav.Children.Add(NavButton("archive", "\uE7B8", "Архив", () => Navigate(new NavLocation(NavKind.Archive))));
+        var archive = NavButton("archive", "\uE7B8", "Архив", () => Navigate(new NavLocation(NavKind.Archive)));
+        archive.ContextFlyout = BuildArchiveMenu();
+        topNav.Children.Add(archive);
 
         topNav.Children.Add(new Border { Height = 1, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(8, 8, 8, 6) });
 
@@ -401,7 +407,7 @@ public sealed partial class MainWindow : Window
         if (_sourceTreeHost is null)
             return;
 
-        _topNavButtons["archive"].Button.Visibility = _sourceTree?.ArchiveChats.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _topNavButtons["archive"].Button.Visibility = _showsArchive && _sourceTree?.ArchiveChats.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_createChannel is not null)
             _createChannel.Visibility = _sourceTree is null ? Visibility.Collapsed : Visibility.Visible;
         _sourceTreeHost.Children.Clear();
@@ -2315,6 +2321,7 @@ public sealed partial class MainWindow : Window
         _content.Children.Clear();
         _content.Children.Add(BuildAppearanceCard());
         _content.Children.Add(BuildModeOrderCard());
+        _content.Children.Add(BuildSidebarCard());
 
         StackPanel AddCard(string title)
         {
@@ -3058,7 +3065,11 @@ public sealed partial class MainWindow : Window
     }
 
     // Raised on a background thread when the user changes the Windows accent or mode.
-    private void OnSystemColorsChanged(UISettings sender, object args) => DispatcherQueue.TryEnqueue(() => RefreshThemeColors());
+    private void OnSystemColorsChanged(UISettings sender, object args) => DispatcherQueue.TryEnqueue(() =>
+    {
+        RefreshThemeColors();
+        _taskbarButtons?.Refresh(); // The taskbar has its own light and dark mode.
+    });
 
     private SolidColorBrush Brush(string hex) => ThemeBrush(hex);
 
