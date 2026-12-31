@@ -262,6 +262,12 @@ internal sealed class FileListView : ContentControl
         OnSelectionChanged();
     }
 
+    public void SelectOnly(IEnumerable<(long, long, int)> keys)
+    {
+        _selection.SelectOnly(keys);
+        OnSelectionChanged();
+    }
+
     public void ClearSelection()
     {
         _selection.Clear();

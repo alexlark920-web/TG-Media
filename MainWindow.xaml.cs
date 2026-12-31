@@ -1065,6 +1065,12 @@ public sealed partial class MainWindow : Window
         };
         foreach (var opt in new[] { Tr("Все файлы"), Tr("Документы"), Tr("Фото и видео"), Tr("Аудио") })
             typeFilter.Items.Add(opt);
+        var duplicatesIndex = -1;
+        if (chat is not null)
+        {
+            duplicatesIndex = typeFilter.Items.Count;
+            typeFilter.Items.Add(Tr("Повторы"));
+        }
         filters.Children.Add(typeFilter);
 
         var sortBox = new ComboBox
@@ -1161,6 +1167,11 @@ public sealed partial class MainWindow : Window
         var forwardBtn = new Button { Content = Tr("Отправить в чат…"), Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
         statusButtons.Children.Add(forwardBtn);
         Motion.FadeIn(forwardBtn);
+        var markBtn = new Button { Content = Tr("Отметить лишние"), Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        ToolTipService.SetToolTip(markBtn, Tr("В каждой группе останется одна копия: самая большая, а среди равных самая старая"));
+        statusButtons.Children.Add(markBtn);
+        var deleteBtn = new Button { Content = Tr("Удалить…"), Height = 32, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed };
+        statusButtons.Children.Add(deleteBtn);
         statusButtons.Children.Add(exportBtn);
         Motion.FadeIn(exportBtn);
         Grid.SetColumn(statusButtons, 2);
@@ -1184,6 +1195,7 @@ public sealed partial class MainWindow : Window
         var loadedKeys = new HashSet<(long, long, int)>();
 
         IReadOnlyList<TelegramMediaItem> shown = [];
+        List<List<TelegramMediaItem>> duplicates = [];
         var pageRequests = new LatestRequest(ct);
         CheckBox? headerCheck = null;
         TelegramMediaItem? picked = null; // The file of the feed whose menu is being built.
@@ -1204,7 +1216,9 @@ public sealed partial class MainWindow : Window
             selectionLabel.Text = count == 0
                 ? string.Empty
                 : Tr($"Выбрано: {count} · {FormatSize(_selectedItems.Values.Sum(x => Math.Max(0, x.Size)))}");
-            exportBtn.Visibility = forwardBtn.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            exportBtn.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            forwardBtn.Visibility = ShowsDuplicates() ? Visibility.Collapsed : exportBtn.Visibility;
+            deleteBtn.Visibility = ShowsDuplicates() ? exportBtn.Visibility : Visibility.Collapsed;
             if (headerCheck is not null)
                 headerCheck.IsChecked = count == 0 ? false : count == fileList.Items.Count ? true : null;
         }
@@ -1213,8 +1227,31 @@ public sealed partial class MainWindow : Window
 
         bool ShowsTable() => chatMode == ChatMode.Files && _viewMode == ExplorerViewMode.Table;
 
+        bool ShowsDuplicates() => chatMode == ChatMode.Files && typeFilter.SelectedIndex == duplicatesIndex && duplicatesIndex > 0;
+
+        // Groups stand in the chosen order by the file that stays, and inside a group that file is the first.
+        IReadOnlyList<FileSection>? FindDuplicates(ref List<TelegramMediaItem> sorted)
+        {
+            var place = sorted.Select((item, i) => (item.Key, i)).ToDictionary(x => x.Key, x => x.i);
+            duplicates = Duplicates.Find(sorted.Where(i => i.IsPlayable).ToList(), i =>
+            {
+                var (title, performer) = ChatModes.TrackText(i.Name, i.PerformerOrTitle);
+                return new FileTraits(i.FileId, i.Kind, i.Extension, i.Name, i.Size, i.DurationSeconds, performer, title, i.Date);
+            }).OrderBy(g => place[g[0].Key]).ToList();
+            sorted = duplicates.SelectMany(g => g).ToList();
+            var sections = new List<FileSection>();
+            var start = 0;
+            foreach (var group in duplicates)
+            {
+                sections.Add(new FileSection(start, Tr($"Копий: {group.Count} · лишнее {FormatSize(group.Skip(1).Sum(i => Math.Max(0, i.Size)))}")));
+                start += group.Count;
+            }
+            return sections;
+        }
+
         void RenderItems()
         {
+            markBtn.Visibility = Visibility.Collapsed;
             if (chatMode == ChatMode.Feed)
             {
                 shown = feed!.Files;
@@ -1223,11 +1260,13 @@ public sealed partial class MainWindow : Window
                 return;
             }
             var sorted = FileSorting.Sort(_loadedItems, CurrentSort());
+            var groups = ShowsDuplicates() ? FindDuplicates(ref sorted) : null;
+            markBtn.Visibility = groups is { Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
             RenderHeader();
             shown = sorted;
-            fileList.SetItems(sorted, chatMode == ChatMode.Gallery && CurrentSort() is SortOption.DateDesc or SortOption.DateAsc
+            fileList.SetItems(sorted, groups ?? (chatMode == ChatMode.Gallery && CurrentSort() is SortOption.DateDesc or SortOption.DateAsc
                 ? ChatModes.Months(sorted.Select(i => i.Date.LocalDateTime).ToList())
-                : null);
+                : null));
             var playable = chatMode == ChatMode.Playlist ? sorted.Where(i => i.IsPlayable).ToList() : [];
             foreach (var button in listenButtons.Children.OfType<Button>())
                 button.IsEnabled = playable.Count > 0;
@@ -1244,6 +1283,7 @@ public sealed partial class MainWindow : Window
                 : chatMode == ChatMode.Gallery ? Tr("Здесь нет фото и видео.")
                 : _telegramService is { IsOffline: true } && !isLocal ? Tr("Нет связи с Telegram.")
                 : chatMode == ChatMode.Playlist ? Tr("Здесь нет музыки.")
+                : ShowsDuplicates() ? hasMore ? Tr("Среди загруженного повторов нет.") : Tr("Повторов не нашлось.")
                 : typeFilter.SelectedIndex > 0 ? Tr("Таких файлов здесь нет.")
                 : Tr("Здесь пока нет файлов.");
             emptyText.Visibility = sorted.Count == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
@@ -1294,7 +1334,7 @@ public sealed partial class MainWindow : Window
         {
             ChatMode.Gallery => new(GalleryTileSizes[_gallerySize], 0, 2, VerticalAlignment.Top, e => BuildPhotoTile((TelegramMediaItem)e), HeaderHeight: 44),
             ChatMode.Playlist => new(0, 54, 2, VerticalAlignment.Center, e => BuildTrackRow((TelegramMediaItem)e)),
-            _ => AppearanceOf(_viewMode)
+            _ => AppearanceOf(_viewMode) with { HeaderHeight = ShowsDuplicates() ? 44 : 0 }
         };
 
         FileListAppearance AppearanceOf(ExplorerViewMode mode) => mode switch
@@ -1602,7 +1642,7 @@ public sealed partial class MainWindow : Window
         };
 
         // A channel may hold years of music: the playlist is loaded while scrolling, and whole only when it has been downloaded.
-        bool WantsWholeChat() => chat is not null && chatMode != ChatMode.Feed && (FileSorting.NeedsWholeChat(CurrentSort()) ||
+        bool WantsWholeChat() => chat is not null && chatMode != ChatMode.Feed && (FileSorting.NeedsWholeChat(CurrentSort()) || ShowsDuplicates() ||
             chatMode == ChatMode.Playlist && _offline.Find(chat.Id, topic?.ForumTopicId ?? 0, (int)MediaFilterKind.Audio) is { IsComplete: true });
 
         QueueTail? Tail() => chat is not null && hasMore && !FileSorting.NeedsWholeChat(CurrentSort())
@@ -1619,6 +1659,8 @@ public sealed partial class MainWindow : Window
             ? feed!.PostCount == 0 ? string.Empty : Tr($"Постов: {feed.PostCount}{(hasMore ? Tr(" · есть ещё") : "")}")
             : chatMode == ChatMode.Playlist && _loadedItems.Count > 0
             ? Tr($"Треков: {_loadedItems.Count(i => i.IsPlayable)} · {ChatModes.TotalTime(_loadedItems.Where(i => i.IsPlayable).Sum(i => (long)i.DurationSeconds))}{(hasMore ? Tr(" · есть ещё") : "")}")
+            : ShowsDuplicates()
+            ? (duplicates.Count == 0 ? Tr($"Проверено файлов: {_loadedItems.Count}") : Tr($"Групп: {duplicates.Count} · лишних файлов: {duplicates.Sum(g => g.Count - 1)} · {FormatSize(duplicates.Sum(g => g.Skip(1).Sum(i => Math.Max(0, i.Size))))}")) + (hasMore ? Tr(" · проверен не весь чат") : "")
             : _loadedItems.Count == 0
             ? (hasMore
                 ? Tr("Среди загруженного ничего нет, дальше могут быть. Нажмите «Загрузить ещё».")
@@ -1746,9 +1788,9 @@ public sealed partial class MainWindow : Window
                         break;
 
                     // The list is not sorted again on every page: files would jump under the pointer.
-                    if (_loadedItems.Count > 0 && (fileList.Items.Count == 0 || !FileSorting.NeedsWholeChat(CurrentSort())))
+                    if (_loadedItems.Count > 0 && !ShowsDuplicates() && (fileList.Items.Count == 0 || !FileSorting.NeedsWholeChat(CurrentSort())))
                         RenderItems();
-                    infoLine.Text = (!LoadsWholeChat() ? Tr("Возвращаемся к месту, где вы были, файлов: ") : chatMode == ChatMode.Playlist ? Tr("Собираем плейлист, треков: ") : Tr("Для сортировки загружаем весь чат, файлов: ")) + _loadedItems.Count +
+                    infoLine.Text = (!LoadsWholeChat() ? Tr("Возвращаемся к месту, где вы были, файлов: ") : ShowsDuplicates() ? Tr("Ищем повторы, проверено файлов: ") : chatMode == ChatMode.Playlist ? Tr("Собираем плейлист, треков: ") : Tr("Для сортировки загружаем весь чат, файлов: ")) + _loadedItems.Count +
                                     (page.Items.Count > 0 ? Tr($", дошли до {page.Items[^1].Date.LocalDateTime:dd.MM.yyyy}…") : "…");
                     UpdateLoadButton();
                 }
@@ -1856,7 +1898,12 @@ public sealed partial class MainWindow : Window
                 _ = FetchNextPageAsync(reset: true);
         };
         searchBtn.Click += (_, _) => _ = FetchNextPageAsync(reset: true);
-        typeFilter.SelectionChanged += (_, _) => _ = FetchNextPageAsync(reset: true);
+        typeFilter.SelectionChanged += (_, _) =>
+        {
+            fileList.SetItems([]);
+            fileList.SetAppearance(CurrentAppearance()); // Groups need room for their headings.
+            _ = FetchNextPageAsync(reset: true);
+        };
         sortBox.SelectionChanged += (_, _) =>
         {
             _sortIndex = Math.Max(0, sortBox.SelectedIndex);
@@ -2038,6 +2085,8 @@ public sealed partial class MainWindow : Window
         }
         ApplyChatMode();
 
+        markBtn.Click += (_, _) => fileList.SelectOnly(duplicates.SelectMany(g => g.Skip(1)).Select(i => i.Key));
+        deleteBtn.Click += (_, _) => _ = DeleteFilesAsync(page, SelectedFiles());
         forwardBtn.Click += (_, _) => _ = ForwardFilesAsync(page, SelectedFiles());
         exportBtn.Click += (_, _) => _ = ExportFilesAsync(SelectedFiles());
         loadMoreBtn.Click += (_, _) =>

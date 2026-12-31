@@ -82,6 +82,14 @@ internal sealed class FileSelection<TKey> where TKey : struct, IEquatable<TKey>
 
     public void Clear() => _selected = [];
 
+    /// <summary>Selects exactly these, wherever they are in the list.</summary>
+    public void SelectOnly(IEnumerable<TKey> keys)
+    {
+        _selected = keys.Where(_indexes.ContainsKey).ToHashSet();
+        if (_selected.Count > 0)
+            _anchor = _current = _order[SelectedIndexes.First()];
+    }
+
     public IReadOnlySet<TKey> Snapshot() => new HashSet<TKey>(_selected);
 
     /// <summary>

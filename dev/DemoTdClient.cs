@@ -367,7 +367,7 @@ internal sealed class DemoTdClient : ITdClient
         0 => id == UnavailableFileId ? "Недоступный файл.zip" : $"Договор № {id} с очень длинным названием приложения и подписями сторон.pdf",
         1 or 3 => id < 50_000 && TypeOf(id) == "messageVideo" ? $"video_{id}.mp4" : $"photo_{id}.jpg",
         2 => $"Запись {id}.wav",
-        _ => $"Смета {id}.xlsx"
+        _ => id % 20 == 4 ? $"Смета {id - 10} (1).xlsx" : $"Смета {id}.xlsx"
     };
 
     // Channels of performers, found by "name music". Nobody knows the neighbour.
@@ -505,6 +505,7 @@ internal sealed class DemoTdClient : ITdClient
                 : HasVideo(id) ? new FileInfo(SampleVideo).Length
                 : TypeOf(id) == "messageVideo" ? 4
                 : TypeOf(id) == "messageAudio" ? 44 + TrackSeconds * 16_000
+                : TypeOf(id) == "messageDocument" && id % 20 == 4 ? 1000 + (long)(id - 10) * (id - 10) * 997 // The same table once more.
                 : 1000 + (long)id * id * 997,
             ["local"] = new JsonObject
             {

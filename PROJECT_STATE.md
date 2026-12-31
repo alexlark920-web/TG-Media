@@ -260,6 +260,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Music with the window closed: a switch in the settings, off at first (`WorkspaceBackground.cs`, `TrayIcon.cs`). Only while music plays the window hides to an icon next to the clock. `SingleInstance.cs`: a second start shows the first window. Icon, menu and return checked in the demo through messages, not with a real mouse.
 - "Показать в Telegram" for files of channels and large groups (`MessageLinks.cs`, `getMessageLink`): opens the Telegram app through `tg://`, without one the browser. The opening itself is not checked: the demo gives no links.
 - Sleep timer in the player menu: 15, 30, 60 minutes or after the current track (`WorkspaceSleep.cs`); the music fades within six seconds. The timed stop was seen with seconds instead of minutes.
+- "Повторы" in the type filter of a chat (`Duplicates.cs`): loads the whole chat, shows groups of the same files and songs, "Отметить лишние" marks all but the largest (then oldest) copy. Photos count as the same only when Telegram gives them one file id: equal sizes of photos are often chance. Finding and deleting seen in the demo.
 
 ## 1. Verified Codebase Snapshot
 
