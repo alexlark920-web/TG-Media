@@ -1,0 +1,197 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TExplorer;
+
+public sealed class MainViewModel
+{
+    private readonly string _dataDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "TExplorer");
+    private readonly string _credentialPath;
+    private readonly string _themePath;
+    private readonly string _databaseKeyPath;
+    private readonly string _viewPrefsPath;
+
+    public string DataDirectory => _dataDirectory;
+
+    public bool DarkTheme
+    {
+        get
+        {
+            try
+            {
+                return File.ReadAllText(_themePath).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+    }
+
+    public MainViewModel()
+    {
+        _credentialPath = Path.Combine(_dataDirectory, "credentials.dat");
+        _themePath = Path.Combine(_dataDirectory, "theme.preference");
+        _databaseKeyPath = Path.Combine(_dataDirectory, "tdlib.key");
+        _viewPrefsPath = Path.Combine(_dataDirectory, "view.preferences");
+    }
+
+    public bool HasSavedCredentials() => File.Exists(_credentialPath);
+
+    public void SaveTheme(bool dark)
+    {
+        Directory.CreateDirectory(_dataDirectory);
+        var tempPath = _themePath + ".tmp";
+        try
+        {
+            File.WriteAllText(tempPath, dark ? "dark" : "light");
+            File.Move(tempPath, _themePath, overwrite: true);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
+    }
+
+    internal ViewPreferences ReadViewPreferences()
+    {
+        try
+        {
+            if (!File.Exists(_viewPrefsPath))
+                return new ViewPreferences(0, 0);
+            var json = File.ReadAllText(_viewPrefsPath);
+            return JsonSerializer.Deserialize(json, TExplorerJsonContext.Default.ViewPreferences)
+                   ?? new ViewPreferences(0, 0);
+        }
+        catch (IOException) { return new ViewPreferences(0, 0); }
+        catch (UnauthorizedAccessException) { return new ViewPreferences(0, 0); }
+        catch (JsonException) { return new ViewPreferences(0, 0); }
+    }
+
+    internal void SaveViewPreferences(int sortIndex, int viewModeIndex)
+    {
+        try
+        {
+            Directory.CreateDirectory(_dataDirectory);
+            var tempPath = _viewPrefsPath + ".tmp";
+            var json = JsonSerializer.Serialize(new ViewPreferences(sortIndex, viewModeIndex), TExplorerJsonContext.Default.ViewPreferences);
+            try
+            {
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _viewPrefsPath, overwrite: true);
+            }
+            finally
+            {
+                TryDelete(tempPath);
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    public void SaveCredentials(int apiId, string apiHash)
+    {
+        if (apiId <= 0) throw new ArgumentOutOfRangeException(nameof(apiId));
+        if (string.IsNullOrWhiteSpace(apiHash)) throw new ArgumentException("API hash is required.", nameof(apiHash));
+
+        Directory.CreateDirectory(_dataDirectory);
+        var bytes = Encoding.UTF8.GetBytes(
+            JsonSerializer.Serialize(new StoredCredentials(apiId, apiHash.Trim()), TExplorerJsonContext.Default.StoredCredentials));
+        byte[]? protectedBytes = null;
+        var tempPath = _credentialPath + ".tmp";
+        try
+        {
+            protectedBytes = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
+            File.WriteAllBytes(tempPath, protectedBytes);
+            File.Move(tempPath, _credentialPath, overwrite: true);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+            if (protectedBytes is not null) CryptographicOperations.ZeroMemory(protectedBytes);
+            TryDelete(tempPath);
+        }
+    }
+
+    internal TelegramCredentials? ReadCredentials()
+    {
+        if (!File.Exists(_credentialPath)) return null;
+        var protectedBytes = File.ReadAllBytes(_credentialPath);
+        byte[]? bytes = null;
+        try
+        {
+            bytes = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser);
+            var stored = JsonSerializer.Deserialize(bytes, TExplorerJsonContext.Default.StoredCredentials);
+            return stored is null ? null : new TelegramCredentials(stored.ApiId, stored.ApiHash);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(protectedBytes);
+            if (bytes is not null) CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    public byte[] GetOrCreateDatabaseKey()
+    {
+        Directory.CreateDirectory(_dataDirectory);
+        if (File.Exists(_databaseKeyPath))
+        {
+            var protectedBytes = File.ReadAllBytes(_databaseKeyPath);
+            try
+            {
+                return ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(protectedBytes);
+            }
+        }
+
+        var key = RandomNumberGenerator.GetBytes(32);
+        var protectedKey = ProtectedData.Protect(key, null, DataProtectionScope.CurrentUser);
+        var tempPath = _databaseKeyPath + ".tmp";
+        try
+        {
+            File.WriteAllBytes(tempPath, protectedKey);
+            File.Move(tempPath, _databaseKeyPath, overwrite: false);
+            return key;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(protectedKey);
+            TryDelete(tempPath);
+        }
+    }
+
+    public void DeleteLocalData()
+    {
+        if (Directory.Exists(_dataDirectory))
+            Directory.Delete(_dataDirectory, recursive: true);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+}
+
+internal sealed record StoredCredentials(int ApiId, string ApiHash);
+internal sealed record TelegramCredentials(int ApiId, string ApiHash);
+internal sealed record ViewPreferences(int SortIndex, int ViewModeIndex);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(StoredCredentials))]
+[JsonSerializable(typeof(TelegramCredentials))]
+[JsonSerializable(typeof(ViewPreferences))]
+internal partial class TExplorerJsonContext : JsonSerializerContext
+{
+}

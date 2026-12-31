@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+.vs/
+*.user
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+*.pfx
+credentials.dat
+tdlib.key
+tdlib/
+.claude/settings.local.json
+
+# Logs and databases
+*.log
+*.sqlite3
+*.db
+TestResults/
