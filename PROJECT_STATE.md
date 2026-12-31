@@ -264,6 +264,12 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Mini player above other windows (`WorkspaceMiniPlayer.cs`, player menu): the main window is minimized meanwhile; the arrow, Esc, Alt+F4 or the taskbar button lead back. Seen in the demo; dragging with a real mouse and two monitors are not checked.
 - Even volume (`Loudness.cs`, `AudioFile.cs`, `WorkspaceLoudness.cs`, switch in "Музыка", on by default): a track is measured by ITU-R BS.1770 once its file is complete (the first 10 minutes), the player then goes to -14 LUFS smoothly. The player cannot amplify above full volume, so quiet tracks rise only as far as the user's volume leaves room. The next track is downloaded and measured in advance (up to 60 MB). Results: `loudness.json`. Tests: the EBU tones, WAV, MP3, M4A, FLAC. OGG and Opus are not checked; what Windows cannot read plays at the usual level. Not listened to on real music.
 
+### Queue: official sponsored messages (asked for on 01.01.2027, not started)
+- Why: clause 3.3 of https://core.telegram.org/api/terms obliges every client that shows channels to support official sponsored messages and not to interfere with them. After a notice there are 10 days to fix it, then API access ends (4.1, 4.2). TG-Media has no support for them. Suggested: before other new features.
+- Rules: https://core.telegram.org/api/sponsored-messages. Ask each time a channel or a chat with a bot is opened, keep the answer for 5 minutes; in a channel the ad stands after the last post; report a view once the whole text is on screen, and clicks; "Sponsor info" and reporting in the menu; ads over fullscreen channel video and in search have rules of their own. No exemption for Premium is stated there.
+- TDLib 1.8.71 contains the names `getChatSponsoredMessages`, `clickChatSponsoredMessage`, `reportChatSponsoredMessage`, `viewSponsoredMessage`; the signatures are not checked yet. Test channel: https://t.me/SecretAdTestChannel.
+- To decide with the user: where the ad stands in the modes files, gallery and playlist, which have no posts, and on the radio, which plays channels without opening them.
+
 ## 1. Verified Codebase Snapshot
 
 - **Build & Native Runtime:**
