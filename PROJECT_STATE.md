@@ -275,7 +275,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
-- Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data. The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
+- Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data; an installed 1.1.1 found 1.1.2 on GitHub, downloaded it, restarted as 1.1.2 with its own button (two clicks: download, restart). The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
 
 ### Radio: music that goes together, without repeats (01.01.2027)
 - Seen by the user: "Scary Kids Scaring Kids/Kat Leon — Oblivion", "Scary Kids Scaring Kids — Oblivion", ".../Rat Park — Blackout" in a row. Cause: only "feat", "," and ";" were taken off a performer, so each company was another performer, and neither the rest of 15 songs nor the ban on the same song worked.
