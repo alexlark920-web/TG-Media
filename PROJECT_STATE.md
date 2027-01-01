@@ -445,6 +445,10 @@ Specs by Duet, outside the repository: notes folder of this group of sessions, `
 - Left out: a button for new posts, search inside "Мои каналы", view metrics (`sendNewsfeedEvent`), translation, the choice of a folder.
 - Not done yet: the feed of one channel with old posts on top (the user's choice 1 below "Decisions of the user on the feed and ads").
 
+### Next, planned by the user on 02.01.2027 (not started)
+1. Reactions in the feed do not work properly in 1.4.0, the user says after trying it. What exactly goes wrong is not known yet: ask, then find the cause before changing anything. So far they were checked only in the demo. Setting one on the user's account needs their consent and a chat they name.
+2. The feed of one channel: old posts on top, as in Telegram, the ad after the newest post (see "Decisions of the user on the feed and ads").
+
 ### TDLib built by GitHub Actions (02.01.2027, agreed to by the user; workflow by Duet, spec 16)
 - `.github/workflows/tdlib.yml`, started by hand, makes the DLLs and, with `release_tag`, a prerelease with them (the user agreed to publish them). The update check of the app reads `releases/latest`, which leaves prereleases out.
 - First run started on 02.01.2027 with the tag `tdlib-1.8.73-ee3379b45`; its result is not checked yet. The project still uses the package made on this PC; it would need the C++ runtime next to the DLLs of Actions, too.
