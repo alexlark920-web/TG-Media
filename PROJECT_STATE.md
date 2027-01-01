@@ -338,6 +338,11 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
+### Favourite artists from a Spotify archive (01.01.2027, begun)
+- `SpotifyImport.Read` takes the zip of "Download your data", reads it on this PC and returns artists, the most listened to first. Written by a helper session, 6 tests. Nothing in the program calls it yet.
+- The format was written from memory: compare with the user's real archive when it comes (asked for, up to 5 days). The archive is private, never put it into the repository.
+- Next: a button in the choice of artists. `Radio.NextToSearch` takes the latest favourite first, so add the chosen ones from the last to the first. Read outside the UI thread, texts through `Tr`.
+
 ### Release 1.2.0 (01.01.2027)
 - The big player with a large cover, covers from the internet (off by default), the calmer chat header and player bar, "Обзор" with sections, readable names in a narrow window. Notes by the template in `docs\release-notes.md`.
 - Verified: 496 tests; 1.1.2 installed silently into a trial folder with Cyrillic and spaces in its name, updated to 1.2.0 by the installer, a foreign file kept, both started and closed on the same data. The user tried the copy behind the shortcut: "seems to work". After publishing, 1.1.2 found 1.2.0 on GitHub and downloaded it with the right checksum; that file updated the trial copy. In the first half minute GitHub still answered with the old release, so "У вас последняя версия" right after publishing is not an error. Not verified: a clean Windows, the restart button itself (it would have registered the trial folder in Windows).
