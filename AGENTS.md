@@ -34,7 +34,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 
 ## 4. Project Map
 
-- `TG-Media.csproj` — .NET 10 WinUI 3 (`win-x64`) project referencing `Microsoft.WindowsAppSDK.WinUI` (2.7.0, without the AI parts), `System.Security.Cryptography.ProtectedData` (10.0.0), and `tdlib.native.win-x64` (1.8.71).
+- `TG-Media.csproj` — .NET 10 WinUI 3 (`win-x64`) project referencing `Microsoft.WindowsAppSDK.WinUI` (2.7.0, without the AI parts), `System.Security.Cryptography.ProtectedData` (10.0.0), and `TgMedia.Tdlib.win-x64` (1.8.73 from commit ee3379b45, built by `tools\td-build\build.ps1` into `packages`).
 - `TdJsonClient.cs` — P/Invoke wrapper over `tdjson.dll` (`td_json_client_create`/`send`/`receive`/`destroy`), `@extra` request correlation, and update dispatch.
 - `TdlibTopicApi.cs` — Forum topic requests and response parsing (TDLib 1.8.71 schema).
 - `MediaPlayerOverlay.cs`, `TdlibStreamingStream.cs` — Quick Look overlay, audio/video player and streaming from TDLib.

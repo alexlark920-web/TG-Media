@@ -136,6 +136,18 @@ internal sealed partial class TelegramService
                             }
                         }
                         break;
+                    case "news": // Is the newsfeed of Telegram open for this account? Only reads, tells numbers and errors, no texts.
+                        foreach (var (method, request) in new (string, JsonObject)[]
+                        {
+                            ("getNewsfeed", new() { ["from_position"] = null, ["from_read_position"] = false, ["offset"] = 0, ["limit"] = 20 }),
+                            ("getRecommendedNewsfeed", new() { ["limit"] = 20, ["refresh"] = false }),
+                            ("getNewsfeedInterestCategories", new())
+                        })
+                        {
+                            var news = JsonNode.Parse(await SendTdlibAsync(method, request, _lifetime.Token))!;
+                            Log($"{method}: {news["@type"]} {news["code"]} {news["message"]} messages={news["messages"]?.AsArray().Count} items={news["items"]?.AsArray().Count} categories={news["categories"]?.AsArray().Count}");
+                        }
+                        break;
                     case "option":
                         Log(await SendTdlibAsync("getOption", new JsonObject { ["name"] = argument }, _lifetime.Token));
                         break;

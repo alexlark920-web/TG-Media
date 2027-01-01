@@ -7,7 +7,7 @@ description: TDLib P/Invoke transport, startup synchronization, attachment searc
 
 ## 1. Native Transport & Startup Ordering (`TdJsonClient.cs`)
 
-- **Library binding:** `[LibraryImport("tdjson", EntryPoint = "td_json_client_*")]` targeting `tdlib.native.win-x64` (1.8.71).
+- **Library binding:** `[LibraryImport("tdjson", EntryPoint = "td_json_client_*")]` targeting the package `TgMedia.Tdlib.win-x64` (1.8.73, commit ee3379b45, built by `tools\td-build\build.ps1`).
 - **Missing DLL diagnostics:** Wrap `Native.Create()` in `try/catch (DllNotFoundException)` and throw a clear diagnostic message naming `tdjson.dll` and native runtime dependencies in the application output directory.
 - **No startup race condition:**
   - Do **not** drop updates emitted immediately after `td_json_client_create()` (`authorizationStateWaitTdlibParameters`).
