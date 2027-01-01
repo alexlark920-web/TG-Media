@@ -1521,6 +1521,7 @@ public sealed partial class MainWindow : Window
             var row = new Grid { ColumnSpacing = 12 };
             foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(90), new GridLength(90), new GridLength(60), new GridLength(32) })
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            KeepNameReadable(row, 200, 2, 3, 4);
 
             var name = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent) };
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -2158,7 +2159,27 @@ public sealed partial class MainWindow : Window
         var grid = new Grid { ColumnSpacing = 10 };
         foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(150), new GridLength(90), new GridLength(125) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        KeepNameReadable(grid, 220, 2, 3, 4); // The icon and the name tell the type, so it goes first.
         return grid;
+    }
+
+    /// <summary>The second column is the name. The columns in <paramref name="first"/> give way to it in this order and come back in a wide window.</summary>
+    private static void KeepNameReadable(Grid row, double name, params int[] first)
+    {
+        const int nameColumn = 1;
+        var widths = row.ColumnDefinitions.Select(c => c.Width).ToList();
+        var others = widths.Select((w, i) => i == nameColumn ? 0 : w.Value).ToList();
+        row.SizeChanged += (_, e) =>
+        {
+            var hidden = NarrowColumns.Hidden(e.NewSize.Width, name, others, first, row.ColumnSpacing * (widths.Count - 1));
+            foreach (var column in first)
+            {
+                var isHidden = hidden.Contains(column);
+                row.ColumnDefinitions[column].Width = isHidden ? new GridLength(0) : widths[column];
+                foreach (var cell in row.Children.OfType<FrameworkElement>().Where(c => Grid.GetColumn(c) == column))
+                    cell.Visibility = isHidden ? Visibility.Collapsed : Visibility.Visible;
+            }
+        };
     }
 
     /// <summary>Double click or Enter: media opens in the viewer, everything else in its Windows program.</summary>

@@ -304,6 +304,10 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - The demo no longer shows photos in the playlist of "Дизайн-архив".
 - Verified: 468 tests, demo at 1440, 1300, 1180, 1100, 900 and 700 px, Russian, English, Ukrainian, dark and light: both menus, download of music and photos, selection, sleep timer (it stopped the music after the track), speed. Not verified: keyboard and mouse by hand, the real account. Checked later the same day: a channel without the right to post has no "…", a topic says "Скачать весь топик", a download can be paused and continued.
 
+### Names stay readable in a narrow window (01.01.2027)
+- `NarrowColumns.Hidden` decides, `KeepNameReadable` applies it to each row and the header by their real width: the table gives up type, size, date in this order, the playlist size, date, length. The name keeps at least 220 and 200 px. The columns come back when the window grows. Hidden columns can still be sorted by in the box above the list.
+- Verified: 496 tests; demo at 1280, 900 and 700 px, table and playlist, back to 1280 without opening the chat again. Not done: at 700 px the box with the view modes is cut off at the right, and the name of the track in the player bar is very short.
+
 ### Covers from the internet (01.01.2027, research by Duet, asked for by the user)
 - `OnlineCovers.cs`: when neither the file nor Telegram has a cover of at least 200 px, the big player asks MusicBrainz for the song and takes the front picture from the Cover Art Archive. The player bar shows only covers found before. Off by default: "Искать обложки в интернете" in the settings says what is sent. Lists never ask.
 - Performer and title are sent, not the album as in the research: Telegram does not tell the album of a track.
@@ -329,7 +333,7 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 3. Player bar and the "downloaded" mark: done, see above.
 4. Big player (`MediaPlayerOverlay.cs`): done, see above.
 5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
-6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work). At 900 px the table leaves about 60 px for a name, at about 700 px the names vanish from the table and the playlist, only size and date stay: give up those columns first, keep the name. Put off by the user (01.01.2027).
+6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work). Names in a narrow window: done, see above.
 7. Playlist header: done, see above.
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
