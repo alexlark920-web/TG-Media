@@ -372,6 +372,8 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - How: only bots may attach buttons (TDLib: `reply_markup` is "for bots only"), so the user's bot makes the message. The program gives the song to the bot, the bot finds the links and offers the track as an inline result with buttons, the program sends it with `sendInlineQueryResultMessage` (already used in `TelegramBots.cs`).
 - To find out from the bot's files: whether it can search by artist and title (`/now` takes the track from Spotify or Last.fm), how it gets the links, how a file reaches an inline result, which services the user has switched on.
 - Agree on before the code: a look at the card before sending with a way to leave it out; what happens when nothing is found, the bot does not answer, or the chat forbids inline bots (then the song goes alone).
+- Spec by Duet: `duet-11-song-links.md` in the notes folder. Answers of the user to it (01.01.2027): register the program at Deezer (the user does it); no song.link; no field for an own YouTube key; "Кино" and "Kino" are different artists; in the caption only the names of the services, without "Слушать:"; the Spotify key of the bot may be used. That key stays in `.env` of the bot, never in this program: its code is public.
+- Deezer, tried on 01.01.2027: search works without a key, but `artist:"…" track:"…"` found nothing, plain words did; `track/isrc:…` works.
 - Waits for: the files of the bot. The current version is on the user's work PC (worked on there with Codex), do not look for it on this one. Without its token and keys.
 
 ### Posts in the search of all chats (01.01.2027, asked for by the user)
