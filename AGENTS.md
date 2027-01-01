@@ -71,7 +71,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `Motion.cs`, `PillTabs.cs` — Animations (always through `Motion`, which respects the Windows setting) and capsule tabs. Buttons and drop-down lists are pills by default (`App.xaml`), list rows are not.
 - `MainViewModel.cs` — Local storage paths (`%LOCALAPPDATA%\TExplorer`), theme persistence, and DPAPI-encrypted credentials & TDLib DB key management.
 - `MainWindow.xaml.cs` — Programmatic WinUI 3 shell, source navigation sidebar, workspace views, settings/auth UI, and file actions.
-- `README.md` — Build/publish instructions (`dotnet publish -c Release -r win-x64 --self-contained true -o .\publish\win-x64`) and API notes.
+- `README.md` — for users, in Russian: what the program does, installing, data, building. `docs\release-notes.md` — template and rules for the notes of a release; the program shows them as plain text.
 
 ## How the interface behaves
 Drawn from the guidelines of Microsoft (Windows motion, progress controls), Google (Material motion) and Apple (HIG: motion, feedback, loading, buttons).
