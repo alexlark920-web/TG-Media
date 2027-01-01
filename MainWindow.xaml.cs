@@ -1004,8 +1004,10 @@ public sealed partial class MainWindow : Window
         }
 
         // 0. What the chat is used as: files, photos or music
-        var modeKey = chat is null ? null : ModeKey(chat, topic);
-        var chatMode = ChatModes.Of(_chatModes, modeKey, _modeOrder);
+        var modeKey = isGlobalSearch ? "search" : chat is null ? null : ModeKey(chat, topic);
+        List<ChatMode> Modes() => isGlobalSearch ? [ChatMode.Files, ChatMode.Gallery, ChatMode.Playlist, ChatMode.Feed] : _modeOrder;
+        var queueKey = isGlobalSearch ? null : modeKey; // Results of one search must not change a queue made from another.
+        var chatMode = ChatModes.Of(_chatModes, modeKey, Modes());
         var modeTabs = new ContentControl();
         var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var chatMenu = new Button { Content = Icon("\uE712", 15), Width = 34, Height = 34, Padding = new Thickness(0), CornerRadius = new CornerRadius(17) };
@@ -1014,7 +1016,7 @@ public sealed partial class MainWindow : Window
         var modeRow = new Grid();
         var modeButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { listenButtons, chatMenu } };
         _onOfflineChanged = null;
-        if (chat is not null)
+        if (chat is not null || isGlobalSearch)
         {
             modeRow.Children.Add(modeTabs);
             modeRow.Children.Add(modeButtons);
@@ -1031,7 +1033,7 @@ public sealed partial class MainWindow : Window
         toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var (searchHost, searchBox, searchBtn) = BuildSearchField(isGlobalSearch
-            ? Tr("Найти чат или файл. Файлы ищутся по Enter")
+            ? Tr("Найти чат, файл или пост. Файлы и посты ищутся по Enter")
             : (topic is null ? Tr("Найти файл в этом чате: имя или подпись, затем Enter") : Tr("Найти файл в этом топике: имя или подпись, затем Enter")), toolbarHeight);
         toolbar.Children.Add(searchHost);
         var filePlaceholder = searchBox.PlaceholderText;
@@ -1226,7 +1228,7 @@ public sealed partial class MainWindow : Window
         var pageRequests = new LatestRequest(ct);
         CheckBox? headerCheck = null;
         TelegramMediaItem? picked = null; // The file of the feed whose menu is being built.
-        var feed = chat is null ? null : new FeedView(this, OpenFromFeed, ShowFeedMenu, (element, item) => MakeDraggable(element, item), ct);
+        var feed = chat is null && !isGlobalSearch ? null : new FeedView(this, OpenFromFeed, ShowFeedMenu, (element, item) => MakeDraggable(element, item), ct);
         if (feed is not null)
             listHost.Children.Insert(1, feed.View);
         listHost.Children.Add(loadingBar);
@@ -1284,7 +1286,9 @@ public sealed partial class MainWindow : Window
             if (chatMode == ChatMode.Feed)
             {
                 shown = feed!.Files;
-                emptyText.Text = searched.Trim().Length > 0 || tag is not null ? Tr("Ничего не найдено.") : Tr("Здесь пока нет сообщений.");
+                emptyText.Text = isGlobalSearch && !wasSearched ? Tr("Чаты появятся сразу, как начнёте вводить название, а файлы и посты из всех чатов после Enter.")
+                    : isGlobalSearch ? Tr("Постов с такими словами нет. Посмотрите в других категориях.")
+                    : searched.Trim().Length > 0 || tag is not null ? Tr("Ничего не найдено.") : Tr("Здесь пока нет сообщений.");
                 emptyText.Visibility = feed.PostCount == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
                 return;
             }
@@ -1300,14 +1304,15 @@ public sealed partial class MainWindow : Window
             foreach (var button in listenButtons.Children.OfType<Button>())
                 button.IsEnabled = playable.Count > 0;
             // The queue grows with the page it came from, but never shrinks because a page is still loading or is filtered.
-            if (chatMode == ChatMode.Playlist && modeKey == _queueSource && tag is null && string.IsNullOrWhiteSpace(searchBox.Text) &&
+            if (chatMode == ChatMode.Playlist && queueKey is not null && queueKey == _queueSource && tag is null && string.IsNullOrWhiteSpace(searchBox.Text) &&
                 (!hasMore || playable.Count >= _queue.Items.Count) && _queue.Update(playable))
             {
                 _queueTail = Tail();
                 UpdatePlayerButtons();
             }
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
-                ? Tr("Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter.")
+                ? Tr("Чаты появятся сразу, как начнёте вводить название, а файлы и посты из всех чатов после Enter.")
+                : isGlobalSearch ? Tr("Здесь ничего не нашлось. Посмотрите в других категориях.")
                 : !string.IsNullOrWhiteSpace(searchBox.Text) ? Tr("Файлов не найдено.")
                 : tag is not null ? Tr("Файлов с этой меткой здесь нет.")
                 : chatMode == ChatMode.Gallery ? Tr("Здесь нет фото и видео.")
@@ -1929,6 +1934,7 @@ public sealed partial class MainWindow : Window
                 loadedKeys.Clear();
                 _selectedItems.Clear();
                 nextFromMessageId = 0;
+                nextGlobalOffset = string.Empty;
                 hasMore = true;
                 feed!.Clear();
                 emptyText.Visibility = Visibility.Collapsed;
@@ -1938,13 +1944,21 @@ public sealed partial class MainWindow : Window
 
             var pageCt = pageRequests.Begin();
             isFetching = true;
-            infoLine.Text = Tr("Загружаем ленту…");
+            infoLine.Text = isGlobalSearch ? Tr("Ищем по всем чатам…") : Tr("Загружаем ленту…");
             UpdateLoadButton();
             var problem = string.Empty;
             try
             {
                 do
                 {
+                    if (isGlobalSearch)
+                    {
+                        var (found, nextOffset, moreFound) = await service.SearchPostsAsync(nextGlobalOffset, searched.Trim(), pageCt);
+                        pageCt.ThrowIfCancellationRequested();
+                        (nextGlobalOffset, hasMore) = (nextOffset, moreFound);
+                        feed!.Add(found.Select(m => m.File is null ? m : m with { File = WithLocalCopy(m.File) }).ToList());
+                        continue;
+                    }
                     var request = service.GetFeedAsync(chat!.Id, topic?.ForumTopicId ?? 0, nextFromMessageId, searched.Trim(), pageCt, tag);
                     if (service.IsOffline || !await service.AnswersAsync(request, pageCt))
                         throw new InvalidOperationException(Tr("Нет связи с Telegram. Скачанные файлы видны в других режимах."));
@@ -2053,7 +2067,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
             if (chatMode == ChatMode.Playlist)
-                PlayFrom(shown, index, modeKey, Tail());
+                PlayFrom(shown, index, queueKey, Tail());
             else if (chatMode == ChatMode.Feed && IsAudioItem(shown[index]))
             {
                 var tracks = shown.Where(IsAudioItem).ToList();
@@ -2085,7 +2099,10 @@ public sealed partial class MainWindow : Window
             SavePreferences();
             ApplyChatMode();
             Motion.Enter(listHost, fromY: 12);
-            _ = FetchNextPageAsync(reset: true);
+            if (isGlobalSearch && !wasSearched && string.IsNullOrWhiteSpace(searchBox.Text))
+                RenderItems(); // Nothing has been searched for yet.
+            else
+                _ = FetchNextPageAsync(reset: true);
             fileList.Focus(FocusState.Programmatic);
         }
 
@@ -2147,7 +2164,7 @@ public sealed partial class MainWindow : Window
             if (playable.Count == 0)
                 return;
             _queue.SetShuffle(shuffle);
-            PlayFrom(playable, shuffle ? Random.Shared.Next(playable.Count) : 0, modeKey, Tail());
+            PlayFrom(playable, shuffle ? Random.Shared.Next(playable.Count) : 0, queueKey, Tail());
         }
 
         // Whatever does not fit gives way one by one: the word "listen", then shuffling, then the names of the other modes.
@@ -2184,7 +2201,7 @@ public sealed partial class MainWindow : Window
         {
             if (ct.IsCancellationRequested)
                 return;
-            feed?.Remove(removed.Where(r => r.Item1 == chat!.Id).Select(r => r.Item2).ToHashSet());
+            feed?.Remove(removed);
             _loadedItems.RemoveAll(i => removed.Contains((i.ChatId, i.MessageId)));
             RenderItems();
             if (!isFetching)
@@ -2234,14 +2251,24 @@ public sealed partial class MainWindow : Window
         fileList.OpenRequested += Open;
         fileList.MenuRequested += (index, target, position) =>
             BuildFileMenu(page, shown, index).ShowAt(target, position);
-        if (chat is not null)
+        if (chat is not null || isGlobalSearch)
             BuildModeTabs();
         void BuildModeTabs()
         {
-            var tabs = new PillTabs(_modeOrder.Select(m => ((object)IconLabel(ModeLabel(m).Glyph, ModeLabel(m).Name), Tr($"Режим: {ModeLabel(m).Name}"))), _modeOrder.IndexOf(chatMode), ThemeBrush);
-            tabs.SelectionChanged += index => SetChatMode(_modeOrder[index]);
+            var modes = Modes();
+            string NameOf(ChatMode mode) => !isGlobalSearch ? ModeLabel(mode).Name : mode switch
+            {
+                ChatMode.Gallery => Tr("Фото и видео"),
+                ChatMode.Playlist => Tr("Музыка"),
+                ChatMode.Feed => Tr("Посты"),
+                _ => ModeLabel(mode).Name
+            };
+            var tabs = new PillTabs(modes.Select(m => ((object)IconLabel(ModeLabel(m).Glyph, NameOf(m)), isGlobalSearch ? Tr($"Искать: {NameOf(m)}") : Tr($"Режим: {NameOf(m)}"))), modes.IndexOf(chatMode), ThemeBrush);
+            tabs.SelectionChanged += index => SetChatMode(modes[index]);
             tabs.MenuRequested += (index, target) =>
             {
+                if (isGlobalSearch)
+                    return; // The order is that of the modes of chats.
                 var mode = _modeOrder[index];
                 var menu = new MenuFlyout();
                 foreach (var (text, to) in new[] { (Tr("Сделать первым"), 0), (Tr("Сдвинуть влево"), index - 1), (Tr("Сдвинуть вправо"), index + 1) })

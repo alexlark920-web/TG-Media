@@ -77,7 +77,11 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Файлы из ваших чатов Telegram	Files from your Telegram chats	Файли з ваших чатів Telegram
 Настройки подключения	Connection settings	Налаштування підключення
 Войти в Telegram	Sign in to Telegram	Увійти в Telegram
-Найти чат или файл. Файлы ищутся по Enter	Find a chat or a file. Press Enter to search for files	Знайти чат або файл. Щоб шукати файли, натисніть Enter
+Найти чат, файл или пост. Файлы и посты ищутся по Enter	Find a chat, a file or a post. Press Enter to search for files and posts	Знайти чат, файл або допис. Щоб шукати файли й дописи, натисніть Enter
+Посты	Posts	Дописи
+Искать: {0}	Search for: {0}	Шукати: {0}
+Постов с такими словами нет. Посмотрите в других категориях.	No posts with these words. Try the other categories.	Дописів із такими словами немає. Погляньте в інших категоріях.
+Здесь ничего не нашлось. Посмотрите в других категориях.	Nothing found here. Try the other categories.	Тут нічого не знайдено. Погляньте в інших категоріях.
 Найти файл в этом чате: имя или подпись, затем Enter	Find a file in this chat: name or caption, then Enter	Знайти файл у цьому чаті: назва або підпис, потім Enter
 Найти файл в этом топике: имя или подпись, затем Enter	Find a file in this topic: name or caption, then Enter	Знайти файл у цій темі: назва або підпис, потім Enter
 Все файлы	All files	Усі файли
@@ -99,7 +103,7 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Выбрано: {0} · {1}	Selected: {0} · {1}	Вибрано: {0} · {1}
 Ничего не найдено.	Nothing found.	Нічого не знайдено.
 Здесь пока нет сообщений.	No messages here yet.	Тут поки що немає повідомлень.
-Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter.	Chats appear as you type a name, files from all chats after you press Enter.	Чати з’являться одразу, щойно почнете вводити назву, а файли з усіх чатів після Enter.
+Чаты появятся сразу, как начнёте вводить название, а файлы и посты из всех чатов после Enter.	Chats appear as you type a name, files and posts from all chats after you press Enter.	Чати з’являться одразу, щойно почнете вводити назву, а файли й дописи з усіх чатів після Enter.
 Файлов не найдено.	No files found.	Файлів не знайдено.
 Здесь нет фото и видео.	No photos or videos here.	Тут немає фото й відео.
 Нет связи с Telegram.	No connection to Telegram.	Немає зв’язку з Telegram.

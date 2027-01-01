@@ -21,6 +21,24 @@ public class FeedTests
     }
 
     [Fact]
+    public void PostsOfTwoChatsWithTheSameNumberStayApart()
+    {
+        var posts = Feed.Posts([Message(9, text: "a") with { ChatId = -1, ChatTitle = "A" }, Message(9, text: "b") with { ChatId = -2, ChatTitle = "B" }]);
+
+        Assert.Equal([(-1, 9), (-2, 9)], posts.Select(p => p.Key));
+        Assert.Equal(["A", "B"], posts.Select(p => p.ChatTitle));
+    }
+
+    [Fact]
+    public void AFoundFileWithoutACaptionIsNotAPost()
+    {
+        Assert.True(Feed.HasWords(Message(1, text: "a")));
+        Assert.True(Feed.HasWords(Message(1, file: "a.pdf", text: "caption")));
+        Assert.True(Feed.HasWords(Message(1) with { Note = "Опрос: Да?" }));
+        Assert.False(Feed.HasWords(Message(1, file: "a.pdf")));
+    }
+
+    [Fact]
     public void AnAlbumCutByAPageKeepsItsId()
     {
         FeedMessage<string>[] page = [Message(8, 5, "b"), Message(7, 5, "a")];

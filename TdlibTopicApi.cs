@@ -49,6 +49,18 @@ internal static class TdlibTopicApi
         ["filter"] = filter
     };
 
+    /// <summary>A search in all chats: no list means the archive too.</summary>
+    public static JsonObject BuildSearchMessages(string? query, string? offset, JsonObject filter) => new()
+    {
+        ["chat_list"] = null,
+        ["query"] = query ?? string.Empty,
+        ["offset"] = offset ?? string.Empty,
+        ["limit"] = 100,
+        ["filter"] = filter,
+        ["min_date"] = 0,
+        ["max_date"] = 0
+    };
+
     public static IReadOnlyList<TelegramForumTopic> ParseForumTopics(long chatId, JsonElement root)
     {
         if (!root.TryGetProperty("topics", out var topicsEl) || topicsEl.ValueKind != JsonValueKind.Array)

@@ -367,6 +367,13 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - Verified: 523 tests; demo: a bot in files and feed, three videos in a row (one request, one view), a new request after closing. Not verified: real advertisements.
 - Left: links to subdomains of t.me and to telegram.dog ask for a confirmation the rules do not require.
 
+### Posts in the search of all chats (01.01.2027, asked for by the user)
+- The page "Поиск" threw away messages without a file. Now it has categories above the field: files, photos and videos, music, posts (`Modes()` in `RenderExplorerWorkspaceAsync`, remembered under the key "search"). Posts are a feed of the results (`SearchPostsAsync`), the name of the chat opens the chat.
+- A file found by its name and without a caption is not among posts (`Feed.HasWords`). Posts are told apart by chat and number (`Key`): channels number their messages separately.
+- Telegram looks for words, so a part of a word may find nothing. A click opens the chat, not the place of the post in it.
+- Verified: 534 tests (the request against the real `tdjson.dll`); demo: all categories, the link to the chat, Back, 1280 and 700 px. Not verified: a signed-in account, more than one page of results, Enter by hand (the button was pressed).
+- Later, the user's wish: the feed that Telegram gives to Premium users in the same design, better to read than in Telegram itself. Find out first what TDLib offers for it.
+
 ### Settings in groups and the screen before signing in (01.01.2027, by Duet's spec 09)
 - `WorkspaceSettings.cs`: five tabs (account, view, music, storage, about). All cards are built at once and hidden by group, so signing in and updates keep writing to them. Not signed in: the account opens; signed in: the last group since the start, first the view. Deleting all data stands last in the storage, apart.
 - Narrow: the other tabs are icons, fields and mode rows shrink, the two clean-up lists go one under the other, the mode and language tabs become lists.

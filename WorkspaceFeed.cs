@@ -107,14 +107,14 @@ public sealed partial class MainWindow
 
         public void Add(IReadOnlyList<FeedMessage<TelegramMediaItem>> page)
         {
-            var known = _messages.Select(m => m.Id).ToHashSet();
-            _messages.AddRange(page.Where(m => known.Add(m.Id)));
+            var known = _messages.Select(m => m.Key).ToHashSet();
+            _messages.AddRange(page.Where(m => known.Add(m.Key)));
             Update();
         }
 
-        public void Remove(IReadOnlySet<long> messageIds)
+        public void Remove(IReadOnlySet<(long ChatId, long Id)> messages)
         {
-            _messages.RemoveAll(m => messageIds.Contains(m.Id));
+            _messages.RemoveAll(m => messages.Contains(m.Key));
             Update();
         }
 
@@ -149,15 +149,15 @@ public sealed partial class MainWindow
         private void Update()
         {
             var posts = Feed.Posts(_messages);
-            var ids = posts.Select(p => p.Id).ToHashSet();
+            var ids = posts.Select(p => p.Key).ToHashSet();
             for (var i = _posts.Count - 1; i >= 0; i--)
             {
-                if (!ids.Contains(_posts[i].Id))
+                if (!ids.Contains(_posts[i].Key))
                     _posts.RemoveAt(i);
             }
             for (var i = 0; i < posts.Count; i++)
             {
-                if (i == _posts.Count || _posts[i].Id != posts[i].Id)
+                if (i == _posts.Count || _posts[i].Key != posts[i].Key)
                     _posts.Insert(i, posts[i]);
                 else if (!_posts[i].Files.SequenceEqual(posts[i].Files))
                     _posts[i] = posts[i];
@@ -178,7 +178,7 @@ public sealed partial class MainWindow
                         continue;
                     var y = element.TransformToVisual(view).TransformPoint(new Point()).Y;
                     if (y + element.ActualHeight > 0 && y < view.ActualHeight)
-                        return ((0, _posts[i].Id, 0), -y);
+                        return ((_posts[i].ChatId, _posts[i].Id, 0), -y);
                 }
                 return null;
             }
@@ -186,7 +186,7 @@ public sealed partial class MainWindow
 
         public void ScrollTo(((long, long, int) Key, double Past) top)
         {
-            var index = _posts.ToList().FindIndex(p => p.Id == top.Key.Item2);
+            var index = _posts.ToList().FindIndex(p => p.Key == (top.Key.Item1, top.Key.Item2));
             if (index < 0 || _view is not { } view)
                 return;
             view.UpdateLayout();
@@ -203,10 +203,17 @@ public sealed partial class MainWindow
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var who = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (post.Author.Length > 0)
-                who.Inlines.Add(new Run { Text = post.Author, FontWeight = FontWeights.SemiBold });
+            if (post.ChatTitle.Length > 0)
+            {
+                var chat = new Hyperlink { UnderlineStyle = UnderlineStyle.None, Inlines = { new Run { Text = post.ChatTitle, FontWeight = FontWeights.SemiBold } } };
+                AutomationProperties.SetName(chat, Tr($"Открыть чат «{post.ChatTitle}»"));
+                chat.Click += (_, _) => window.Navigate(new NavLocation(NavKind.Chat, ChatId: post.ChatId));
+                who.Inlines.Add(chat);
+            }
+            if (post.Author.Length > 0 && post.Author != post.ChatTitle)
+                who.Inlines.Add(new Run { Text = (post.ChatTitle.Length > 0 ? " · " : "") + post.Author, FontWeight = FontWeights.SemiBold });
             if (post.ForwardedFrom.Length > 0)
-                who.Inlines.Add(new Run { Text = (post.Author.Length > 0 ? " · " : "") + Tr($"Переслано: {post.ForwardedFrom}"), Foreground = window.ThemeBrush("MutedBrush") });
+                who.Inlines.Add(new Run { Text = (who.Inlines.Count > 0 ? " · " : "") + Tr($"Переслано: {post.ForwardedFrom}"), Foreground = window.ThemeBrush("MutedBrush") });
             head.Children.Add(who);
             var when = new TextBlock { Text = date.ToString(date.Year == DateTime.Now.Year ? "d MMMM, HH:mm" : "d MMMM yyyy, HH:mm", Texts.Culture), FontSize = 12, Foreground = window.ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
             // With nothing on the left the date would hang alone on the right.

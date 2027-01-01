@@ -52,6 +52,7 @@ public sealed class TdlibTopicApiTests
 
         await AssertFieldsKnown(client, "getForumTopics", TdlibTopicApi.BuildGetForumTopics(-100));
         await AssertFieldsKnown(client, "searchChatMessages", Search(7));
+        await AssertFieldsKnown(client, "searchMessages", TdlibTopicApi.BuildSearchMessages("a", "", new JsonObject { ["@type"] = "searchMessagesFilterEmpty" }));
 
         var badTopic = Search(7);
         badTopic["topic_id"]!["forum_topic_id"] = new JsonArray();

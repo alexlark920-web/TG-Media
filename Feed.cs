@@ -29,7 +29,16 @@ internal sealed record FeedMessage<TFile>(
     string ForwardedFrom,
     IReadOnlyList<FeedRun> Text,
     string Note,
-    TFile? File) where TFile : class;
+    TFile? File) where TFile : class
+{
+    /// <summary>Channels number their messages separately, so an id alone is not unique among several chats.</summary>
+    public long ChatId { get; init; }
+
+    /// <summary>Shown above posts found in several chats, otherwise empty.</summary>
+    public string ChatTitle { get; init; } = string.Empty;
+
+    public (long ChatId, long Id) Key => (ChatId, Id);
+}
 
 /// <summary>One message, or all messages of an album.</summary>
 /// <param name="Id">The newest message: it stays the same when older parts of the album arrive with the next page.</param>
@@ -40,7 +49,12 @@ internal sealed record FeedPost<TFile>(
     string ForwardedFrom,
     IReadOnlyList<FeedRun> Text,
     string Note,
-    IReadOnlyList<TFile> Files) where TFile : class;
+    IReadOnlyList<TFile> Files) where TFile : class
+{
+    public long ChatId { get; init; }
+    public string ChatTitle { get; init; } = string.Empty;
+    public (long ChatId, long Id) Key => (ChatId, Id);
+}
 
 internal readonly record struct FeedPlace(double X, double Y, double Width, double Height);
 
@@ -59,11 +73,18 @@ internal static class Feed
             var parts = messages.Skip(start).Take(end - start).Reverse().ToList(); // An album is read from its first picture.
             var first = parts[0];
             posts.Add(new FeedPost<TFile>(messages[start].Id, first.Date, first.Author, first.ForwardedFrom,
-                parts.FirstOrDefault(p => p.Text.Count > 0)?.Text ?? [], first.Note, parts.Select(p => p.File).OfType<TFile>().ToList()));
+                parts.FirstOrDefault(p => p.Text.Count > 0)?.Text ?? [], first.Note, parts.Select(p => p.File).OfType<TFile>().ToList())
+            {
+                ChatId = first.ChatId,
+                ChatTitle = first.ChatTitle
+            });
             start = end;
         }
         return posts;
     }
+
+    /// <summary>Whether a found message is shown among posts. A file without a caption was found by its name and stands among files.</summary>
+    public static bool HasWords<TFile>(FeedMessage<TFile> message) where TFile : class => message.Text.Count > 0 || message.Note.Length > 0;
 
     /// <summary>Splits a <c>formattedText</c> where its formatting changes. Its parts may lie one over another.</summary>
     public static IReadOnlyList<FeedRun> ReadText(JsonElement formatted)

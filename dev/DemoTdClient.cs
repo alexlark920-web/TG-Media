@@ -276,7 +276,7 @@ internal sealed class DemoTdClient : ITdClient
         "addMessageReaction" or "removeMessageReaction" => ChangeTag((long)r["chat_id"]!, (long)r["message_id"]!, TagOf(r["reaction_type"]!), method == "addMessageReaction"),
         "getCustomEmojiStickers" => new() { ["@type"] = "stickers", ["stickers"] = new JsonArray(new JsonObject { ["emoji"] = "🎧", ["full_type"] = new JsonObject { ["needs_repainting"] = false }, ["thumbnail"] = new JsonObject { ["file"] = File(50_777) } }) },
         "getChatSimilarChats" => new() { ["@type"] = "chats", ["chat_ids"] = new JsonArray(-1010, -1011, -1012) },
-        "searchMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? "", 0),
+        "searchMessages" => SearchEverywhere((string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? ""),
         "sendMessage" => Send((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0,
             (string?)r["input_message_content"]!["document"]?["document"]!["path"] ?? (string)r["input_message_content"]!["photo"]!["photo"]!["path"]!,
             (string)r["input_message_content"]!["@type"]! == "inputMessagePhoto"),
@@ -358,6 +358,19 @@ internal sealed class DemoTdClient : ITdClient
             .ToArray())
     };
 
+    // Both chats number their messages from 1, as channels do.
+    private JsonObject SearchEverywhere(string query, string filter)
+    {
+        var found = Search(ChannelId, 0, query, filter, 0)["messages"]!.AsArray().Concat(Search(SavedId, 0, query, filter, 0)["messages"]!.AsArray()).Select(m => m!.DeepClone());
+        return new() { ["@type"] = "foundMessages", ["messages"] = new JsonArray(found.ToArray()), ["next_offset"] = "" };
+    }
+
+    private string WordsOf(long chatId, long id, string name)
+    {
+        var content = Message(chatId, id, name)["content"]!;
+        return (string?)(content["caption"] ?? content["text"])?["text"] ?? "";
+    }
+
     private JsonObject Search(long chatId, int topicId, string query, string filter, long from, string? tag = null)
     {
         var count = chatId switch { SavedId => 230, <= -2000 => 0, -1012 => 0, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
@@ -368,7 +381,8 @@ internal sealed class DemoTdClient : ITdClient
             .Where(m => from == 0 || m.Id < from)
             .Where(m => tag is null || _tags.GetValueOrDefault(m.Id)?.Contains(tag) == true)
             .Where(m => topicId == 0 || TopicOf(m.Id) == topicId)
-            .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || TypeOf(m.Id) == "messageAudio" && PerformerOf(chatId, m.Id).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || TypeOf(m.Id) == "messageAudio" && PerformerOf(chatId, m.Id).Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                WordsOf(chatId, m.Id, m.Name).Contains(query, StringComparison.CurrentCultureIgnoreCase))
             .Where(m => filter != "searchMessagesFilterAudio" || chatId != ChannelId || m.Id > 100_000 || m.Id % 40 is not (22 or 32)) // Pictures of an album, see Message.
             .Where(m => filter switch
             {

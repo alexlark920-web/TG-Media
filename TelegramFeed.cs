@@ -34,21 +34,61 @@ internal sealed partial class TelegramService
                 if (!message.TryGetProperty("id", out var idElement) || !idElement.TryGetInt64(out var id) || id == before)
                     continue;
                 cursor = cursor == 0 ? id : Math.Min(cursor, id);
-                if (!message.TryGetProperty("content", out var content))
-                    continue;
-                NoteTags(chatId, id, message);
-                var file = TryParseMediaItem(chatId, chatTitle, message, content, out var item) ? item : null;
-                var text = file is { IsPlayable: false } ? [] : Feed.TextOf(content); // The bot's error is already in the item.
-                var note = file is null && text.Count == 0 ? Feed.NoteOf(content) : string.Empty;
-                if (file is null && text.Count == 0 && note.Length == 0)
-                    continue;
-                messages.Add(new FeedMessage<TelegramMediaItem>(id, ReadAlbum(message), DateTimeOffset.FromUnixTimeSeconds(ReadInt(message, "date")),
-                    await AuthorAsync(message, ct).ConfigureAwait(false), await ForwardedFromAsync(message, ct).ConfigureAwait(false), text, note, file));
+                if (await ReadPostAsync(chatId, chatTitle, id, message, ct).ConfigureAwait(false) is { } post)
+                    messages.Add(post);
             }
             if (cursor == before)
                 return (messages, cursor, false);
         }
         return (messages, cursor, true);
+    }
+
+    /// <summary>Messages with the words of <paramref name="query"/> from all chats, the archive included.</summary>
+    /// <param name="offset">Empty for the first page.</param>
+    public async Task<(IReadOnlyList<FeedMessage<TelegramMediaItem>> Messages, string Next, bool HasMore)> SearchPostsAsync(
+        string offset, string query, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        var ct = linked.Token;
+        var messages = new List<FeedMessage<TelegramMediaItem>>();
+
+        // A page may hold nothing but files found by their names.
+        for (var sweep = 0; sweep < 4 && messages.Count < 10; sweep++)
+        {
+            using var page = JsonDocument.Parse(await SendTdlibAsync("searchMessages",
+                TdlibTopicApi.BuildSearchMessages(query, offset, BuildSearchFilter(MediaFilterKind.All)), ct).ConfigureAwait(false));
+            if (IsError(page.RootElement, out _))
+                throw new InvalidOperationException(Tr("Не удалось выполнить глобальный поиск по чатам Telegram."));
+
+            foreach (var message in page.RootElement.TryGetProperty("messages", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray() : default)
+            {
+                if (!message.TryGetProperty("id", out var idElement) || !idElement.TryGetInt64(out var id) ||
+                    !message.TryGetProperty("chat_id", out var chatElement) || !chatElement.TryGetInt64(out var chatId))
+                    continue;
+                var chatTitle = await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false);
+                if (await ReadPostAsync(chatId, chatTitle, id, message, ct).ConfigureAwait(false) is { } post && Feed.HasWords(post))
+                    messages.Add(post with { ChatTitle = chatTitle });
+            }
+            offset = ReadString(page.RootElement, "next_offset") ?? string.Empty;
+            if (offset.Length == 0)
+                return (messages, offset, false);
+        }
+        return (messages, offset, true);
+    }
+
+    /// <returns>Null for service messages.</returns>
+    private async Task<FeedMessage<TelegramMediaItem>?> ReadPostAsync(long chatId, string chatTitle, long id, JsonElement message, CancellationToken ct)
+    {
+        if (!message.TryGetProperty("content", out var content))
+            return null;
+        NoteTags(chatId, id, message);
+        var file = TryParseMediaItem(chatId, chatTitle, message, content, out var item) ? item : null;
+        var text = file is { IsPlayable: false } ? [] : Feed.TextOf(content); // The bot's error is already in the item.
+        var note = file is null && text.Count == 0 ? Feed.NoteOf(content) : string.Empty;
+        if (file is null && text.Count == 0 && note.Length == 0)
+            return null;
+        return new FeedMessage<TelegramMediaItem>(id, ReadAlbum(message), DateTimeOffset.FromUnixTimeSeconds(ReadInt(message, "date")),
+            await AuthorAsync(message, ct).ConfigureAwait(false), await ForwardedFromAsync(message, ct).ConfigureAwait(false), text, note, file) { ChatId = chatId };
     }
 
     // TDLib writes 64-bit numbers as strings.
