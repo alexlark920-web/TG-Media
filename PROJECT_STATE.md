@@ -273,6 +273,13 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Trap: `AttachMediaStreamAsync` calls `StopMedia`, which clears `_activeMediaElement`; compare `element.MediaPlayer` with `_mediaPlayer` instead.
 - Seen in the demo with made-up ads: feed, bar, bot, search, video, views, clicks, question before a link, sponsor info, report. Seen twice in one launch and not reproduced in three later ones: opening a video hid the player bar but no viewer appeared, cause unknown. Not verified: the user's account and real ads. Test channel that always has one: https://t.me/SecretAdTestChannel (the user has to join it themself).
 
+### Queue: small changes of the file list (not started)
+Passed on by another Claude session on 01.01.2027 as approved by the user, to be done in the daytime. Judged by the old `docs/screenshot.png` (1.0.0, dark); the overall look stays.
+1. "Up one level" and "to the top of the list" look alike: make the second one a button at the bottom of the list that appears after scrolling.
+2. Tiles of documents look the same: write the extension large (XLSX, PDF).
+3. "Скачать" stands alone at the top right: move it down to "Загрузить ещё", or show it only with a selection. Checked in `WorkspaceOffline.cs`: it keeps the whole chat offline, not the selected files, so "only with a selection" does not fit.
+4. Sidebar headings in normal case: no longer needed, 1.1.2 has one list without these headings.
+
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
 - Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data; an installed 1.1.1 found 1.1.2 on GitHub, downloaded it, restarted as 1.1.2 with its own button (two clicks: download, restart). The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
