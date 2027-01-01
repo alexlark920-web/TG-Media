@@ -446,13 +446,16 @@ Specs by Duet, outside the repository: notes folder of this group of sessions, `
 - Not done yet: the feed of one channel with old posts on top (the user's choice 1 below "Decisions of the user on the feed and ads").
 
 ### Next, planned by the user on 02.01.2027 (not started)
-1. Reactions in the feed: fixed on 02.01.2027 after 1.4.0, pull request 1 by Duet, not released yet. TDLib learns what a channel allows only from its full info and loads that for channels of the newsfeed slowly in the background; until then it hides the reactions of posts and offers none, with no reason. Now a post on the screen loads the full info of its chat once (`LoadReactionsInChatAsync`), and where reactions are off there is no row.
+1. Reactions in the feed: fixed on 02.01.2027 after 1.4.0, pull request 1 by Duet, released in 1.4.1. TDLib learns what a channel allows only from its full info and loads that for channels of the newsfeed slowly in the background; until then it hides the reactions of posts and offers none, with no reason. Now a post on the screen loads the full info of its chat once (`LoadReactionsInChatAsync`), and where reactions are off there is no row.
    - Checked: 569 tests; the demo, which now behaves like TDLib here (`TEXPLORER_DEMO_REACTIONS=0`: reactions are off); the user's account, only reading (probe command `reactions`): of 30 recommended posts in 29 channels 8 had reactions on offer before and 28 after, the other 2 channels have them off; loading took 1 s; the flyout shows reactions. Not checked: setting one on the account, needs the user's consent and a chat they name.
 2. The feed of one channel: old posts on top, as in Telegram, the ad after the newest post (see "Decisions of the user on the feed and ads").
 
 ### TDLib built by GitHub Actions (02.01.2027, agreed to by the user; workflow by Duet, spec 16)
 - `.github/workflows/tdlib.yml`, started by hand, makes the DLLs and, with `release_tag`, a prerelease with them (the user agreed to publish them). The update check of the app reads `releases/latest`, which leaves prereleases out.
 - First run started on 02.01.2027 with the tag `tdlib-1.8.73-ee3379b45`; its result is not checked yet. The project still uses the package made on this PC; it would need the C++ runtime next to the DLLs of Actions, too.
+
+### Release 1.4.1 (02.01.2027)
+- Reactions in the newsfeed. Verified: 569 tests; the published 1.4.0 in a trial folder updated to 1.4.1, a foreign file kept, both started. Not verified: setting a reaction on an account, a clean Windows, the restart button of an update.
 
 ### Release 1.4.0 (02.01.2027)
 - The newsfeed, reactions, posts in the search of all chats, the ad setting of Premium, TDLib 1.8.73 of our own build, the C++ runtime inside the program.
