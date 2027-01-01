@@ -287,6 +287,7 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - The user has Premium and allowed a check on the saved posts of their Saved Messages (01.01.2027). Read first; then one test tag on one post without tags, taken back at once. Tags that are there already and their names stay untouched. Not in other chats: reactions are seen by others.
 - Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
 - A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
+- Spec by Duet (01.01.2027): `duet-12-reactions.md` in the notes folder. Works with TDLib 1.8.71. Open questions to the user are in its section 16. Trying it on the account: only with the consent of the user, in the chat they name, taken back at once.
 
 ### "Обзор" shows sections, every path names its section (01.01.2027, variant B of the spec by Duet, chosen by the user)
 - "Обзор" has tiles for all chats, the kinds of chats, the archive and the Telegram folders, no chats. A tile opens the page of the section (`RenderSourceList`, as before with a filter and four views) and puts the same choice above the list on the left, except for the archive.
