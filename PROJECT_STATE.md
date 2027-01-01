@@ -338,6 +338,10 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
+### Release 1.2.0 (01.01.2027)
+- The big player with a large cover, covers from the internet (off by default), the calmer chat header and player bar, "Обзор" with sections, readable names in a narrow window. Notes by the template in `docs\release-notes.md`.
+- Verified: 496 tests; 1.1.2 installed silently into a trial folder with Cyrillic and spaces in its name, updated to 1.2.0 by the installer, a foreign file kept, both started and closed on the same data. The user tried the copy behind the shortcut: "seems to work". Not verified: a clean Windows, the update button from 1.1.2 to 1.2.0.
+
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
 - Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data; an installed 1.1.1 found 1.1.2 on GitHub, downloaded it, restarted as 1.1.2 with its own button (two clicks: download, restart). The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
