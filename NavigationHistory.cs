@@ -5,8 +5,7 @@ internal enum NavKind
     Home,
     Settings,
     GlobalSearch,
-    Folder,
-    Archive,
+    Section,
     Chat,
     Topic,
     Radio,
@@ -15,22 +14,23 @@ internal enum NavKind
 
 /// <summary>
 /// A place in the app. Holds ids only: names come from the source tree when the place is shown.
-/// A chat remembers the folder it was opened from, so Up leads back there.
+/// A chat remembers the section it was opened from, so Up leads back there.
 /// </summary>
-internal sealed record NavLocation(NavKind Kind, int FolderId = 0, long ChatId = 0, int TopicId = 0, bool FromArchive = false)
+/// <param name="List">The section, as in <see cref="ChatLists"/>: all chats, a kind of chats, a Telegram folder or the archive.</param>
+/// <param name="IsSaved">Saved messages belong to no section.</param>
+internal sealed record NavLocation(NavKind Kind, string? List = null, long ChatId = 0, int TopicId = 0, bool IsSaved = false)
 {
     public static readonly NavLocation Home = new(NavKind.Home);
 
     public NavLocation? Parent => Kind switch
     {
-        NavKind.Home => null,
         NavKind.Topic => this with { Kind = NavKind.Chat, TopicId = 0 },
-        NavKind.Chat when FolderId != 0 => new(NavKind.Folder, FolderId),
-        NavKind.Chat when FromArchive => new(NavKind.Archive),
-        _ => Home
+        NavKind.Chat when !IsSaved => new(NavKind.Section, List ?? ChatLists.All),
+        NavKind.Section => Home,
+        _ => null // Radio, search, settings and the like stand on their own.
     };
 
-    /// <summary>From Home down to this place.</summary>
+    /// <summary>From the top down to this place.</summary>
     public IReadOnlyList<NavLocation> Path
     {
         get

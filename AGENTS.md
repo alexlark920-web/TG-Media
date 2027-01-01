@@ -45,7 +45,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `PhotoViewer.cs`, `PictureStage.cs`, `PictureEdit.cs` — Photo viewer and editor. Edits are a `PictureState` in pixels of the original; the stage only shows it and `PictureRenderer` applies it. The file from Telegram is never written to.
 - `TdlibChatApi.cs`, `ChatPhotosAndForwarding.cs`, `FolderIcons.cs` — Chat photos and initials, the dialog that picks a recipient, icons of Telegram folders. Forward only after the user chose the chat and pressed Send.
 - `assets\app.ico`, `assets\make-icon.ps1` — App icon and the script that draws it.
-- `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, lists of folders and chats. Open pages only through `Navigate`.
+- `NavigationHistory.cs`, `WorkspaceNavigation.cs` — Back/Forward/Up, path bar, "Обзор" with the sections, lists of chats. Open pages only through `Navigate`, it also finds the section of a chat.
 - `TransferList.cs`, `WorkspaceTransfers.cs` — every download, send or delete the user starts goes through `_transfers.Add`, so it can be cancelled and is stopped on closing. `FileSorting.cs` — sort orders and which of them need the whole chat.
 - `WorkspaceFileActions.cs`, `FileActionRules.cs`, `FileClipboard.cs` — actions on selected files. `TelegramMessages.cs`, `TdlibMessageApi.cs` — sending and deleting; call them only after the user confirmed in a dialog.
 - `setup` — Installer, updater and uninstaller in one .NET Framework 4.8 program; the app is appended to it as a zip (`Package.cs`). `tools\release.ps1` builds it.

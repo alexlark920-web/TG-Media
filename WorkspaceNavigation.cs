@@ -24,7 +24,7 @@ public sealed partial class MainWindow
     /// <summary>A folder or chat shown as an item of a list.</summary>
     private sealed record SourceEntry(NavLocation Location, string Name, string Kind, string Glyph, TelegramChat? Chat = null) : IFileListEntry
     {
-        public (long, long, int) Key => (((long)Location.Kind << 32) | (uint)Location.FolderId, Location.ChatId, Location.TopicId);
+        public (long, long, int) Key => (((long)Location.Kind << 32) | (uint)(Location.List?.GetHashCode() ?? 0), Location.ChatId, Location.TopicId);
     }
 
     private void Navigate(NavLocation location, bool replace = false)
@@ -35,6 +35,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        location = Placed(location);
         var from = _history.Current;
         RememberPage();
         if (replace)
@@ -44,6 +45,19 @@ public sealed partial class MainWindow
         ShowLocation(location, from);
         // Going up looks like going back.
         ShowArrival(from.Path.Contains(location) && from != location ? -1 : 1);
+    }
+
+    /// <summary>Most links name only the chat. Its section follows from where the chat is.</summary>
+    private NavLocation Placed(NavLocation location)
+    {
+        if (location.Kind == NavKind.Section && !Exists(location))
+            return NavLocation.Home;
+        if (location.Kind is not (NavKind.Chat or NavKind.Topic))
+            return location;
+        if (location.ChatId == _telegramService?.SavedMessagesChatId)
+            return location with { List = null, IsSaved = true };
+        return location.List is not null ? location
+            : location with { List = _sourceTree?.ArchiveChats.Any(c => c.Id == location.ChatId) == true ? ChatLists.Archive : ChatLists.All };
     }
 
     private void GoBack()
@@ -84,13 +98,11 @@ public sealed partial class MainWindow
 
     private bool Exists(NavLocation location) => !NeedsAccount(location) || IsConnected && location.Kind switch
     {
-        NavKind.Folder => FindFolder(location.FolderId) is not null,
+        NavKind.Section => location.List is ChatLists.All or ChatLists.Channels or ChatLists.Groups or ChatLists.Private or ChatLists.Archive || FolderOf(location.List!) is not null,
         NavKind.Chat => FindChat(location.ChatId) is not null,
         NavKind.Topic => FindTopic(location) is not null,
         _ => true
     };
-
-    private TelegramChatFolder? FindFolder(int id) => _sourceTree?.Folders.FirstOrDefault(f => f.Id == id);
 
     private TelegramChat? FindChat(long id) =>
         id == _telegramService?.SavedMessagesChatId ? new TelegramChat(id, Tr("Избранное"), ChatCategory.SavedMessages, true)
@@ -104,8 +116,7 @@ public sealed partial class MainWindow
         NavKind.Home => Tr("Обзор"),
         NavKind.Settings => Tr("Настройки"),
         NavKind.GlobalSearch => Tr("Поиск"),
-        NavKind.Folder => FindFolder(location.FolderId)?.Title ?? Tr("Папка"),
-        NavKind.Archive => Tr("Архив"),
+        NavKind.Section => ChatListLabel(location.List!).Name,
         NavKind.Radio => Tr("Радио"),
         NavKind.MyAudio => TelegramService.MyAudioTitle,
         NavKind.Topic => FindTopic(location)?.Name ?? Tr("Топик"),
@@ -117,8 +128,7 @@ public sealed partial class MainWindow
         NavKind.Home => "home",
         NavKind.Settings => "settings",
         NavKind.GlobalSearch => "global",
-        NavKind.Folder => $"folder:{location.FolderId}",
-        NavKind.Archive => "archive",
+        NavKind.Section => location.List == ChatLists.Archive ? "archive" : "home", // The other sections have no button of their own.
         NavKind.Radio => "radio",
         NavKind.MyAudio => "my-audio",
         NavKind.Topic => $"topic:{location.ChatId}:{location.TopicId}",
@@ -169,6 +179,9 @@ public sealed partial class MainWindow
                 _ = RenderExplorerWorkspaceAsync(false, chat, FindTopic(location), state, _workspaceCts.Token);
                 if (chat.IsForum)
                     _ = ExpandForumAsync(chat); // After the page is open: a slow answer must not bring the user back here.
+                break;
+            case NavKind.Home:
+                RenderOverview(from, state);
                 break;
             default:
                 RenderSourceList(location, from, state);
@@ -375,31 +388,96 @@ public sealed partial class MainWindow
         _ => Tr("Личный чат")
     };
 
-    private IReadOnlyList<SourceEntry> EntriesOf(NavLocation location)
+    private IReadOnlyList<SourceEntry> EntriesOf(NavLocation section) => _sourceTree is null ? [] :
+        ChatLists.Pick(_sourceTree, section.List!, _telegramService?.SavedMessagesChatId ?? 0)
+            .Select(chat => new SourceEntry(new NavLocation(NavKind.Chat, section.List, chat.Id), chat.Title, KindOf(chat), GlyphOf(chat), chat))
+            .ToList();
+
+    private static void ShowSourceMenu(FrameworkElement target, Windows.Foundation.Point position, Action open)
     {
-        if (_sourceTree is null)
-            return [];
+        var entry = new MenuFlyoutItem { Text = Tr("Открыть") };
+        entry.Click += (_, _) => open();
+        new MenuFlyout { Items = { entry } }.ShowAt(target, position);
+    }
 
-        SourceEntry Entry(TelegramChat chat) => new(
-            new NavLocation(NavKind.Chat, location.FolderId, chat.Id, FromArchive: location.Kind == NavKind.Archive),
-            chat.Title, KindOf(chat), GlyphOf(chat), chat);
+    /// <summary>The sections, not the chats: those are on the left.</summary>
+    private void RenderOverview(NavLocation? from, PageState? state)
+    {
+        _filePage = null;
+        _onOfflineChanged = null;
+        _onTrackChanged = null;
+        _onZoom = null;
+        _onViewModeChanged = null;
+        _searchBox = null;
+        _workspaceHost.Children.Clear();
+        _workspaceHost.RowDefinitions.Clear();
+        ShowWorkspaceHost(true);
 
-        switch (location.Kind)
+        var list = new FileListView(ThemeBrush) { OpensOnClick = true, IsKeyboardSuspended = () => _quickLookOverlay is not null };
+        AutomationProperties.SetName(list, Tr("Обзор"));
+        var note = new TextBlock
         {
-            case NavKind.Folder:
-                return (FindFolder(location.FolderId)?.IncludedChatIds ?? [])
-                    .Select(FindChat).OfType<TelegramChat>().Select(Entry).ToList();
-            case NavKind.Archive:
-                return _sourceTree.ArchiveChats.Select(Entry).ToList();
+            Text = Tr("Папок пока нет. Создайте их в Telegram, и они появятся здесь."),
+            FontSize = 13,
+            Foreground = ThemeBrush("MutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(6, 8, 6, 24)
+        };
+        _workspaceHost.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _workspaceHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(note, 1);
+        _workspaceHost.Children.Add(list);
+        _workspaceHost.Children.Add(note);
+
+        void Fill()
+        {
+            if (_sourceTree is null)
+                return;
+            var savedId = _telegramService?.SavedMessagesChatId ?? 0;
+            var (lists, beforeFolders) = ChatLists.Overview(_sourceTree, savedId, _showsArchive);
+            var entries = lists.Select(id =>
+            {
+                var (glyph, name) = ChatListLabel(id);
+                return new SourceEntry(new NavLocation(NavKind.Section, id), name, Tr($"Чатов: {ChatLists.Pick(_sourceTree, id, savedId).Count}"), glyph);
+            }).ToList();
+            note.Visibility = beforeFolders == lists.Count ? Visibility.Visible : Visibility.Collapsed;
+            if (entries.SequenceEqual(list.Items.Cast<SourceEntry>()))
+                return; // Telegram tells of every new message; the page must not flicker.
+            list.SetItems(entries, beforeFolders == lists.Count
+                ? [new FileSection(0, Tr("Чаты"))]
+                : [new FileSection(0, Tr("Чаты")), new FileSection(beforeFolders, Tr("Папки Telegram"))]);
         }
 
-        // Saved messages, the archive and Telegram folders are in the sidebar.
-        return _sourceTree.MainChats
-            .Where(c => !c.IsSavedMessages && c.Id != _telegramService?.SavedMessagesChatId)
-            .OrderBy(c => c.Category)
-            .ThenBy(c => c.IsBot)
-            .Select(Entry)
-            .ToList();
+        void Open(int index)
+        {
+            var section = ((SourceEntry)list.Items[index]).Location;
+            if (section.List != ChatLists.Archive)
+            {
+                // The list on the left shows the same section, so the next chat is at hand.
+                _chatList = section.List;
+                SavePreferences();
+                RenderSourceTree();
+            }
+            Navigate(section);
+        }
+
+        list.OpenRequested += Open;
+        list.MenuRequested += (index, target, position) => ShowSourceMenu(target, position, () => Open(index));
+        list.SetAppearance(SourceAppearance(ExplorerViewMode.Tiles) with { HeaderHeight = 44 });
+        Fill();
+        if (state is not null)
+            list.RestoreView(state.Top, state.Selected);
+        _capturePage = () => new PageState(string.Empty, Top: list.TopItem, Selected: list.CurrentKey);
+        var origin = from?.Path;
+        for (var i = 0; origin is not null && i < list.Items.Count; i++)
+        {
+            if (origin.Contains(((SourceEntry)list.Items[i]).Location))
+                list.SelectOnLoad(i);
+        }
+
+        _fileList = list;
+        _onSourcesChanged = Fill;
+        _refreshWorkspace = () => _ = RefreshSourcesFromTelegramAsync();
     }
 
     private void RenderSourceList(NavLocation location, NavLocation? from, PageState? state)
@@ -469,22 +547,15 @@ public sealed partial class MainWindow
 
         list.SelectionChanged += UpdateInfo;
         list.OpenRequested += Open;
-        list.MenuRequested += (index, target, position) =>
-        {
-            var open = new MenuFlyoutItem { Text = Tr("Открыть") };
-            open.Click += (_, _) => Open(index);
-            var menu = new MenuFlyout();
-            menu.Items.Add(open);
-            menu.ShowAt(target, position);
-        };
+        list.MenuRequested += (index, target, position) => ShowSourceMenu(target, position, () => Open(index));
         filterBox.TextChanged += (_, _) => Fill();
         viewModeBox.SelectionChanged += (_, _) =>
         {
             if (TakeViewMode(viewModeBox))
-                list.SetAppearance(SourceAppearance());
+                list.SetAppearance(SourceAppearance(_viewMode));
         };
 
-        list.SetAppearance(SourceAppearance());
+        list.SetAppearance(SourceAppearance(_viewMode));
         filterBox.Text = state?.Query ?? string.Empty;
         Fill();
         if (state is not null)
@@ -500,7 +571,13 @@ public sealed partial class MainWindow
         _fileList = list;
         _searchBox = filterBox;
         _onViewModeChanged = mode => viewModeBox.SelectedIndex = (int)mode;
-        _onSourcesChanged = Fill;
+        _onSourcesChanged = () =>
+        {
+            if (Exists(location))
+                Fill();
+            else
+                Navigate(NavLocation.Home, replace: true); // The folder was deleted in Telegram.
+        };
         _refreshWorkspace = () => _ = RefreshSourcesFromTelegramAsync();
     }
 
@@ -542,7 +619,7 @@ public sealed partial class MainWindow
             };
             AutomationProperties.SetName(button, Tr($"Открыть чат «{chat.Title}»"));
             ToolTipService.SetToolTip(button, chat.Title);
-            button.Click += (_, _) => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id, FromArchive: isArchived));
+            button.Click += (_, _) => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id));
             return button;
         }
 
@@ -634,7 +711,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private FileListAppearance SourceAppearance()
+    private FileListAppearance SourceAppearance(ExplorerViewMode mode)
     {
         // Folders and chats take the same room, so names stay in one line.
         FrameworkElement Picture(SourceEntry entry, double size)
@@ -700,7 +777,7 @@ public sealed partial class MainWindow
             TextTrimming = TextTrimming.CharacterEllipsis
         };
 
-        return _viewMode switch
+        return mode switch
         {
             ExplorerViewMode.List => new(265, 34, 4, VerticalAlignment.Center, e => Row((SourceEntry)e, 24, twoLines: false)),
             ExplorerViewMode.Tiles => new(280, 60, 6, VerticalAlignment.Center, e => Row((SourceEntry)e, 44, twoLines: true)),

@@ -4,8 +4,8 @@ namespace TExplorer.Tests;
 
 public class NavigationHistoryTests
 {
-    private static readonly NavLocation Folder = new(NavKind.Folder, FolderId: 2);
-    private static readonly NavLocation ChatInFolder = new(NavKind.Chat, FolderId: 2, ChatId: 10);
+    private static readonly NavLocation Folder = new(NavKind.Section, "folder:2");
+    private static readonly NavLocation ChatInFolder = new(NavKind.Chat, "folder:2", ChatId: 10);
     private static readonly NavLocation Search = new(NavKind.GlobalSearch);
 
     private static NavigationHistory Visited(params NavLocation[] locations)
@@ -70,7 +70,7 @@ public class NavigationHistoryTests
     {
         var history = Visited(Folder, ChatInFolder);
 
-        Assert.Equal(NavLocation.Home, history.Back(l => l.Kind != NavKind.Folder));
+        Assert.Equal(NavLocation.Home, history.Back(l => l != Folder));
         Assert.Null(history.Forward(_ => false));
         Assert.Equal(NavLocation.Home, history.Current);
     }
@@ -105,11 +105,23 @@ public class NavigationHistoryTests
         var topic = ChatInFolder with { Kind = NavKind.Topic, TopicId = 3 };
 
         Assert.Equal(new[] { NavLocation.Home, Folder, ChatInFolder, topic }, topic.Path);
-        Assert.Equal(NavKind.Archive, new NavLocation(NavKind.Chat, ChatId: 10, FromArchive: true).Parent!.Kind);
-        Assert.Equal(NavLocation.Home, new NavLocation(NavKind.Chat, ChatId: 10).Parent);
-        Assert.Equal(NavLocation.Home, Search.Parent);
-        Assert.Equal(NavLocation.Home, new NavLocation(NavKind.Settings).Parent);
-        Assert.Null(NavLocation.Home.Parent);
+        Assert.Equal(new NavLocation(NavKind.Section, ChatLists.Archive), new NavLocation(NavKind.Chat, ChatLists.Archive, 10).Parent);
+        Assert.Equal(new NavLocation(NavKind.Section, ChatLists.All), new NavLocation(NavKind.Chat, ChatId: 10).Parent);
+    }
+
+    [Theory]
+    [InlineData((int)NavKind.Home)]
+    [InlineData((int)NavKind.Radio)]
+    [InlineData((int)NavKind.MyAudio)]
+    [InlineData((int)NavKind.GlobalSearch)]
+    [InlineData((int)NavKind.Settings)]
+    [InlineData((int)NavKind.Chat, true)]
+    public void PlacesOutsideTheSectionsStandAlone(int kind, bool isSaved = false)
+    {
+        var place = new NavLocation((NavKind)kind, ChatId: isSaved ? 1 : 0, IsSaved: isSaved);
+
+        Assert.Null(place.Parent);
+        Assert.Equal([place], place.Path);
     }
 
     [Fact]
@@ -149,7 +161,7 @@ public class NavigationHistoryTests
         history.Back(_ => true);
         Assert.Equal("дом", history.State!.Query);
         history.Forward(_ => true);
-        history.Push(new NavLocation(NavKind.Archive));
+        history.Push(new NavLocation(NavKind.Section, ChatLists.Archive));
         Assert.False(history.CanGoForward);
         Assert.Null(history.State);
         for (var i = 0; i < NavigationHistory.Limit + 5; i++)

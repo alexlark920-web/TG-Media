@@ -103,9 +103,11 @@ public sealed partial class MainWindow
         ChatLists.Channels => ("\uE789", Tr("Каналы")),
         ChatLists.Groups => ("\uE716", Tr("Группы и форумы")),
         ChatLists.Private => ("\uE77B", Tr("Личные чаты и боты")),
+        ChatLists.Archive => ("\uE7B8", Tr("Архив")),
         _ when FolderOf(id) is { } folder => (FolderIcons.Choose(folder.IconName, folder.Title, folder.IncludedChatIds.Select(ChatById).OfType<TelegramChat>()
             .Select(c => c.IsBot ? "Bots" : c.Category == ChatCategory.Channel ? "Channels" : c.Category == ChatCategory.PrivateOrBot ? "Private" : "Groups")), folder.Title),
-        _ => ("\uE8BD", Tr("Все чаты"))
+        ChatLists.All => ("\uE8BD", Tr("Все чаты")),
+        _ => ("\uE8B7", Tr("Папка")) // Deleted in Telegram meanwhile.
     };
 
     // ---- The archive can be taken off the list

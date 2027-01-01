@@ -321,7 +321,7 @@ public sealed partial class MainWindow : Window
             Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
         topNav.Children.Add(NavButton("my-audio", "\uE8D6", TelegramService.MyAudioTitle, () => Navigate(new NavLocation(NavKind.MyAudio))));
         topNav.Children.Add(NavButton("radio", "\uEC05", Tr("Радио"), () => Navigate(new NavLocation(NavKind.Radio))));
-        var archive = NavButton("archive", "\uE7B8", Tr("Архив"), () => Navigate(new NavLocation(NavKind.Archive)));
+        var archive = NavButton("archive", "\uE7B8", Tr("Архив"), () => Navigate(new NavLocation(NavKind.Section, ChatLists.Archive)));
         archive.ContextFlyout = BuildArchiveMenu();
         topNav.Children.Add(archive);
 
@@ -445,10 +445,9 @@ public sealed partial class MainWindow : Window
         // One list, so that no chat stands here twice. A search goes past the choice above it.
         var savedId = _telegramService?.SavedMessagesChatId ?? 0;
         var list = ChatLists.Choose(_sourceTree, _chatList, savedId);
-        var folderId = filter.Length == 0 ? _sourceTree.Folders.FirstOrDefault(f => ChatLists.OfFolder(f.Id) == list)?.Id ?? 0 : 0;
         var archived = _sourceTree.ArchiveChats.Select(c => c.Id).ToHashSet();
         foreach (var chat in filter.Length > 0 ? ChatLists.Find(_sourceTree, filter, savedId) : ChatLists.Pick(_sourceTree, list, savedId))
-            AddChatTreeNode(chat, new NavLocation(NavKind.Chat, folderId, chat.Id, FromArchive: filter.Length > 0 && archived.Contains(chat.Id)));
+            AddChatTreeNode(chat, new NavLocation(NavKind.Chat, filter.Length == 0 ? list : archived.Contains(chat.Id) ? ChatLists.Archive : ChatLists.All, chat.Id));
 
         if (_sourceTreeHost.Children.Count == 0)
         {
@@ -468,7 +467,7 @@ public sealed partial class MainWindow : Window
         if (_sourceTreeHost is null)
             return;
 
-        var title = location.FromArchive ? Tr($"{chat.Title} (архив)") : chat.Title;
+        var title = location.List == ChatLists.Archive ? Tr($"{chat.Title} (архив)") : chat.Title;
         if (!chat.IsForum)
         {
             _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), title, 0, () => Navigate(location), isKept: _offline.Sets.Any(s => s.ChatId == chat.Id)));
@@ -686,7 +685,7 @@ public sealed partial class MainWindow : Window
 
     // A chat opened from the archive has no row in the sidebar, so the archive itself stays marked.
     private bool IsActiveNav(string key) =>
-        string.Equals(_selectedNavKey, key, StringComparison.Ordinal) || key == "archive" && _history.Current.FromArchive;
+        string.Equals(_selectedNavKey, key, StringComparison.Ordinal) || key == "archive" && _history.Current.List == ChatLists.Archive;
 
     private void SetSelectedNav(string key)
     {

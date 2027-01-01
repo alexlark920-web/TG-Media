@@ -288,6 +288,12 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
 - A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
 
+### "Обзор" shows sections, every path names its section (01.01.2027, variant B of the spec by Duet, chosen by the user)
+- "Обзор" has tiles for all chats, the kinds of chats, the archive and the Telegram folders, no chats. A tile opens the page of the section (`RenderSourceList`, as before with a filter and four views) and puts the same choice above the list on the left, except for the archive.
+- `NavKind.Section` with `List` (`ChatLists.All`, `Channels`, `Groups`, `Private`, `folder:N`, `Archive`) took the place of `Folder` and `Archive`. Path: "Обзор > Каналы > chat > topic". Links that name only a chat get their section in `Placed`. Saved Messages, radio, my music, search and settings stand alone: one word, "Вверх" is off.
+- A folder deleted in Telegram while its page is open leads to "Обзор"; Back skips it. Taken from the advice in the spec: three levels also for "Все чаты", "Обзор" stays the first page after the login, no tile for Saved Messages.
+- Verified: 475 tests, demo at 1440, 1400 and 900 px: every path above, up with the tile selected, back. Not verified: deleting a folder while it is open, an account without folders, no connection at start.
+
 ### Chat header, status line, player bar, one "downloaded" mark (01.01.2027, by the spec of Duet)
 - Right of the mode tabs: "Слушать", shuffle and "…" in a playlist, only "…" in the other modes and nothing where the user may not post. "…" holds "Добавить треки…" and "Отправить файлы в этот чат…"; the round send button of the toolbar is gone (Ctrl+V and dropping stay). When the row gets narrow, `FitModeRow` measures and gives up one thing after another: the word, shuffling (then in "…"), the names of the modes not chosen.
 - "Скачать" stands at the left of the status line and says what it takes: the whole chat, the whole topic, all photos and videos, all music. Short below 760 px, only an icon while files are chosen.
@@ -307,14 +313,14 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 ### Queue: interface review by Duet (01.01.2027, not started)
 Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (channel `tg-media`) for the plan; no code yet. Checked against the code on the same day. Duet takes research, specs, texts and review; the code, the build and the checks stay here, and its results are verified before use.
 1. Photos in the playlist: only the demo did that; fixed there.
-2. "Обзор" repeats the list of chats on the left, and every path starts with it. Needs a decision on what "Обзор" is for (spec first). `RenderSourceList`, `NavigationHistory.cs` (`Home` is the parent of everything), `WorkspaceNavigation.cs`.
+2. "Обзор": done, see above.
 3. Player bar and the "downloaded" mark: done, see above.
 4. Big player (`MediaPlayerOverlay.cs`): done, see above.
 5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
 6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work).
 7. Playlist header: done, see above.
 
-Order: item 6 with the small changes of the file list; item 2 by variant B of the spec (chosen by the user); item 5 after a decision of the user.
+Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
@@ -330,8 +336,7 @@ Order: item 6 with the small changes of the file list; item 2 by variant B of th
 ### One list of chats on the left (01.01.2027)
 - The user chose one list: each chat stands once, in the order of Telegram. A button above it picks all chats, one kind (channels, groups and forums, private chats and bots) or a Telegram folder; the choice is kept as `chatList` in `view.preferences`. The folding sections are gone, and `foldedSections` with them.
 - A search ignores the choice and looks through all chats and the archive ("(архив)" after the name). Saved messages have only their own button.
-- `ChatLists.cs` decides (tests in `ChatListTests.cs`), `SidebarChats.cs` draws. The page of a folder is still reachable through the path above a chat.
-- The page "Обзор" still lists all chats; not changed.
+- `ChatLists.cs` decides (tests in `ChatListTests.cs`), `SidebarChats.cs` draws.
 
 ## 1. Verified Codebase Snapshot
 

@@ -24,6 +24,18 @@ public class ChatListTests
     public void KindsWithoutChatsAreNotOffered() =>
         Assert.Equal(["all", "channels", "private", "folder:7"], ChatLists.Available(Tree, 1));
 
+    [Fact]
+    public void TheOverviewHasTheSameListsAndTheArchive()
+    {
+        var (lists, beforeFolders) = ChatLists.Overview(Tree, 1, showsArchive: true);
+        Assert.Equal(["all", "channels", "private", "archive", "folder:7"], lists);
+        Assert.Equal(4, beforeFolders);
+        Assert.Equal([5], Ids(ChatLists.Archive));
+
+        Assert.Equal(ChatLists.Available(Tree, 1), ChatLists.Overview(Tree, 1, showsArchive: false).Lists);
+        Assert.Equal(ChatLists.Available(Tree with { ArchiveChats = [] }, 1), ChatLists.Overview(Tree with { ArchiveChats = [] }, 1, showsArchive: true).Lists);
+    }
+
     [Theory]
     [InlineData("folder:7", "folder:7")]
     [InlineData("folder:8", "all")]
