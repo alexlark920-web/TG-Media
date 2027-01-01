@@ -347,6 +347,11 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - In lists and in the player bar the icon has the background of a usual round button; on the large player, among other plain buttons, it has none.
 - Verified: 523 tests; demo: add, take away, 700 and 1280 px, dark and light, playlist and grid. Not verified: the real account, Narrator.
 
+### Previews of files in the feed (01.01.2027)
+- A document or a track that has a preview or a cover in Telegram shows it in the post, 56 px (`BuildFile` in `WorkspaceFeed.cs`). On a cover the play or pause sign stands in a circle. Without a preview, or when the file cannot be opened, the tile is as before.
+- The demo gives every second document a preview.
+- Verified: 523 tests; demo, dark and light: a document, a track with and without a cover, playing. Not verified: the real account, transparent previews.
+
 ### Where sponsored messages stand (01.01.2027, rules checked at core.telegram.org/api/sponsored-messages)
 - Bots: the bar is above the chat in every mode, with a blue mark before the title. Channels: as before, next to the newest post in the feed, under the list elsewhere. Moving it to the bottom of the feed is not an option: that would nearly hide it.
 - Videos: the ads belong to the open viewer. The next video of the same channel asks for nothing new and keeps the timers and the view. They are asked for only when `can_get_video_advertisements` is true.

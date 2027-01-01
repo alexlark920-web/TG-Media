@@ -475,7 +475,7 @@ internal sealed class DemoTdClient : ITdClient
             },
             _ => new()
             {
-                ["document"] = new JsonObject { ["document"] = file, ["file_name"] = name, ["mime_type"] = "application/octet-stream" }
+                ["document"] = new JsonObject { ["document"] = file, ["file_name"] = name, ["mime_type"] = "application/octet-stream", ["thumbnail"] = id % 2 == 0 ? new JsonObject { ["file"] = File(50_000 + fileId) } : null }
             }
         };
         content["@type"] = TypeOf(id);

@@ -301,15 +301,40 @@ public sealed partial class MainWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var icon = Icon(!item.IsPlayable ? "\uE783" : isAudio ? "\uE768" : GetMediaGlyph(item.Kind), 17, window.ThemeBrush(item.IsPlayable ? "AccentBrush" : "WarningTextBrush"));
+            var hasPreview = item.IsPlayable && (item.ThumbnailFileId > 0 || !string.IsNullOrWhiteSpace(item.MiniThumbnailBase64));
             var tile = new Border
             {
-                Width = 40,
-                Height = 40,
+                Width = hasPreview ? 56 : 40,
+                Height = hasPreview ? 56 : 40,
                 CornerRadius = new CornerRadius(8),
                 Background = window.ThemeBrush("AccentStrongBgBrush"),
                 BackgroundTransition = Motion.Hover(),
                 Child = icon
             };
+            var sign = tile; // What shows that the track plays.
+            if (hasPreview)
+            {
+                var image = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                image.Source = window._miniThumbCache.GetValueOrDefault((item.ChatId, item.MessageId, item.FileId));
+                var visible = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                image.Unloaded += (_, _) => visible.Cancel();
+                _ = window.LoadThumbnailIntoImageAsync(item, image, visible.Token);
+                var preview = new Grid();
+                tile.Child = preview;
+                if (isAudio)
+                {
+                    preview.Children.Add(image);
+                    icon.FontSize = 12;
+                    sign = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), BackgroundTransition = Motion.Hover(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = icon };
+                    preview.Children.Add(sign);
+                }
+                else
+                {
+                    preview.Children.Add(icon); // Until the picture arrives.
+                    preview.Children.Add(image);
+                    image.ImageOpened += (_, _) => icon.Visibility = Visibility.Collapsed; // It would show through a transparent picture.
+                }
+            }
             row.Children.Add(tile);
             var (title, performer) = item.Kind == "Аудио" ? ChatModes.ShownTrack(item.Name, item.PerformerOrTitle) : item.Kind == "Голосовое" ? (Tr("Голосовое сообщение"), "") : (item.Name, "");
             var details = !item.IsPlayable ? item.Problem : string.Join(" · ", new[]
@@ -334,9 +359,9 @@ public sealed partial class MainWindow
                 {
                     var isCurrent = window.IsCurrentTrack(item);
                     row.Background = window.ThemeBrush(isCurrent ? "AccentSubtleBrush" : "HoverOffBrush");
-                    tile.Background = window.ThemeBrush(isCurrent ? "AccentBrush" : "AccentStrongBgBrush");
+                    sign.Background = isCurrent ? window.ThemeBrush("AccentBrush") : hasPreview ? new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(150, 0, 0, 0)) : window.ThemeBrush("AccentStrongBgBrush");
                     Motion.Swap(icon, isCurrent && window.IsPlaying ? "\uE769" : "\uE768");
-                    icon.Foreground = window.ThemeBrush(isCurrent ? "CardBrush" : "AccentBrush");
+                    icon.Foreground = isCurrent ? window.ThemeBrush("CardBrush") : hasPreview ? new SolidColorBrush(Microsoft.UI.Colors.White) : window.ThemeBrush("AccentBrush");
                     name.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
                     if (isCurrent)
                         name.Foreground = window.ThemeBrush("AccentBrush");
