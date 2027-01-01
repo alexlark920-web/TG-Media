@@ -354,7 +354,7 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 ### Nothing is lost in a narrow window (01.01.2027, by Duet's spec 08)
 - The size and the date stand under the name when their columns are hidden, the length after the performer. A tip shows the full name in the table and the playlist. `NarrowColumns.Filters`: the view box keeps only its icon, then the other two shrink and end in "…".
 - Verified: 523 tests; demo at 1280, 900 and 700 px and back, table, grid, playlist, search, Russian and Ukrainian. Not verified: the tips by hand.
-- Below about 700 px the header of the playlist overlaps and the player bar is cut off: a smallest width of 700 px was proposed to the user. Duet's other open points: the gaps of hidden columns (30 to 36 px), the grid with one column at 700 px.
+- Below about 700 px the header of the playlist overlaps and the player bar is cut off: so the window does not get narrower than 700 px (`LimitWindowWidth`, the user agreed on 01.01.2027; checked in the demo, another scale of the screen was not). Duet's other open points: the gaps of hidden columns (30 to 36 px), the grid with one column at 700 px.
 
 ### The lines under the track in the big player (01.01.2027)
 - "Performer · Album", below it smaller the chat and the day. The length is only by the slider. The album is read from the complete file (`Covers.AlbumInFileAsync`), Telegram does not tell it: for a track that is still loading it appears later. An album named like the song is left out. In a low window the chat and day go first.

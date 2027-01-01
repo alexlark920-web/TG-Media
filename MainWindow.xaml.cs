@@ -143,6 +143,11 @@ public sealed partial class MainWindow : Window
         Root.ActualThemeChanged += (_, _) => RefreshThemeColors();
         _uiSettings.ColorValuesChanged += OnSystemColorsChanged;
         Root.Background = ThemeBrush("WindowBrush");
+        Root.Loaded += (_, _) =>
+        {
+            LimitWindowWidth();
+            Root.XamlRoot.Changed += (_, _) => LimitWindowWidth(); // Another screen may have another scale.
+        };
 
         Root.KeyDown += OnRootKeyDown;
         AppWindow.Closing += OnAppWindowClosing;
@@ -234,6 +239,14 @@ public sealed partial class MainWindow : Window
         _qrStatusText = null;
         _lastQrLink = null;
         Interlocked.Increment(ref _qrRenderVersion);
+    }
+
+    private void LimitWindowWidth()
+    {
+        const int narrowest = 700; // Below it the player bar is cut off and the buttons of a playlist cover the tabs.
+        var width = (int)Math.Ceiling(narrowest * Root.XamlRoot.RasterizationScale); // The window counts in pixels of the screen.
+        if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.PreferredMinimumWidth != width)
+            presenter.PreferredMinimumWidth = width;
     }
 
     private void SetWindowSize(int width, int height)
