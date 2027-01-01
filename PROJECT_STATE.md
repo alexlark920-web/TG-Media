@@ -338,6 +338,11 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
+### Tidy names of tracks without tags (01.01.2027)
+- `ChatModes.ShownTrack` is what the user sees in the playlist, players, queue, feed, radio page and Windows: "Some_Band_-_Some_Song.mp3" is "Some Song" by "Some Band". The performer is a guess there, so the radio's memory, covers, duplicates and "my audio" still go by `TrackText`. "Files" keeps the real name.
+- Verified: 513 tests, demo: playlist, player bar, files. Not verified: the user's own tracks; the big player, mini player, queue, feed and radio page by eye (they call the same function).
+- From Duet's review, the user chose to begin with the names. Left: the line under the track in the big player (date and length look technical), settings in groups with the removal of data apart, the screen before signing in ("Вы не вошли в Telegram").
+
 ### Favourite artists from a Spotify archive (01.01.2027, begun)
 - `SpotifyImport.Read` takes the zip of "Download your data", reads it on this PC and returns artists, the most listened to first. Written by a helper session, 6 tests. Nothing in the program calls it yet.
 - The format was written from memory: compare with the user's real archive when it comes (asked for, up to 5 days). The archive is private, never put it into the repository.

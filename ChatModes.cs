@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace TExplorer;
 
@@ -15,7 +16,7 @@ internal enum ChatMode
 /// <summary>A titled part of a list. It lasts until the next one starts.</summary>
 internal sealed record FileSection(int Start, string Title);
 
-internal static class ChatModes
+internal static partial class ChatModes
 {
 
     /// <param name="saved">May be old or damaged: unknown modes are dropped, missing ones are added at the end.</param>
@@ -69,6 +70,33 @@ internal static class ChatModes
         var dash = performerAndTitle.IndexOf(" — ", StringComparison.Ordinal);
         return dash < 0 ? (performerAndTitle, string.Empty) : (performerAndTitle[(dash + 3)..], performerAndTitle[..dash]);
     }
+
+    /// <summary>
+    /// The track as a person would write it: "Some_Band_-_Some_Song.mp3" without tags is "Some Song" by "Some Band".
+    /// Only for the eye. The performer is a guess here, so the radio, covers and "my audio" go by <see cref="TrackText"/>.
+    /// </summary>
+    public static (string Title, string Performer) ShownTrack(string fileName, string performerAndTitle)
+    {
+        var (title, performer) = TrackText(fileName, performerAndTitle);
+        var isFileName = string.IsNullOrWhiteSpace(performerAndTitle) || IsWrittenForFiles(title);
+        (title, performer) = (Readable(title), Readable(performer));
+        if (!isFileName || performer.Length > 0)
+            return (title, performer);
+        var name = TrackNumber().Replace(title, "");
+        var dash = name.IndexOf(" - ", StringComparison.Ordinal);
+        return dash > 0 && name[..dash].Any(char.IsLetter) && name[(dash + 3)..].Trim() is { Length: > 0 } song
+            ? (song, name[..dash].Trim())
+            : (title, performer);
+    }
+
+    private static bool IsWrittenForFiles(string text) => text.Contains('_') && !text.Any(char.IsWhiteSpace);
+
+    private static string Readable(string text) => IsWrittenForFiles(text) && Underscores().Replace(text, " ").Trim() is { Length: > 0 } words ? words : text;
+
+    [GeneratedRegex("_+")] private static partial Regex Underscores();
+
+    // "03. " and "03 - ", but not "30 Seconds to Mars".
+    [GeneratedRegex(@"^\d{1,3}(\.\s*|\s+-\s+)(?=\D)")] private static partial Regex TrackNumber();
 
     public static string Clock(TimeSpan time) => time.TotalHours >= 1
         ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}"

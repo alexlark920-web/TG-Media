@@ -196,7 +196,7 @@ public sealed partial class MainWindow
                 stage!.Children.Add(_bar.Root);
         }
 
-        var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+        var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
         _bar.Title.Text = title;
         _bar.Performer.Text = performer.Length > 0 ? performer : item.ChatTitle;
         ToolTipService.SetToolTip(_bar.Title, $"{title}\n{item.ChatTitle}");

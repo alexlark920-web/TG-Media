@@ -375,7 +375,7 @@ public sealed partial class MainWindow
             if (!IsRadioOn || _queue.Current is not { } item)
                 return;
 
-            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+            var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
             var head = new Grid { ColumnSpacing = 16 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -436,7 +436,7 @@ public sealed partial class MainWindow
             now.Children.Add(new TextBlock { Text = Tr("Дальше"), FontSize = 13, FontWeight = FontWeights.SemiBold });
             foreach (var coming in next)
             {
-                var (name, who) = ChatModes.TrackText(coming.Name, coming.PerformerOrTitle);
+                var (name, who) = ChatModes.ShownTrack(coming.Name, coming.PerformerOrTitle);
                 now.Children.Add(new TextBlock { Text = who.Length > 0 ? $"{who} — {name}" : name, FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             }
         }

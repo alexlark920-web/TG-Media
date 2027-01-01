@@ -38,7 +38,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private string TrayTip() => _queue.Current is { } item && ChatModes.TrackText(item.Name, item.PerformerOrTitle) is var (title, performer)
+    private string TrayTip() => _queue.Current is { } item && ChatModes.ShownTrack(item.Name, item.PerformerOrTitle) is var (title, performer)
         ? performer.Length > 0 ? $"{title}\n{performer}" : title
         : "TG-Media";
 

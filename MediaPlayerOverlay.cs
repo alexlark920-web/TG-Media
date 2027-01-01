@@ -456,7 +456,7 @@ public sealed partial class MainWindow
             audioStage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             audioStage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+            var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
             var coverHost = new Grid();
             var centerInfo = new StackPanel
             {
@@ -684,9 +684,8 @@ public sealed partial class MainWindow
 
                         var txt = new TextBlock
                         {
-                            Text = IsAudioItem(plItem) && !string.IsNullOrWhiteSpace(plItem.PerformerOrTitle)
-                                ? plItem.PerformerOrTitle
-                                : plItem.Name,
+                            Text = !IsAudioItem(plItem) ? plItem.Name
+                                : ChatModes.ShownTrack(plItem.Name, plItem.PerformerOrTitle) is var (song, by) && by.Length > 0 ? $"{by} — {song}" : song,
                             FontSize = 12,
                             FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
                             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1013,7 +1012,7 @@ public sealed partial class MainWindow
 
     private static MediaPlaybackItem DescribedForWindows(MediaSource source, TelegramMediaItem item)
     {
-        var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+        var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
         var described = new MediaPlaybackItem(source);
         var properties = described.GetDisplayProperties();
         properties.Type = Windows.Media.MediaPlaybackType.Music;

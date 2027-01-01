@@ -408,7 +408,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         0 => id == UnavailableFileId ? "Недоступный файл.zip" : $"Договор № {id} с очень длинным названием приложения и подписями сторон.pdf",
         1 or 3 => id < 50_000 && TypeOf(id) == "messageVideo" ? $"video_{id}.mp4" : $"photo_{id}.jpg",
-        2 => $"Запись {id}.wav",
+        2 => id % 20 == 12 ? $"Kuzma_Skryabin_-_Stari_fotografii_{id}_(live).wav" : $"Запись {id}.wav", // Without tags, see ["title"] below.
         _ => id % 20 == 4 ? $"Смета {id - 10} (1).xlsx" : $"Смета {id}.xlsx"
     };
 

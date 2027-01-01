@@ -163,7 +163,7 @@ public sealed partial class MainWindow
             if (drawn != item.Key)
             {
                 drawn = item.Key;
-                var (name, who) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+                var (name, who) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
                 (title.Text, performer.Text) = (name, who.Length > 0 ? who : item.ChatTitle);
                 ToolTipService.SetToolTip(text, $"{title.Text}\n{performer.Text}");
                 cover.Child = BuildTrackCover(item, 22);

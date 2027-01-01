@@ -49,7 +49,7 @@ public sealed partial class MainWindow
         SavePlayback();
         UpdatePlayerButtons();
         _onTrackChanged?.Invoke();
-        var name = ChatModes.TrackText(tracks[0].Name, tracks[0].PerformerOrTitle).Title;
+        var name = ChatModes.ShownTrack(tracks[0].Name, tracks[0].PerformerOrTitle).Title;
         _status.Text = tracks.Count > 1 ? Tr($"Добавлено в очередь: {tracks.Count}.") : isNext ? Tr($"Дальше сыграет «{name}».") : Tr($"«{name}» теперь в очереди.");
     }
 
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
 
         UIElement Row(TelegramMediaItem item, Action? play, Action? remove)
         {
-            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+            var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
             var content = new Grid { ColumnSpacing = 10 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

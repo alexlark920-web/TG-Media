@@ -187,6 +187,21 @@ public sealed class ChatModeTests
     public void TrackTextFallsBackToTheFileName(string tag, string title, string performer) =>
         Assert.Equal((title, performer), ChatModes.TrackText("03 Intro.mp3", tag));
 
+    [Theory]
+    [InlineData("Kuzma_Skryabin_-_Some_Song_(Skryabin_cover).mp3", "", "Some Song (Skryabin cover)", "Kuzma Skryabin")]
+    [InlineData("Band - Song.mp3", "", "Song", "Band")]
+    [InlineData("03. Band - Song - live.mp3", "", "Song - live", "Band")]
+    [InlineData("03 - Intro.mp3", "", "03 - Intro", "")] // A number is nobody's name.
+    [InlineData("30 Seconds to Mars - Hurricane.mp3", "", "Hurricane", "30 Seconds to Mars")]
+    [InlineData("03 Intro.mp3", "", "03 Intro", "")]
+    [InlineData("___.mp3", "", "___", "")]
+    [InlineData("a.mp3", "Band_-_Some_Song", "Some Song", "Band")] // The file name stands in the tag.
+    [InlineData("a.mp3", "Some_Band — Some_Song", "Some Song", "Some Band")]
+    [InlineData("a.mp3", "Song - Acoustic", "Song - Acoustic", "")] // Written by a person: left as it is.
+    [InlineData("a.mp3", "Band — My _song_", "My _song_", "Band")]
+    public void ATrackWithoutTagsIsShownByItsFileName(string file, string tag, string title, string performer) =>
+        Assert.Equal((title, performer), ChatModes.ShownTrack(file, tag));
+
     [Fact]
     public void Times()
     {

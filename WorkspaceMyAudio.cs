@@ -243,7 +243,7 @@ public sealed partial class MainWindow
         UIElement Row(int index)
         {
             var item = tracks[index];
-            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+            var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
             var content = new Grid { ColumnSpacing = 12 };
             foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
                 content.ColumnDefinitions.Add(new ColumnDefinition { Width = width });

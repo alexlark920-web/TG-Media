@@ -1516,7 +1516,7 @@ public sealed partial class MainWindow : Window
         UIElement BuildTrackRow(TelegramMediaItem item)
         {
             var isCurrent = IsCurrentTrack(item);
-            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+            var (title, performer) = ChatModes.ShownTrack(item.Name, item.PerformerOrTitle);
 
             var row = new Grid { ColumnSpacing = 12 };
             foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(90), new GridLength(90), new GridLength(60), new GridLength(32) })

@@ -311,7 +311,7 @@ public sealed partial class MainWindow
                 Child = icon
             };
             row.Children.Add(tile);
-            var (title, performer) = item.Kind == "Аудио" ? ChatModes.TrackText(item.Name, item.PerformerOrTitle) : item.Kind == "Голосовое" ? (Tr("Голосовое сообщение"), "") : (item.Name, "");
+            var (title, performer) = item.Kind == "Аудио" ? ChatModes.ShownTrack(item.Name, item.PerformerOrTitle) : item.Kind == "Голосовое" ? (Tr("Голосовое сообщение"), "") : (item.Name, "");
             var details = !item.IsPlayable ? item.Problem : string.Join(" · ", new[]
             {
                 performer,
