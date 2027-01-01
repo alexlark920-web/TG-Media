@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace TExplorer;
@@ -14,7 +15,7 @@ public sealed partial class MainWindow
     private readonly MyAudio _myAudio = new();
     private List<TelegramMediaItem>? _myTracks; // Null until they are loaded.
     private Task? _myAudioLoading;
-    private readonly List<WeakReference<Button>> _myAudioButtons = []; // The rows of a list come and go while it scrolls.
+    private readonly List<WeakReference<ButtonBase>> _myAudioButtons = []; // The rows of a list come and go while it scrolls.
     private readonly HashSet<int> _myAudioBusy = [];
 
     private static string SongOf(TelegramMediaItem item)
@@ -61,32 +62,66 @@ public sealed partial class MainWindow
 
     // ---- The "+"
 
-    private Button BuildMyAudioButton(TelegramMediaItem? item, double size = 32)
+    /// <param name="isPlain">Among other buttons without a background. Elsewhere it would look like a mark, not a button.</param>
+    private Button BuildMyAudioButton(TelegramMediaItem? item, double size = 32, bool isPlain = false)
     {
-        var button = Quiet(new Button
+        var button = new Button
         {
             Width = size,
             Height = size,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(size / 2),
-            BorderThickness = new Thickness(0),
             Content = Icon("\uE710", 13),
             OpacityTransition = Motion.HoverOpacity(),
             AllowFocusOnInteraction = false
-        });
+        };
+        if (isPlain)
+        {
+            Quiet(button);
+            button.BorderThickness = new Thickness(0);
+        }
+        FollowMyAudio(button, item);
+        return button;
+    }
+
+    /// <summary>The same with words, for a row of chips.</summary>
+    private ToggleButton BuildMyAudioChip(TelegramMediaItem item)
+    {
+        var chip = BuildToggleChip("\uE710", Tr("В профиль"));
+        chip.OpacityTransition = Motion.HoverOpacity();
+        FollowMyAudio(chip, item);
+        return chip;
+    }
+
+    private ToggleButton BuildToggleChip(string glyph, string label)
+    {
+        var chip = new ToggleButton { Content = IconLabel(glyph, label), Height = 36, Padding = new Thickness(16, 0, 18, 0), CornerRadius = new CornerRadius(18) };
+        AutomationProperties.SetName(chip, label);
+        foreach (var suffix in new[] { "", "PointerOver", "Pressed" })
+        {
+            chip.Resources[$"ToggleButtonBackgroundChecked{suffix}"] = ThemeBrush(suffix == "" ? "AccentSubtleBrush" : "AccentStrongBgBrush");
+            chip.Resources[$"ToggleButtonForegroundChecked{suffix}"] = ThemeBrush("AccentBrush");
+            chip.Resources[$"ToggleButtonBorderBrushChecked{suffix}"] = ThemeBrush("AccentBrush");
+        }
+        return chip;
+    }
+
+    private void FollowMyAudio(ButtonBase button, TelegramMediaItem? item)
+    {
         button.Click += (_, _) =>
         {
-            if (button.Tag is TelegramMediaItem track)
-                _ = ToggleMyAudioAsync(track);
+            if (button.Tag is not TelegramMediaItem track)
+                return;
+            ShowMyAudioState(button, track); // A chip has switched itself already; only the answer of Telegram may do it.
+            _ = ToggleMyAudioAsync(track);
         };
         _myAudioButtons.RemoveAll(b => !b.TryGetTarget(out _));
         _myAudioButtons.Add(new(button));
         ShowMyAudioState(button, item);
         _ = LoadMyAudioAsync();
-        return button;
     }
 
-    private void ShowMyAudioState(Button button, TelegramMediaItem? item)
+    private void ShowMyAudioState(ButtonBase button, TelegramMediaItem? item)
     {
         var shownBefore = button.Tag;
         button.Tag = item;
@@ -94,12 +129,18 @@ public sealed partial class MainWindow
         if (item is null)
             return;
         var isMine = _myAudio.Find(item.FileId, SongOf(item)) != 0;
-        var icon = (FontIcon)button.Content;
+        var words = button.Content as StackPanel;
+        var icon = (FontIcon)(words?.Children[0] ?? button.Content);
         if (ReferenceEquals(button.Tag, shownBefore))
             Motion.Swap(icon, isMine ? "\uE73E" : "\uE710");
         else
             icon.Glyph = isMine ? "\uE73E" : "\uE710"; // Another track, not an answer to a click.
-        icon.Foreground = ThemeBrush(isMine ? "AccentBrush" : "MutedBrush");
+        if (words is null)
+            icon.Foreground = ThemeBrush(isMine ? "AccentBrush" : "MutedBrush");
+        else
+            ((TextBlock)words.Children[1]).Text = isMine ? Tr("В профиле") : Tr("В профиль");
+        if (button is ToggleButton chip)
+            chip.IsChecked = isMine;
         button.Opacity = _myAudioBusy.Contains(item.FileId) ? 0.4 : 1; // Not disabled: the keyboard focus would run away.
         var name = isMine ? Tr("Убрать из моих аудиозаписей") : Tr("Добавить в мои аудиозаписи");
         AutomationProperties.SetName(button, name);

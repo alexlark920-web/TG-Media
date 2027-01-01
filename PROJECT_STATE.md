@@ -342,6 +342,11 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - Rows show a 22 px photo of the chat, or one letter on a colour (`BuildRowAvatar`). Topics keep their icon. A photo is loaded when its row comes near the screen and is kept, because the list is built anew on every move.
 - Verified: 523 tests; demo, dark and light; with 120 more chats 9 photos were loaded at the start, 26 after scrolling, none again after a move. Not verified: the real account.
 
+### Adding the radio track to the profile (01.01.2027)
+- On the radio card it is a chip with words, «В профиль» / «В профиле», between «Не нравится» and «Отправить в чат…» (`BuildMyAudioChip`, updated by `UpdateMyAudioButtons`). The chips wrap in a narrow window (`FlowPanel`).
+- In lists and in the player bar the icon has the background of a usual round button; on the large player, among other plain buttons, it has none.
+- Verified: 523 tests; demo: add, take away, 700 and 1280 px, dark and light, playlist and grid. Not verified: the real account, Narrator.
+
 ### Where sponsored messages stand (01.01.2027, rules checked at core.telegram.org/api/sponsored-messages)
 - Bots: the bar is above the chat in every mode, with a blue mark before the title. Channels: as before, next to the newest post in the feed, under the list elsewhere. Moving it to the bottom of the feed is not an option: that would nearly hide it.
 - Videos: the ads belong to the open viewer. The next video of the same channel asks for nothing new and keeps the timers and the view. They are asked for only when `can_get_video_advertisements` is true.

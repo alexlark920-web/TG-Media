@@ -379,7 +379,6 @@ public sealed partial class MainWindow
             var head = new Grid { ColumnSpacing = 16 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(new Border { Width = 84, Height = 84, CornerRadius = new CornerRadius(12), Background = ThemeBrush("AccentStrongBgBrush"), Child = BuildTrackCover(item, 30) });
             var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -388,25 +387,16 @@ public sealed partial class MainWindow
             text.Children.Add(Note(Tr($"Из канала «{item.ChatTitle}»")));
             Grid.SetColumn(text, 1);
             head.Children.Add(text);
-            var mine = BuildMyAudioButton(item, 36);
-            Grid.SetColumn(mine, 2);
-            head.Children.Add(mine);
             now.Children.Add(head);
 
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var actions = new FlowPanel();
             void SetLiked(bool isLiked)
             {
                 if (isLiked ? _radioLikes.Add(item.Key) : _radioLikes.Remove(item.Key))
                     LearnAbout(item, RadioReaction.Liked, true, isLiked ? 3 : -3);
             }
-            var like = new ToggleButton { Content = IconLabel("\uE8E1", Tr("Нравится")), IsChecked = _radioLikes.Contains(item.Key), Height = 36, Padding = new Thickness(16, 0, 18, 0), CornerRadius = new CornerRadius(18) };
-            AutomationProperties.SetName(like, Tr("Нравится"));
-            foreach (var suffix in new[] { "", "PointerOver", "Pressed" })
-            {
-                like.Resources[$"ToggleButtonBackgroundChecked{suffix}"] = ThemeBrush(suffix == "" ? "AccentSubtleBrush" : "AccentStrongBgBrush");
-                like.Resources[$"ToggleButtonForegroundChecked{suffix}"] = ThemeBrush("AccentBrush");
-                like.Resources[$"ToggleButtonBorderBrushChecked{suffix}"] = ThemeBrush("AccentBrush");
-            }
+            var like = BuildToggleChip("\uE8E1", Tr("Нравится"));
+            like.IsChecked = _radioLikes.Contains(item.Key);
             void ExplainLike() => ToolTipService.SetToolTip(like, like.IsChecked == true ? Tr("Нажмите ещё раз, чтобы снять отметку") : null);
             ExplainLike();
             like.Click += (_, _) =>
@@ -425,6 +415,7 @@ public sealed partial class MainWindow
                 LearnAbout(item, RadioReaction.Skipped, true, 3);
                 SkipTrack(1);
             }));
+            actions.Children.Add(BuildMyAudioChip(item));
             actions.Children.Add(Pill("\uE8DE", Tr("Отправить в чат…"), () => ForwardPlaying(item)));
             if (FindChat(item.ChatId) is { } chat)
                 actions.Children.Add(Pill("\uE8A7", Tr("Открыть канал"), () => Navigate(new NavLocation(NavKind.Chat, ChatId: chat.Id))));

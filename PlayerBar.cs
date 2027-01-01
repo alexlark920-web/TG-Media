@@ -442,7 +442,7 @@ public sealed partial class MainWindow
         volume.Flyout = volumeFlyout;
 
         var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var stageMine = BuildMyAudioButton(null, 34);
+        var stageMine = BuildMyAudioButton(null, 34, isPlain: true);
         var stageMineHost = new Border { Child = stageMine }; // The button itself hides when it has no track.
         more.Children.Add(stageMineHost);
         more.Children.Add(rate);
