@@ -72,6 +72,7 @@ public sealed class OnlineCoverTests : IDisposable
         Assert.Null(await covers.FindAsync("Radiohead", "Karma Police", default));
         Assert.Null(await covers.FindAsync("Radiohead", "Karma Police", default));
         Assert.Single(site.Asked);
+        Assert.Matches(@"^TG-Media/\d+\.\d+\.\d+ \( https://github\.com/\S+ \)$", site.Name);
     }
 
     [Theory]
@@ -111,11 +112,13 @@ public sealed class OnlineCoverTests : IDisposable
         public string WithPicture { get; init; } = "";
         public string Type { get; init; } = "image/jpeg";
         public List<string> Asked { get; set; } = [];
+        public string Name { get; private set; } = "";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var address = request.RequestUri!;
             Asked.Add(address.AbsoluteUri);
+            Name = request.Headers.UserAgent.ToString();
             if (address.Host == "a.test")
                 return Task.FromResult(Busy-- > 0 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : new HttpResponseMessage { Content = new StringContent(answer, Encoding.UTF8, "application/json") });
             if (WithPicture.Length == 0 || !address.AbsolutePath.Contains(WithPicture))

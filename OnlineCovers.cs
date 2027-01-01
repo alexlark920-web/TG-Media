@@ -33,7 +33,7 @@ internal sealed class OnlineCovers
     {
         (_folder, _search, _pictures, _pause) = (folder, search, pictures, pause ?? TimeSpan.FromSeconds(1.2));
         _http = new HttpClient(handler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 5 * 1024 * 1024 };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"TG-Media/{AppUpdates.Current}");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"TG-Media/{AppUpdates.Current} ( https://github.com/{AppUpdates.Repository} )"); // MusicBrainz wants to know whom to write to.
     }
 
     /// <summary>The cover found before, or null. Asks nobody.</summary>

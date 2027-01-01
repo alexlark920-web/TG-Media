@@ -308,7 +308,7 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Performer and title are sent, not the album as in the research: Telegram does not tell the album of a track.
 - A plain search returns hundreds of concert recordings first. So the question leaves out `comment:live` and unofficial releases, and `Albums` drops collections, remixes, concerts and albums of others; the oldest album wins, then singles, then soundtracks.
 - One request in 1.2 s (their limit is one a second). The server often answers 503 "busy": up to 6 attempts, and that is never remembered as "nothing found". "Nothing found" holds for 30 days. Pictures lie in `covers` in the data folder, at most 1000 files, named by a hash.
-- Their rules ask for contact information in the User-Agent. Now it is only `TG-Media/<version>`; the address of the repository waits for the user's yes (it contains the account name). Decide before a release.
+- Their rules ask for contact information in the User-Agent. It is `TG-Media/<version> ( address of the repository )`, allowed by the user on 01.01.2027.
 - Last.fm, iTunes, Deezer, Discogs and Spotify are out: by the research their terms forbid it or need an account or a secret key. Those terms were not checked again here.
 - In a debug build `TEXPLORER_COVERS_FEED` names a local server; the demo without it asks nobody.
 - Verified: 490 tests; real answers of MusicBrainz for "Karma Police", "Группа крови" and "Bohemian Rhapsody" give OK Computer, Группа крови and A Night at the Opera; one real picture by redirect (curl); demo with a local server: nothing is sent while off or when Telegram has a cover, two "busy" answers, the cover in both players. Not verified: the program itself with the real sites, the user's own music.
