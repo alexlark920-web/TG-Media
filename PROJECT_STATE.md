@@ -233,13 +233,13 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Release 1.1.1 is on GitHub. Verified: 346 tests; pause and going on from the post; recorded colours under the pointer in the sidebar, buttons, tabs, feed and a context menu change step by step without a flash, both themes looked at; an installed 1.1.0 found, downloaded and installed 1.1.1 with its own button and started again. Not verified: hover in drop-down lists, a clean Windows.
 - `artifacts\step9` is a copy without the installer: its update button opens the installer's first page instead of updating in place.
 
-- After 1.1.1, not released yet: "Like" on the radio is a switch (`ToggleButton`, `_radioLikes`), not a button that goes grey. A second click takes the like back (`Radio.Learn` with a negative weight), "Dislike" takes it back too, and the mark stays when the page is opened again. Checked in the demo.
+- In 1.1.2: "Like" on the radio is a switch (`ToggleButton`, `_radioLikes`), not a button that goes grey. A second click takes the like back (`Radio.Learn` with a negative weight), "Dislike" takes it back too, and the mark stays when the page is opened again. Checked in the demo.
 
-### Lively, predictable interface (31.12.2026, not released yet)
+### Lively, predictable interface (31.12.2026, released in 1.1.2)
 - The rules are in `AGENTS.md`, "How the interface behaves". New: press response on every button, icon swaps, a loading line over the file list, the player bar and the music viewer fade out, the answer to "Like" is in the status line so the list below does not jump, names for the viewer's minimise and close buttons.
 - Verified in the demo, dark and light: pressed frames of a button and a sidebar item, hover on eight controls, the loading line at 0.5 s, player opened, shrunk and closed. Not verified: animations switched off in Windows, high contrast, touch.
 
-### Favourite performers (31.12.2026, not released yet)
+### Favourite performers (31.12.2026, released in 1.1.2)
 - Window "Какая музыка вам близка?": round covers of performers from the user's channels, a few similar channels and the profile, then well-known ones; similar ones move next to a chosen one; search, and any name can be typed in. `Performers.cs` (no WinUI): names, neighbours, search; `WorkspaceTaste.cs`: the window; `FindSongsAsync` in `TelegramRadio.cs`.
 - Offered once by itself after sign-in (`TasteAsked` in `radio.json`), when nothing else is open. Later: radio page, card "Любимые исполнители".
 - A chosen performer counts as 4 likes that do not fade; skips still outweigh them. The radio starts with one of them if it finds one, and every other time looks for one of them in a channel (one more `searchChatMessages`).
@@ -253,7 +253,7 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Next, agreed order: covers (Telegram first, then Cover Art Archive); scrobbling and the Last.fm profile (reading needs a paid Pro of the key owner, said to start on 01.12.2026; terms not read, the site refused); anything that sends track names out is off by default. Spotify Canvas and Apple motion covers: no official access, not planned.
 - Verified: 379 tests, field contract; the user's account (only reading, 31.12.2026): "Рубикон" is gone, Bring Me The Horizon is among the first 20, 4 music channels with their songs are found; demo: genre tabs, search, authors window, channels found and not found, every one of 5 starts began with the chosen performer, offered once and not after a restart, choosing, taking back, similar ones, search, a typed name, the start from a chosen performer, dark and light, English, a 900x640 window, a change of the choice while the radio plays. Not verified: the window itself on the user's account, no connection, the Ukrainian texts by a native speaker.
 
-### Eight comforts of the player and the files (01.01.2027, not released yet)
+### Eight comforts of the player and the files (01.01.2027, released in 1.1.2)
 - Radio: a performer rests for 15 songs; re-releases of a song ("Remastered", "feat.") count as the same song.
 - The player goes on after a restart: `playback.json` keeps the queue as message ids (`PlaybackMemory.cs`), because file ids of TDLib live for one session. Shown paused, nothing is downloaded until "Играть". "Остановить и закрыть" and signing out delete it. Seen in the demo with a restart; not seen on the user's account.
 - Queue: "Играть следующим" and "Добавить в очередь" in the menus of tracks, the list behind a button in the player (`WorkspaceQueue.cs`). `PlayQueue` plays asked-for tracks as guests and then goes on from the same place. The speed moved into the menu "…" and shows in the bar only when it is not 1×.
@@ -272,6 +272,10 @@ Queue, agreed with the user: (1) more bots with priorities, results in one list;
 - Radio plays channels without opening them, the rules do not mention that: no ads there.
 - Trap: `AttachMediaStreamAsync` calls `StopMedia`, which clears `_activeMediaElement`; compare `element.MediaPlayer` with `_mediaPlayer` instead.
 - Seen in the demo with made-up ads: feed, bar, bot, search, video, views, clicks, question before a link, sponsor info, report. Seen twice in one launch and not reproduced in three later ones: opening a video hid the player bar but no viewer appeared, cause unknown. Not verified: the user's account and real ads. Test channel that always has one: https://t.me/SecretAdTestChannel (the user has to join it themself).
+
+### Release 1.1.2 (01.01.2027)
+- Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
+- Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data. The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
 
 ### Radio: music that goes together, without repeats (01.01.2027)
 - Seen by the user: "Scary Kids Scaring Kids/Kat Leon — Oblivion", "Scary Kids Scaring Kids — Oblivion", ".../Rat Park — Blackout" in a row. Cause: only "feat", "," and ";" were taken off a performer, so each company was another performer, and neither the rest of 15 songs nor the ban on the same song worked.
