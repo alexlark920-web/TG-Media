@@ -46,6 +46,12 @@ internal sealed class DemoTdClient : ITdClient
     private void Authorize(string state) =>
         UpdateReceived?.Invoke($$$"""{"@type":"updateAuthorizationState","authorization_state":{"@type":"{{{state}}}"}}""");
 
+    private JsonObject ShowQr()
+    {
+        UpdateReceived?.Invoke("""{"@type":"updateAuthorizationState","authorization_state":{"@type":"authorizationStateWaitOtherDeviceConfirmation","link":"tg://login?token=demo-demo-demo-demo-demo-demo-demo-demo-demo-demo"}}""");
+        return new() { ["@type"] = "ok" };
+    }
+
     private JsonObject Later(params string[] states)
     {
         _ = Task.Run(async () =>
@@ -226,6 +232,7 @@ internal sealed class DemoTdClient : ITdClient
     private JsonObject Answer(string method, JsonObject r) => method switch
     {
         "logOut" => Later("authorizationStateLoggingOut", "authorizationStateClosed"),
+        "requestQrCodeAuthentication" => ShowQr(),
         "setAuthenticationPhoneNumber" => Later("authorizationStateReady"),
         "getMessage" when _sent.ContainsKey((long)r["message_id"]!) && !_deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) => Message((long)r["chat_id"]!, (long)r["message_id"]!, NameOf((long)r["message_id"]!)),
         "getMessage" => _deleted.Contains(((long)r["chat_id"]!, (long)r["message_id"]!)) ? Error(404, "Not Found") : new() { ["@type"] = "message" },

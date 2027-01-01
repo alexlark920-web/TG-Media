@@ -163,7 +163,7 @@ public sealed partial class MainWindow : Window
         {
             ShowConnect();
             _pendingPostLoginNavigate = true;
-            StartTelegramService(new TelegramCredentials(1, "demo"), null, new DemoTdClient(_vm.DataDirectory));
+            StartTelegramService(new TelegramCredentials(1, "demo"), null, new DemoTdClient(_vm.DataDirectory, signedOut: Environment.GetEnvironmentVariable("TEXPLORER_DEMO_SIGNED_OUT") == "1"));
             return;
         }
 #endif
@@ -2678,7 +2678,7 @@ public sealed partial class MainWindow : Window
 
         TextBlock Note(string text) => new() { Text = text, FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap };
 
-        // 1. Account. Once the keys work they are rarely needed, so they are folded away.
+        // 1. Account. Keys are rarely needed, so they stand here only when there is no signing in without them.
         var panel = AddCard(SettingsGroup.Account, Tr("Аккаунт Telegram"));
         var isSignedIn = _telegramService is { IsReady: true };
         var keys = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Left };
@@ -2697,9 +2697,10 @@ public sealed partial class MainWindow : Window
             Content = _telegramService is not null ? Tr("Подключиться заново") : isFolded ? Tr("Войти со своими ключами") : Tr("Войти в Telegram"),
             Padding = new Thickness(16, 9, 16, 9)
         };
-        if (!isFolded || _telegramService is not null)
+        if (!isFolded)
             connect.Style = AccentButtonStyle;
         keys.Children.Add(connect);
+        var keysResult = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12 };
         if (_vm is { HasBuiltInCredentials: true } && _vm.HasSavedCredentials())
         {
             var forget = new Button { Content = Tr("Вернуть ключи программы"), Padding = new Thickness(14, 8, 14, 8) };
@@ -2708,12 +2709,12 @@ public sealed partial class MainWindow : Window
                 try { _vm.ForgetSavedCredentials(); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    _settingsResult!.Text = Tr("Не удалось прочитать или сохранить ключи приложения.");
+                    keysResult.Text = Tr("Не удалось прочитать или сохранить ключи приложения.");
                     return;
                 }
                 forget.Visibility = Visibility.Collapsed;
                 (apiId.Text, apiHash.Password) = ("", "");
-                await ConnectTelegramAsync(apiId, apiHash, _settingsResult!);
+                await ConnectTelegramAsync(apiId, apiHash, _settingsResult!, keysResult);
             };
             keys.Children.Add(forget);
         }
@@ -2740,16 +2741,21 @@ public sealed partial class MainWindow : Window
             apiId.Loaded += (_, _) => apiId.Focus(FocusState.Programmatic);
         }
 
-        connect.Click += async (_, _) => await ConnectTelegramAsync(apiId, apiHash, result);
-        var feedback = new StackPanel();
+        connect.Click += async (_, _) => await ConnectTelegramAsync(apiId, apiHash, result, isFolded ? keysResult : null);
+        var feedback = new StackPanel { Spacing = 14 };
         panel.Children.Add(feedback);
         feedback.Children.Add(result);
         _authActions = new StackPanel { Spacing = 10 };
         feedback.Children.Add(_authActions);
         _authErrorText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12 };
         feedback.Children.Add(_authErrorText);
-        if (isFolded)
-            panel.Children.Add(new Expander { Header = Tr("Ключи приложения"), Content = keys }); // Below the steps of signing in.
+        foreach (var message in new[] { result, _authErrorText, keysResult })
+        {
+            // An empty line would still take the spacing.
+            void Hide() => message.Visibility = message.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            message.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => Hide());
+            Hide();
+        }
         _settingsApiId = apiId;
         _settingsApiHash = apiHash;
         _settingsResult = result;
@@ -2793,9 +2799,24 @@ public sealed partial class MainWindow : Window
         // 4. Where the photos of performers come from
         FillPhotoSources(AddCard(SettingsGroup.About, Tr("Фото исполнителей")), Note);
 
-        // 5. Delete all local data
+        // 5. Own keys
+        if (isFolded)
+        {
+            keys.Children.Add(keysResult);
+            groups[SettingsGroup.About].Children.Add(new Expander
+            {
+                Header = Tr("Ключи приложения"),
+                Content = keys,
+                HorizontalAlignment = HorizontalAlignment.Stretch, // As wide as the cards above.
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                CornerRadius = new CornerRadius(14)
+            });
+        }
+
+        // 6. Delete all local data
         panel = AddCard(SettingsGroup.Storage, Tr("Данные на этом компьютере"));
-        ((Border)panel.Parent).Margin = new Thickness(0, 14, 0, 0); // Apart from the clean-up above: this one signs out.
+        // Apart from the clean-up above: this one signs out. Parent is still empty while the window is opening.
+        ((FrameworkElement)groups[SettingsGroup.Storage].Children[^1]).Margin = new Thickness(0, 14, 0, 0);
         panel.Children.Add(Note(Tr("Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся. Чтобы освободить место и остаться в аккаунте, хватит кнопки «Удалить скачанные файлы…» выше.")));
         var delete = new Button { Content = Tr("Удалить все данные…"), Padding = new Thickness(14, 9, 14, 9) };
         var deleteError = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12 };
@@ -2911,8 +2932,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task ConnectTelegramAsync(TextBox apiIdInput, PasswordBox apiHashInput, TextBlock result)
+    /// <param name="keysResult">Set when the keys are entered away from the account: what is wrong with them is said there, and signing in goes on in the account.</param>
+    private async Task ConnectTelegramAsync(TextBox apiIdInput, PasswordBox apiHashInput, TextBlock result, TextBlock? keysResult = null)
     {
+        var errors = keysResult ?? result;
+        errors.Text = string.Empty;
         TelegramCredentials? credentials;
         try
         {
@@ -2922,7 +2946,7 @@ public sealed partial class MainWindow : Window
             {
                 if (!int.TryParse(apiIdText, out var id) || id <= 0)
                 {
-                    result.Text = Tr("Введите корректный числовой api_id и api_hash.");
+                    errors.Text = Tr("Введите корректный числовой api_id и api_hash.");
                     return;
                 }
                 _vm.SaveCredentials(id, apiHashText);
@@ -2932,13 +2956,13 @@ public sealed partial class MainWindow : Window
         }
         catch
         {
-            result.Text = Tr("Не удалось прочитать или сохранить ключи приложения.");
+            errors.Text = Tr("Не удалось прочитать или сохранить ключи приложения.");
             return;
         }
 
         if (credentials is null)
         {
-            result.Text = Tr("Сначала укажите api_id и api_hash.");
+            errors.Text = Tr("Сначала укажите api_id и api_hash.");
             return;
         }
 
@@ -2949,6 +2973,8 @@ public sealed partial class MainWindow : Window
             _telegramService = null;
         }
 
+        if (keysResult is not null)
+            _openSettingsGroup?.Invoke(SettingsGroup.Account);
         StartTelegramService(credentials, result);
     }
 
@@ -3042,6 +3068,13 @@ public sealed partial class MainWindow : Window
         ApplyActiveNavHighlight();
     }
 
+    /// <summary>The next step is here, so "connecting" is no longer true. Other messages stay.</summary>
+    private void ClearProgress()
+    {
+        if (_settingsResult is not null && (_settingsResult.Text == Tr("Подключаемся к Telegram…") || _settingsResult.Text == Tr("Переключаемся на вход по номеру телефона…")))
+            _settingsResult.Text = string.Empty;
+    }
+
     private void ShowAuthorizationInput(string state) => DispatcherQueue.TryEnqueue(() =>
     {
         _signInStep = null; // Opening the settings would bring the old step back.
@@ -3055,6 +3088,7 @@ public sealed partial class MainWindow : Window
         _openSettingsGroup?.Invoke(SettingsGroup.Account);
         ResetQrUiState();
         _authActions.Children.Clear();
+        ClearProgress();
         if (_authErrorText is not null)
             _authErrorText.Text = string.Empty;
         _pendingPostLoginNavigate = true;
@@ -3077,7 +3111,7 @@ public sealed partial class MainWindow : Window
         Func<Task> submit;
         if (state == "phone")
         {
-            var input = AtMost(new TextBox { Header = Tr("Номер телефона с кодом страны"), PlaceholderText = Tr("+<код страны>…") }, 340);
+            var input = AtMost(new TextBox { Header = Tr("Номер телефона с кодом страны"), PlaceholderText = "+" }, 340);
             inputControl = input;
             submit = () => _telegramService.SubmitPhoneAsync(input.Text);
             _authActions.Children.Add(input);
@@ -3246,53 +3280,45 @@ public sealed partial class MainWindow : Window
             if (version != Volatile.Read(ref _qrRenderVersion) || _authActions is null)
                 return;
 
-            var timeLabel = DateTime.Now.ToString("HH:mm:ss");
             if (_qrImage is not null && _qrStatusText is not null)
             {
                 _qrImage.Source = bitmap;
-                _qrStatusText.Text = Tr($"Ожидание подтверждения со смартфона… (код обновлён в {timeLabel})");
                 return;
             }
 
             _authActions.Children.Clear();
+            ClearProgress();
+            _qrImage = new Image { Width = 200, Height = 200, Stretch = Stretch.Uniform, Source = bitmap };
+            AutomationProperties.SetName(_qrImage, Tr("QR-код для входа"));
             var qrFrame = new Border
             {
-                Background = new SolidColorBrush(Colors.White),
+                Background = new SolidColorBrush(Colors.White), // Cameras want it white in the dark theme too.
                 BorderBrush = ThemeBrush("BorderBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(14),
-                HorizontalAlignment = HorizontalAlignment.Left
+                Padding = new Thickness(6), // The code has a white edge of its own.
+                Child = _qrImage
             };
-            _qrImage = new Image
+            var steps = new StackPanel { Spacing = 12, Width = 300 };
+            steps.Children.Add(new TextBlock { Text = Tr("Вход по QR-коду"), FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            steps.Children.Add(new TextBlock
             {
-                Width = 220,
-                Height = 220,
-                Stretch = Stretch.Uniform,
-                Source = bitmap
-            };
-            qrFrame.Child = _qrImage;
-            _authActions.Children.Add(qrFrame);
-
+                Text = Tr("1. Откройте Telegram на телефоне.\n2. Выберите «Настройки», «Устройства», «Подключить устройство».\n3. Наведите камеру на код."),
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 22
+            });
             _qrStatusText = new TextBlock
             {
-                Text = Tr($"Ожидание подтверждения со смартфона… (код обновлён в {timeLabel})"),
+                Text = Tr("Код обновляется сам. Если в Telegram включён пароль, программа спросит его потом."),
                 FontSize = 12,
-                Foreground = ThemeBrush("AccentBrush"),
+                Foreground = ThemeBrush("MutedBrush"),
                 TextWrapping = TextWrapping.Wrap
             };
-            _authActions.Children.Add(_qrStatusText);
+            steps.Children.Add(_qrStatusText);
+            _authActions.Children.Add(new FlowPanel { Spacing = 24, Children = { qrFrame, steps } });
 
-            _authActions.Children.Add(new TextBlock
-            {
-                Text = Tr("1. Откройте Telegram на смартфоне.\n2. Перейдите в Настройки → Устройства → Подключить устройство.\n3. Наведите камеру на QR-код выше (если включён 2FA-пароль, приложение запросит его на следующем шаге)."),
-                FontSize = 13,
-                Foreground = ThemeBrush("SecondaryBrush"),
-                TextWrapping = TextWrapping.Wrap,
-                LineHeight = 20
-            });
-
-            var qrActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            var qrActions = new FlowPanel { Spacing = 10 };
             var copyLinkBtn = new Button { Content = Tr("Скопировать ссылку входа"), Padding = new Thickness(12, 7, 12, 7) };
             copyLinkBtn.Click += (_, _) =>
             {
@@ -3302,10 +3328,10 @@ public sealed partial class MainWindow : Window
                 pkg.SetText(_lastQrLink);
                 Clipboard.SetContent(pkg);
                 if (_qrStatusText is not null)
-                    _qrStatusText.Text = Tr("Ссылка tg://login скопирована в буфер обмена.");
+                    _qrStatusText.Text = Tr("Ссылка скопирована. Откройте её на устройстве, где вы уже вошли в Telegram.");
             };
 
-            var switchPhoneBtn = new Button { Content = Tr("Отменить QR и войти по номеру"), Padding = new Thickness(12, 7, 12, 7) };
+            var switchPhoneBtn = new Button { Content = Tr("Войти по номеру телефона"), Padding = new Thickness(12, 7, 12, 7) };
             switchPhoneBtn.Click += async (_, _) =>
             {
                 switchPhoneBtn.IsEnabled = false;
@@ -3313,8 +3339,8 @@ public sealed partial class MainWindow : Window
                 await ResetAuthorizationToPhoneAsync();
             };
 
-            qrActions.Children.Add(copyLinkBtn);
             qrActions.Children.Add(switchPhoneBtn);
+            qrActions.Children.Add(copyLinkBtn);
             _authActions.Children.Add(qrActions);
         }
         catch

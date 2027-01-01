@@ -193,7 +193,6 @@ Windows не смогла открыть окно сохранения.	Windows 
 Telegram запросил регистрацию нового аккаунта. Зарегистрируйте аккаунт в официальном клиенте Telegram и повторите вход.	Telegram asks to register a new account. Register it in the official Telegram app, then sign in again.	Telegram запросив реєстрацію нового облікового запису. Зареєструйте його в офіційному застосунку Telegram і повторіть вхід.
 Вернуться к входу	Back to sign-in	Повернутися до входу
 Номер телефона с кодом страны	Phone number with the country code	Номер телефону з кодом країни
-+<код страны>…	+<country code>…	+<код країни>…
 Код подтверждения Telegram	Telegram confirmation code	Код підтвердження Telegram
 Пароль двухэтапной проверки (2FA)	Two-step verification password (2FA)	Пароль двоетапної перевірки (2FA)
 Пароль двухэтапной проверки (подсказка: {0})	Two-step verification password (hint: {0})	Пароль двоетапної перевірки (підказка: {0})
@@ -204,11 +203,7 @@ Telegram запросил регистрацию нового аккаунта. 
 Войти по QR-коду	Sign in with a QR code	Увійти за QR-кодом
 Назад к вводу номера	Back to the phone number	Назад до введення номера
 Переключаемся на вход по номеру телефона…	Switching to sign-in by phone number…	Переходимо до входу за номером телефону…
-Ожидание подтверждения со смартфона… (код обновлён в {0})	Waiting for confirmation on the phone… (code updated at {0})	Очікуємо підтвердження зі смартфона… (код оновлено о {0})
-1. Откройте Telegram на смартфоне.\n2. Перейдите в Настройки → Устройства → Подключить устройство.\n3. Наведите камеру на QR-код выше (если включён 2FA-пароль, приложение запросит его на следующем шаге).	1. Open Telegram on your phone.\n2. Go to Settings → Devices → Link Desktop Device.\n3. Point the camera at the QR code above (if a 2FA password is on, the app asks for it in the next step).	1. Відкрийте Telegram на смартфоні.\n2. Перейдіть у Налаштування → Пристрої → Під’єднати пристрій.\n3. Наведіть камеру на QR-код вище (якщо ввімкнено 2FA-пароль, застосунок запитає його на наступному кроці).
 Скопировать ссылку входа	Copy the sign-in link	Скопіювати посилання для входу
-Ссылка tg://login скопирована в буфер обмена.	The tg://login link is copied to the clipboard.	Посилання tg://login скопійовано до буфера обміну.
-Отменить QR и войти по номеру	Cancel the QR code and use the phone number	Скасувати QR і увійти за номером
 Не удалось отрисовать QR-код. Попробуйте вход по номеру телефона.	Could not draw the QR code. Try signing in by phone number.	Не вдалося намалювати QR-код. Спробуйте вхід за номером телефону.
 Б	B	Б
 КБ	KB	КБ
@@ -839,3 +834,9 @@ TG-Media работает через Telegram API, но это не официа
 Ключи уже есть в программе. Свои api_id и api_hash с сайта my.telegram.org нужны, только если с ними не получается войти.	The app already has keys. You need your own api_id and api_hash from my.telegram.org only if signing in with them does not work.	Ключі вже є у програмі. Свої api_id та api_hash із сайту my.telegram.org потрібні, лише якщо з ними не вдається ввійти.
 Вернуть ключи программы	Use the app’s keys again	Повернути ключі програми
 Войти со своими ключами	Sign in with my own keys	Увійти зі своїми ключами
+QR-код для входа	QR code for signing in	QR-код для входу
+Вход по QR-коду	Sign in with a QR code	Вхід за QR-кодом
+1. Откройте Telegram на телефоне.\n2. Выберите «Настройки», «Устройства», «Подключить устройство».\n3. Наведите камеру на код.	1. Open Telegram on your phone.\n2. Choose Settings, Devices, Link Desktop Device.\n3. Point the camera at the code.	1. Відкрийте Telegram на телефоні.\n2. Виберіть «Налаштування», «Пристрої», «Під’єднати пристрій».\n3. Наведіть камеру на код.
+Код обновляется сам. Если в Telegram включён пароль, программа спросит его потом.	The code renews itself. If your Telegram has a password, the app will ask for it next.	Код оновлюється сам. Якщо в Telegram увімкнено пароль, програма спитає його потім.
+Ссылка скопирована. Откройте её на устройстве, где вы уже вошли в Telegram.	The link is copied. Open it on a device where you are already signed in to Telegram.	Посилання скопійовано. Відкрийте його на пристрої, де ви вже ввійшли в Telegram.
+Войти по номеру телефона	Sign in with a phone number	Увійти за номером телефону

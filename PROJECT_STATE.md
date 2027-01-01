@@ -395,9 +395,14 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 
 ### Telegram keys inside the program (01.01.2027, the user's decision)
 - Users no longer get `api_id` and `api_hash` of their own: the build takes those of the program from `.env` (not in git, see `.env.example`) and writes them into the assembly (`AddTelegramKeys` in the csproj, `AppKeys.cs`). They can be taken out of the program by anyone who wants to; the user knows. `tools\release.ps1` stops without them. A build without `.env` asks for own keys as before.
-- Own keys (`credentials.dat`) go first, so nothing changes for those who have them. «Вернуть ключи программы» goes back. The program connects by itself at the start only after a sign-in on this PC (`HasSession`).
+- Own keys are entered in «О программе», not on the sign-in screen (on «Аккаунт» only in a build without keys). Own keys (`credentials.dat`) go first, so nothing changes for those who have them. «Вернуть ключи программы» goes back. The program connects by itself at the start only after a sign-in on this PC (`HasSession`).
 - Terms checked at core.telegram.org/api/terms: 2.1 the developer gets the keys for the program; 2.2 the first screen says that it works through the Telegram API; on a breach Telegram writes to the account that owns the keys and gives 10 days.
-- Verified: 532 tests; with made-up keys: the first screen, one click to the phone step, own keys and back; a build without keys. Not verified: a sign-in with the real keys of the program.
+- Verified: 532 tests; with made-up keys: the first screen, one click to the phone step, own keys and back; a build without keys. With the real keys, on empty data: Telegram gives the QR code. Not verified: a sign-in with them to the end.
+- The sign-in screen was put in order: the steps stand beside the QR code (under it in a narrow window), "connecting" goes away once the next step is shown, empty messages take no room. In the demo: `TEXPLORER_DEMO_SIGNED_OUT=1`.
+- Fixed: the program closed when Telegram asked to sign in before the window was shown (`panel.Parent` is null then).
+
+### Release 1.3.1 (01.01.2027)
+- The section above is in it: keys inside the program and the sign-in screen. A release needs a filled-in `.env`.
 
 ### Release 1.3.0 (01.01.2027)
 - Tags of Saved Messages, previews in the feed, chat photos in the sidebar, tidy track names, settings in groups, the new icon, a smallest window width of 700 px. `SpotifyImport` is inside but nothing calls it, so the notes do not name it.
