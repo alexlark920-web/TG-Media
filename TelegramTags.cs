@@ -106,6 +106,9 @@ internal sealed partial class TelegramService
         }
     }
 
+    /// <summary>The usual emoji of a custom one, when it is known already.</summary>
+    public string KnownEmoji(string customId) => _tagPictures.TryGetValue(customId, out var picture) && picture.IsCompletedSuccessfully ? picture.Result.Emoji : "";
+
     private async Task<JsonDocument> AskForTagsAsync(string method, JsonObject request, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);

@@ -358,7 +358,8 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - A line of tags under the search is a filter in all four modes; the second click shows everything. Back and Forward keep it. `searchSavedMessages` takes no kind of file, so kinds are told apart here. The count is of messages, those without files too. «Скачать весь чат» ignores the filter.
 - Several selected files: no row. An album: the tag goes to the message of the file that was clicked; how Telegram shows that is not checked.
 - Code: `SavedTags.cs` (requests and answers, tested), `TelegramTags.cs`, `WorkspaceTags.cs`. Demo: `TEXPLORER_DEMO_PREMIUM=0` for an account without Premium; 😎 is refused.
-- Verified: 528 tests; demo: set, take back, a refused tag, filter in the four modes, Back, all views, dark and light, 700 to 1280 px, without Premium. Not verified: the real account (the allowed check is above), real custom emoji, Narrator.
+- Verified: 528 tests; demo: set, take back, a refused tag, filter in the four modes, Back, all views, dark and light, 700 to 1280 px, without Premium. Real account (01.01.2027, with the consent of the user): the one tag there, a custom emoji, is shown, the filter finds its post; one test tag on a file without tags was set and taken back at once, and after a restart the list of tags was as before. Not verified: tags on albums, tags with names, many tags, Narrator.
+- A custom emoji is named by the usual one it stands for (`KnownEmoji`), «свой значок» only when that is not known.
 
 ### Where sponsored messages stand (01.01.2027, rules checked at core.telegram.org/api/sponsored-messages)
 - Bots: the bar is above the chat in every mode, with a blue mark before the title. Channels: as before, next to the newest post in the feed, under the list elsewhere. Moving it to the bottom of the feed is not an option: that would nearly hide it.

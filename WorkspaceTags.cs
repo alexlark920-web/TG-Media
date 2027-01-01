@@ -29,9 +29,12 @@ public sealed partial class MainWindow
         _tagMarks.Clear();
     }
 
-    private void OnUsedTags(IReadOnlyList<SavedTagUse> tags) => DispatcherQueue.TryEnqueue(() =>
+    private void OnUsedTags(IReadOnlyList<SavedTagUse> tags) => DispatcherQueue.TryEnqueue(async () =>
     {
         _usedTags = tags;
+        await LoadNamesAsync(tags.Select(t => t.Tag));
+        if (_usedTags != tags)
+            return; // A later list has come.
         _onUsedTags?.Invoke();
     });
 
@@ -60,10 +63,17 @@ public sealed partial class MainWindow
 
     // ---- One tag
 
+    /// <summary>Custom emoji are named by the usual ones they stand for.</summary>
+    private Task LoadNamesAsync(IEnumerable<SavedTag> tags) => _telegramService is { } service
+        ? Task.WhenAll(tags.Where(t => t.CustomId.Length > 0).Select(t => service.GetTagPictureAsync(t.CustomId)))
+        : Task.CompletedTask;
+
     private string NameOf(SavedTag tag)
     {
         var label = _usedTags.FirstOrDefault(u => u.Tag == tag)?.Label ?? "";
-        var sign = tag.Emoji.Length > 0 ? tag.Emoji : Tr("свой значок");
+        var sign = tag.Emoji.Length > 0 ? tag.Emoji : _telegramService?.KnownEmoji(tag.CustomId) ?? "";
+        if (sign.Length == 0)
+            sign = Tr("свой значок");
         return label.Length > 0 ? $"{sign} {label}" : sign;
     }
 
@@ -136,9 +146,17 @@ public sealed partial class MainWindow
         if (tags.Count > TagsOnFile)
             row.Children.Add(new TextBlock { Text = $"+{tags.Count - TagsOnFile}", FontSize = 11, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center });
         marks.Child = row;
-        var names = Tr($"Метки: {string.Join(", ", tags.Select(NameOf))}");
-        AutomationProperties.SetName(marks, names);
-        ToolTipService.SetToolTip(marks, names);
+        _ = NameAsync();
+
+        async Task NameAsync()
+        {
+            await LoadNamesAsync(tags);
+            if (marks.Child != row)
+                return; // The tags have changed meanwhile.
+            var names = Tr($"Метки: {string.Join(", ", tags.Select(NameOf))}");
+            AutomationProperties.SetName(marks, names);
+            ToolTipService.SetToolTip(marks, names);
+        }
     }
 
     // ---- Above the menu of a file
@@ -181,7 +199,9 @@ public sealed partial class MainWindow
                 return;
             }
             all.IsEnabled = true;
-            foreach (var tag in SavedTags.Row(service.TagsOf(item.MessageId), _usedTags, available, TagsInRow))
+            var few = SavedTags.Row(service.TagsOf(item.MessageId), _usedTags, available, TagsInRow);
+            await LoadNamesAsync(few);
+            foreach (var tag in few)
                 row.Children.Add(BuildTagButton(page, item, tag, menu.Hide));
         }
     }
