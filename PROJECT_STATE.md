@@ -367,6 +367,13 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - Verified: 523 tests; demo: a bot in files and feed, three videos in a row (one request, one view), a new request after closing. Not verified: real advertisements.
 - Left: links to subdomains of t.me and to telegram.dog ask for a confirmation the rules do not require.
 
+### Planned: a song with links to streaming services (01.01.2027, the user's decision, no code yet)
+- What: when a song is sent from TG-Media, it goes as one message: an ordinary track with a caption (title, artist, album, year) and buttons to the same track on Spotify, YouTube Music, Apple Music, Deezer, YouTube. The sample is the answer of @my_music_share_bot to `/now`, but with the small cover of a track. A rich message with a large cover was considered and not chosen: an ordinary track should stay in the music of the chat and in the playlist here.
+- How: only bots may attach buttons (TDLib: `reply_markup` is "for bots only"), so the user's bot makes the message. The program gives the song to the bot, the bot finds the links and offers the track as an inline result with buttons, the program sends it with `sendInlineQueryResultMessage` (already used in `TelegramBots.cs`).
+- To find out from the bot's files: whether it can search by artist and title (`/now` takes the track from Spotify or Last.fm), how it gets the links, how a file reaches an inline result, which services the user has switched on.
+- Agree on before the code: a look at the card before sending with a way to leave it out; what happens when nothing is found, the bot does not answer, or the chat forbids inline bots (then the song goes alone).
+- Waits for: the files of the bot. The current version is on the user's work PC (worked on there with Codex), do not look for it on this one. Without its token and keys.
+
 ### Posts in the search of all chats (01.01.2027, asked for by the user)
 - The page "Поиск" threw away messages without a file. Now it has categories above the field: posts (the first and usual one), files, photos and videos, music (`Modes()` in `RenderExplorerWorkspaceAsync`, remembered under the key "find"). Posts are a feed of the results (`SearchPostsAsync`), the name of the chat opens the chat.
 - The search starts 0.6 s after typing stops, from 2 letters on: with Enter alone the user saw only chats and took it for a search without posts. Sponsored chats still come only after Enter.
