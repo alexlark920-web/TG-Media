@@ -45,6 +45,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
     public ConcurrentDictionary<int, string> LocalCopies { get; } = new();
 
     private bool _isPreloadSkipped;
+    private volatile bool _needsSignIn;
     public event Action<string>? ErrorOccurred;
 
     public TelegramService(MainViewModel storage, TelegramCredentials credentials, ITdClient? client = null)
@@ -90,11 +91,11 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         }
                         var label = connType.GetString() switch
                         {
-                            "connectionStateWaitingForNetwork" => Tr("Ожидание сети…"),
+                            "connectionStateWaitingForNetwork" => Tr("Нет связи с Telegram"),
                             "connectionStateConnectingToProxy" => Tr("Подключение к прокси…"),
                             "connectionStateConnecting" => Tr("Подключение к серверам Telegram…"),
                             "connectionStateUpdating" => Tr("Синхронизация данных…"),
-                            "connectionStateReady" => string.Empty, // Only trouble is worth a place on the screen.
+                            "connectionStateReady" => _needsSignIn ? Tr("Вы не вошли в Telegram") : string.Empty, // Only trouble is worth a place on the screen.
                             _ => Tr("Состояние сети обновлено")
                         };
                         StatusChanged?.Invoke(label);
@@ -199,6 +200,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
             return;
 
         var stateType = stateTypeProperty.GetString() ?? string.Empty;
+        _needsSignIn = stateType.StartsWith("authorizationStateWait", StringComparison.Ordinal) &&
+                       stateType is not ("authorizationStateWaitTdlibParameters" or "authorizationStateWaitEncryptionKey");
         try
         {
             switch (stateType)
@@ -215,7 +218,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
                 case "authorizationStateWaitPhoneNumber":
                     AuthorizationInputRequired?.Invoke("phone");
-                    StatusChanged?.Invoke(Tr("Нужен вход"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
 
                 case "authorizationStateWaitOtherDeviceConfirmation":
@@ -225,14 +228,14 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         if (!string.IsNullOrWhiteSpace(link))
                         {
                             QrCodeLinkUpdated?.Invoke(link);
-                            StatusChanged?.Invoke(Tr("Нужен вход"));
+                            StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                         }
                     }
                     break;
 
                 case "authorizationStateWaitCode":
                     AuthorizationInputRequired?.Invoke("code");
-                    StatusChanged?.Invoke(Tr("Нужен вход"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
 
                 case "authorizationStateWaitPassword":
@@ -240,22 +243,22 @@ internal sealed partial class TelegramService : IAsyncDisposable
                         ? hintEl.GetString()
                         : null;
                     AuthorizationInputRequired?.Invoke("password");
-                    StatusChanged?.Invoke(Tr("Нужен вход"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
 
                 case "authorizationStateWaitEmailAddress":
                     AuthorizationInputRequired?.Invoke("email");
-                    StatusChanged?.Invoke(Tr("Нужен вход"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
 
                 case "authorizationStateWaitEmailCode":
                     AuthorizationInputRequired?.Invoke("email_code");
-                    StatusChanged?.Invoke(Tr("Нужен вход"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
 
                 case "authorizationStateWaitRegistration":
                     AuthorizationInputRequired?.Invoke("registration");
-                    StatusChanged?.Invoke(Tr("Нужен вход"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
 
                 case "authorizationStateReady":
@@ -277,7 +280,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
                 case "authorizationStateClosed":
                     IsReady = false;
-                    StatusChanged?.Invoke(Tr("Не подключено"));
+                    StatusChanged?.Invoke(Tr("Вы не вошли в Telegram"));
                     break;
             }
         }

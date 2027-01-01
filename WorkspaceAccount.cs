@@ -107,6 +107,7 @@ public sealed partial class MainWindow
             await _telegramService.DisposeAsync();
             _telegramService = null;
         }
+        SetSignInStep(null, isQr: false);
         _sourceTree = null;
         _loadedItems.Clear();
         _selectedItems.Clear();

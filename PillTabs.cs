@@ -68,7 +68,10 @@ internal sealed partial class PillTabs : Grid
             _row.Children.Add(button);
         }
         _row.SizeChanged += (_, _) => Place(glide: false);
+        Loaded += (_, _) => Place(glide: false); // The choice may have changed while the row was off the screen.
     }
+
+    public int Selected => _selected;
 
     public event Action<int>? SelectionChanged;
     public event Action<int, FrameworkElement>? MenuRequested;
@@ -98,7 +101,7 @@ internal sealed partial class PillTabs : Grid
         }
     }
 
-    private void Select(int index)
+    public void Select(int index)
     {
         for (var i = 0; i < _buttons.Count; i++)
             _buttons[i].IsChecked = i == index; // A click on the active button must not switch it off.
@@ -116,6 +119,8 @@ internal sealed partial class PillTabs : Grid
 
     private void Place(bool glide)
     {
+        if (!IsLoaded)
+            return;
         var button = _buttons[_selected];
         var x = button.TransformToVisual(_row).TransformPoint(new Point()).X;
         var (fromX, fromWidth) = (_place.X, _highlight.ActualWidth);

@@ -32,7 +32,10 @@ public sealed partial class MainWindow
     {
         if (NeedsAccount(location) && !IsConnected)
         {
-            ShowConnect(Tr("Подключите аккаунт Telegram, чтобы открыть этот раздел."));
+            var name = location.Kind == NavKind.Chat && FindChat(location.ChatId) is null ? Tr("Избранное") : NameOf(location); // Saved Messages has no id yet.
+            _history.Push(NavLocation.Home); // The screen below is the one of «Обзор».
+            UpdateNavigationBar();
+            ShowConnect(IsSignedOut ? Tr($"Войдите в Telegram, чтобы открыть «{name}».") : Tr("Подключаемся к Telegram…"));
             return;
         }
 

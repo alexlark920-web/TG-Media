@@ -190,7 +190,7 @@ public sealed partial class MainWindow
         panel.Children.Add(new TextBlock { Text = Tr("Язык"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         var choices = Texts.Languages.Select(l => ((string?)l.Id, l.Name)).Prepend((null, Tr("Как в Windows"))).ToList();
         var tabs = new PillTabs(choices.Select(c => ((object)c.Item2, Tr($"Язык: {c.Item2}"))), Math.Max(0, choices.FindIndex(c => c.Item1 == _language)), ThemeBrush);
-        panel.Children.Add(tabs);
+        panel.Children.Add(TabsOrList(tabs, Tr("Язык"), [.. choices.Select(c => c.Item2)]));
         var restart = new Button { Content = Tr("Перезапустить"), Padding = new Thickness(14, 8, 14, 8) };
         restart.Click += (_, _) => RequestClose(restart: true);
         var later = new StackPanel
@@ -231,7 +231,7 @@ public sealed partial class MainWindow
             error.Text = saved ? string.Empty : Tr("Режим включён, но не сохранён: после перезапуска вернётся прежний.");
             error.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         };
-        panel.Children.Add(mode);
+        panel.Children.Add(TabsOrList(mode, Tr("Оформление"), [Tr("Как в системе"), Tr("Светлый"), Tr("Тёмный")]));
         panel.Children.Add(error);
 
         var swatches = new Dictionary<ColorTheme, (Border Ring, TextBlock Name)>();

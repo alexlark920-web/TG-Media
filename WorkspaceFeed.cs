@@ -440,7 +440,7 @@ public sealed partial class MainWindow
             Foreground = ThemeBrush("MutedBrush"),
             TextWrapping = TextWrapping.Wrap
         });
-        var rows = new StackPanel { Spacing = 4, Width = 340, HorizontalAlignment = HorizontalAlignment.Left };
+        var rows = AtMost(new StackPanel { Spacing = 4 }, 340);
         panel.Children.Add(rows);
 
         void Fill(string? focused = null)

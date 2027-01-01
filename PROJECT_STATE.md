@@ -338,6 +338,13 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
+### Settings in groups and the screen before signing in (01.01.2027, by Duet's spec 09)
+- `WorkspaceSettings.cs`: five tabs (account, view, music, storage, about). All cards are built at once and hidden by group, so signing in and updates keep writing to them. Not signed in: the account opens; signed in: the last group since the start, first the view. Deleting all data stands last in the storage, apart.
+- Narrow: the other tabs are icons, fields and mode rows shrink, the two clean-up lists go one under the other, the mode and language tabs become lists.
+- Before signing in: "Вы не вошли в Telegram" and "Нет связи с Telegram" are two different texts. Items that need the account are muted, a click says what to do. Leaving in the middle of signing in keeps the step ("Продолжить вход"). A renewed QR code no longer pulls the user back to the settings.
+- Left out of the spec: a notice about no connection on the first screen (TDLib opens a saved session offline, and without one the sign-in page opens by itself), "Interface" for «Вид» in English ("View" was there already).
+- Verified: 523 tests; demo and an empty profile at 1180, 900 and 700 px, dark and light, Russian and Ukrainian, signing out, deleting all data. Not verified: a real QR code, a real loss of connection, Narrator.
+
 ### Nothing is lost in a narrow window (01.01.2027, by Duet's spec 08)
 - The size and the date stand under the name when their columns are hidden, the length after the performer. A tip shows the full name in the table and the playlist. `NarrowColumns.Filters`: the view box keeps only its icon, then the other two shrink and end in "…".
 - Verified: 523 tests; demo at 1280, 900 and 700 px and back, table, grid, playlist, search, Russian and Ukrainian. Not verified: the tips by hand.

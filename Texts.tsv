@@ -70,13 +70,11 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Создать канал	Create a channel	Створити канал
 Создать закрытый канал: плейлист, галерею, папку с файлами или ленту	Create a private channel: a playlist, a gallery, a folder of files or a feed	Створити закритий канал: плейлист, галерею, папку з файлами або стрічку
 Настройки	Settings	Налаштування
-Не подключено	Not connected	Не підключено
 Чаты появятся после входа в Telegram	Chats appear after you sign in to Telegram	Чати з’являться після входу в Telegram
 Ничего не найдено	Nothing found	Нічого не знайдено
 Доступно без интернета	Available offline	Доступно без інтернету
 Раскрыть или свернуть «{0}»	Expand or collapse “{0}”	Розгорнути або згорнути «{0}»
 Файлы из ваших чатов Telegram	Files from your Telegram chats	Файли з ваших чатів Telegram
-Фото, видео, музыка и документы из каналов, групп и личных чатов. Смотрите, ищите, сохраняйте на компьютер и отправляйте в другие чаты.	Photos, videos, music and documents from channels, groups and private chats. View, search, save to the computer and send to other chats.	Фото, відео, музика й документи з каналів, груп і приватних чатів. Переглядайте, шукайте, зберігайте на комп’ютер і надсилайте в інші чати.
 Настройки подключения	Connection settings	Налаштування підключення
 Войти в Telegram	Sign in to Telegram	Увійти в Telegram
 Найти чат или файл. Файлы ищутся по Enter	Find a chat or a file. Press Enter to search for files	Знайти чат або файл. Щоб шукати файли, натисніть Enter
@@ -175,7 +173,6 @@ Windows не смогла открыть окно сохранения.	Windows 
 Размер появится после входа в Telegram.	The size appears after you sign in to Telegram.	Розмір з’явиться після входу в Telegram.
 Обновления	Updates	Оновлення
 Данные на этом компьютере	Data on this computer	Дані на цьому комп’ютері
-Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся.	Signs you out on this computer and deletes the app keys and downloaded files. Chats and files in Telegram stay.	Видаляє вхід в обліковий запис, ключі застосунку й завантажені файли. Чати й файли в Telegram залишаться.
 Удалить все данные…	Delete all data…	Видалити всі дані…
 Удалить все данные с этого компьютера?	Delete all data from this computer?	Видалити всі дані з цього комп’ютера?
 Вход в аккаунт, ключи приложения и скачанные файлы будут удалены. Чтобы пользоваться приложением, придётся войти заново. Этот сеанс останется в списке устройств Telegram. Чтобы завершить и его, сначала выйдите из аккаунта.	The sign-in data, app keys and downloaded files will be deleted. To use the app you will have to sign in again. This session stays in Telegram’s list of devices. To end it too, log out first.	Вхід в обліковий запис, ключі застосунку й завантажені файли буде видалено. Щоб користуватися застосунком, доведеться увійти знову. Цей сеанс залишиться у списку пристроїв Telegram. Щоб завершити і його, спочатку вийдіть з облікового запису.
@@ -347,14 +344,12 @@ Telegram не разрешил удаление.	Telegram did not allow the dele
 Telegram не добавил этот трек. Возможно, автор канала запретил копировать файлы.	Telegram did not add this track. The channel’s owner may have forbidden copying its files.	Telegram не додав цей трек. Можливо, автор каналу заборонив копіювати файли.
 Telegram не убрал трек. Попробуйте ещё раз.	Telegram did not remove the track. Try again.	Telegram не прибрав трек. Спробуйте ще раз.
 Не удалось найти каналы с музыкой.	Could not find channels with music.	Не вдалося знайти канали з музикою.
-Ожидание сети…	Waiting for the network…	Очікуємо на мережу…
 Подключение к прокси…	Connecting to the proxy…	Підключаємося до проксі…
 Подключение к серверам Telegram…	Connecting to Telegram servers…	Підключаємося до серверів Telegram…
 Синхронизация данных…	Synchronizing…	Синхронізуємо дані…
 Состояние сети обновлено	The network state has changed	Стан мережі оновлено
 Telegram прислал данные в неожиданном виде.	Telegram sent data in an unexpected form.	Telegram надіслав дані в неочікуваному вигляді.
 Папка	Folder	Папка
-Нужен вход	Sign-in needed	Потрібен вхід
 Выходим из аккаунта…	Logging out…	Виходимо з облікового запису…
 Отключаемся от Telegram…	Disconnecting from Telegram…	Відключаємося від Telegram…
 Не удалось войти в Telegram. Проверьте настройки подключения и повторите попытку.	Could not sign in to Telegram. Check the connection settings and try again.	Не вдалося увійти в Telegram. Перевірте налаштування підключення й спробуйте ще раз.
@@ -530,7 +525,6 @@ Telegram не ответил. Попробуйте ещё раз.	Telegram did n
 Не удалось загрузить аудиозаписи. Проверьте связь и откройте раздел ещё раз.	Could not load your music. Check the connection and open this section again.	Не вдалося завантажити аудіозаписи. Перевірте зв’язок і відкрийте розділ ще раз.
 Здесь пока пусто.	Nothing here yet.	Тут поки що порожньо.
 Треков: {0} · {1}	Tracks: {0} · {1}	Треків: {0} · {1}
-Подключите аккаунт Telegram, чтобы открыть этот раздел.	Connect a Telegram account to open this section.	Підключіть обліковий запис Telegram, щоб відкрити цей розділ.
 Назад	Back	Назад
 Вперёд	Forward	Уперед
 Вверх	Up	Угору
@@ -813,3 +807,15 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Папок пока нет. Создайте их в Telegram, и они появятся здесь.	No folders yet. Create them in Telegram and they will appear here.	Папок поки що немає. Створіть їх у Telegram, і вони з’являться тут.
 Искать обложки в интернете	Find covers on the internet	Шукати обкладинки в інтернеті
 Если у трека нет обложки ни в файле, ни в Telegram, большой плеер ищет её на сайтах MusicBrainz и Cover Art Archive. Они получают исполнителя, название трека и ваш IP-адрес. Найденные обложки хранятся на этом компьютере.	If a track has no cover in the file or in Telegram, the big player looks for it on MusicBrainz and the Cover Art Archive. They get the performer, the title and your IP address. Covers that are found stay on this computer.	Якщо трек не має обкладинки ні у файлі, ні в Telegram, великий плеєр шукає її на сайтах MusicBrainz і Cover Art Archive. Вони отримують виконавця, назву треку та вашу IP-адресу. Знайдені обкладинки зберігаються на цьому комп’ютері.
+Аккаунт	Account	Обліковий запис
+Хранилище	Storage	Сховище
+О программе	About	Про програму
+Раздел настроек: {0}	Settings section: {0}	Розділ налаштувань: {0}
+Удаляет вход в аккаунт, ключи приложения и скачанные файлы. Чаты и файлы в Telegram останутся. Чтобы освободить место и остаться в аккаунте, хватит кнопки «Удалить скачанные файлы…» выше.	Deletes the sign-in, the app keys and downloaded files. Chats and files in Telegram stay. To free up space and stay signed in, the “Delete downloaded files…” button above is enough.	Видаляє вхід в обліковий запис, ключі застосунку й завантажені файли. Чати й файли в Telegram залишаться. Щоб звільнити місце й не виходити, досить кнопки «Видалити завантажені файли…» вище.
+Фото, видео, музыка и документы из ваших каналов, групп и личных чатов. Слушайте треки подряд или радио, которое подбирает музыку из ваших каналов.	Photos, videos, music and documents from your channels, groups and private chats. Play tracks in a row or the radio, which picks music from your channels.	Фото, відео, музика й документи з ваших каналів, груп і приватних чатів. Слухайте треки підряд або радіо, яке добирає музику з ваших каналів.
+Для входа нужны ключи api_id и api_hash с сайта my.telegram.org. Как их получить, написано на следующем шаге.	Signing in needs the api_id and api_hash keys from my.telegram.org. The next step tells how to get them.	Для входу потрібні ключі api_id та api_hash із сайту my.telegram.org. Як їх отримати, написано на наступному кроці.
+Продолжить вход	Continue signing in	Продовжити вхід
+Откроется после входа в Telegram	Available after you sign in to Telegram	Відкриється після входу в Telegram
+Войдите в Telegram, чтобы открыть «{0}».	Sign in to Telegram to open “{0}”.	Увійдіть у Telegram, щоб відкрити «{0}».
+Вы не вошли в Telegram	Not signed in to Telegram	Ви не ввійшли в Telegram
+Нет связи с Telegram	No connection to Telegram	Немає зв’язку з Telegram

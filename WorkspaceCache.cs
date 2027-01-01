@@ -122,10 +122,8 @@ public sealed partial class MainWindow
             if (_showingSettings)
                 _ = RefreshCacheStatsUiAsync(clean: false);
         };
-        return new StackPanel
-        {
-            Spacing = 10,
-            Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { days, limit } }, note }
-        };
+        var choices = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { days, limit } };
+        FitInCard(choices, room => choices.Orientation = room < 494 ? Orientation.Vertical : Orientation.Horizontal);
+        return new StackPanel { Spacing = 10, Children = { choices, note } };
     }
 }
