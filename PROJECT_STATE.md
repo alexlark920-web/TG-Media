@@ -445,6 +445,10 @@ Specs by Duet, outside the repository: notes folder of this group of sessions, `
 - Left out: a button for new posts, search inside "Мои каналы", view metrics (`sendNewsfeedEvent`), translation, the choice of a folder.
 - Not done yet: the feed of one channel with old posts on top (the user's choice 1 below "Decisions of the user on the feed and ads").
 
+### Release 1.4.0 (02.01.2027)
+- The newsfeed, reactions, posts in the search of all chats, the ad setting of Premium, TDLib 1.8.73 of our own build, the C++ runtime inside the program.
+- Verified: 563 tests; 1.3.1 (the published file) installed silently into a trial folder with Cyrillic and a space, updated to 1.4.0, a foreign file kept, both started, 1.4.0 got to the sign-in screen with its own TDLib and runtime; the copy behind the shortcut opened the user's account without a new sign-in. Not verified: a clean Windows, signing in to the end, the restart button of an update.
+
 ### Release 1.3.1 (01.01.2027)
 - The section above is in it: keys inside the program and the sign-in screen. A release needs a filled-in `.env`.
 
