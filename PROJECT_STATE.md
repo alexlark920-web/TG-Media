@@ -280,6 +280,13 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 3. "Скачать" stands alone at the top right: move it down to "Загрузить ещё", or show it only with a selection. Checked in `WorkspaceOffline.cs`: it keeps the whole chat offline, not the selected files, so "only with a selection" does not fit.
 4. Sidebar headings in normal case: no longer needed, 1.1.2 has one list without these headings.
 
+### Queue: reactions and tags above the context menu (idea of the user, 01.01.2027, not started)
+- A row of emoji above the right-click menu of a file, as in Telegram. In ordinary chats it sets a reaction, in Saved Messages the same row sets tags, the ones Telegram Premium has there.
+- Show only what TDLib offers for the message (`getMessageAvailableReactions`); `are_tags` tells tags from reactions. Set and take back with `addMessageReaction` / `removeMessageReaction`; the chosen ones are marked.
+- Tags in Saved Messages belong to Premium: without it do not imitate them, say so in the row or leave it out. Decide after a look at what TDLib answers on the user's account.
+- Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
+- A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
+
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
 - Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data; an installed 1.1.1 found 1.1.2 on GitHub, downloaded it, restarted as 1.1.2 with its own button (two clicks: download, restart). The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
