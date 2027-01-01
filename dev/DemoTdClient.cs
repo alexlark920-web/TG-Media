@@ -627,7 +627,8 @@ internal sealed class DemoTdClient : ITdClient
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write("RIFF"u8);
-        writer.Write(36 + TrackSeconds * 16_000);
+        var album = id % 2 == 0 ? System.Text.Encoding.ASCII.GetBytes("Dobryak\0") : []; // Every other track knows its album.
+        writer.Write(36 + TrackSeconds * 16_000 + (album.Length > 0 ? 20 + album.Length : 0));
         writer.Write("WAVEfmt "u8);
         writer.Write(16);
         writer.Write((short)1);
@@ -640,6 +641,14 @@ internal sealed class DemoTdClient : ITdClient
         writer.Write(TrackSeconds * 16_000);
         for (var i = 0; i < TrackSeconds * 8_000; i++)
             writer.Write((short)(20 * Math.Sin(i * (200 + id % 7 * 40) * Math.PI / 4_000)));
+        if (album.Length > 0)
+        {
+            writer.Write("LIST"u8);
+            writer.Write(12 + album.Length);
+            writer.Write("INFOIPRD"u8);
+            writer.Write(album.Length);
+            writer.Write(album);
+        }
         return stream.ToArray();
     }
 

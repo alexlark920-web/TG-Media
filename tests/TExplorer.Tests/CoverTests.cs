@@ -56,11 +56,14 @@ public class CoverTests
             await work.TranscodeAsync();
 
             var with = Path.Combine(folder, "с обложкой.mp3");
-            File.WriteAllBytes(with, [.. Tag(await PictureAsync(500)), .. File.ReadAllBytes(plain.Path)]);
+            File.WriteAllBytes(with, [.. Tag(await PictureAsync(500), "Альбом"), .. File.ReadAllBytes(plain.Path)]);
 
             Assert.Null(await Covers.InFileAsync(plain.Path, 360));
             using var cover = await Covers.InFileAsync(with, 360);
             Assert.NotNull(cover);
+            Assert.Equal("Альбом", await Covers.AlbumInFileAsync(with));
+            Assert.Equal("", await Covers.AlbumInFileAsync(plain.Path));
+            Assert.Equal("", await Covers.AlbumInFileAsync(Path.Combine(folder, "нет такого.mp3")));
             Assert.True(cover.OriginalWidth >= 360, $"{cover.OriginalWidth}");
         }
         finally
@@ -84,10 +87,20 @@ public class CoverTests
     }
 
     // ID3v2.3 with one front cover.
-    private static byte[] Tag(byte[] picture)
+    [Theory]
+    [InlineData("Band", "Album", "Band · Album")]
+    [InlineData("Band", "", "Band")]
+    [InlineData("", "Album", "Album")]
+    [InlineData("Band", "song", "Band")] // A single named after its song.
+    [InlineData("", "", "")]
+    public void TheLineUnderTheTitle(string performer, string album, string line) =>
+        Assert.Equal(line, Covers.AuthorLine(performer, album, "Song"));
+
+    private static byte[] Tag(byte[] picture, string album)
     {
         byte[] body = [0, .. Encoding.ASCII.GetBytes("image/jpeg"), 0, 3, 0, .. picture];
-        byte[] frame = [.. "APIC"u8, (byte)(body.Length >> 24), (byte)(body.Length >> 16), (byte)(body.Length >> 8), (byte)body.Length, 0, 0, .. body];
+        byte[] Frame(string name, byte[] body) => [.. Encoding.ASCII.GetBytes(name), (byte)(body.Length >> 24), (byte)(body.Length >> 16), (byte)(body.Length >> 8), (byte)body.Length, 0, 0, .. body];
+        byte[] frame = [.. Frame("TALB", [1, 0xFF, 0xFE, .. Encoding.Unicode.GetBytes(album)]), .. Frame("APIC", body)];
         var n = frame.Length;
         return [.. "ID3"u8, 3, 0, 0, (byte)(n >> 21 & 127), (byte)(n >> 14 & 127), (byte)(n >> 7 & 127), (byte)(n & 127), .. frame];
     }

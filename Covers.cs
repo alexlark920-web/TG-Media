@@ -41,6 +41,24 @@ internal static class Covers
         return best;
     }
 
+    /// <summary>"Performer · Album" from what is known. A single is often named after its song: that says nothing new.</summary>
+    public static string AuthorLine(string performer, string album, string title) =>
+        string.Join(" · ", new[] { performer, string.Equals(album, title, StringComparison.CurrentCultureIgnoreCase) ? "" : album }.Where(t => t.Length > 0));
+
+    /// <summary>The album written in a complete audio file, or an empty string. Telegram does not tell it.</summary>
+    public static async Task<string> AlbumInFileAsync(string path)
+    {
+        try
+        {
+            var file = await StorageFile.GetFileFromPathAsync(path);
+            return (await file.Properties.GetMusicPropertiesAsync()).Album?.Trim() ?? string.Empty;
+        }
+        catch (Exception)
+        {
+            return string.Empty; // Gone, or Windows cannot read it: the line does without the album.
+        }
+    }
+
     /// <summary>The picture inside a complete audio file, or null when it has none.</summary>
     public static async Task<StorageItemThumbnail?> InFileAsync(string path, uint side)
     {

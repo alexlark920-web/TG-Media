@@ -486,13 +486,32 @@ public sealed partial class MainWindow
                 MaxWidth = 420
             };
             ToolTipService.SetToolTip(titleText, title);
-            var from = performer.Length > 0 ? performer
-                : item.ChatTitle + (item.ChatId == 0 ? "" : $" · {item.Date.LocalDateTime:dd.MM.yyyy HH:mm}"); // Music of the profile has no date.
+            var author = new TextBlock
+            {
+                Text = performer,
+                FontSize = 14,
+                Foreground = ThemeBrush("MutedBrush"),
+                TextAlignment = TextAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 420,
+                Visibility = performer.Length > 0 ? Visibility.Visible : Visibility.Collapsed
+            };
+            AutomationProperties.SetAutomationId(author, "StageAuthor");
+            async Task ShowAlbumAsync(string path)
+            {
+                var line = Covers.AuthorLine(performer, await Covers.AlbumInFileAsync(path), title);
+                if (localCts.IsCancellationRequested || line.Length == 0)
+                    return;
+                author.Text = line;
+                author.Visibility = Visibility.Visible;
+                ToolTipService.SetToolTip(author, line);
+            }
+            // Where it comes from. The length stands under the slider, the exact time in the properties.
             var details = new TextBlock
             {
-                Text = from + (item.DurationSeconds > 0 ? $" · {ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds))}" : string.Empty),
+                Text = item.ChatTitle + (item.ChatId == 0 ? "" : $" · {item.Date.LocalDateTime:dd.MM.yyyy}"), // Music of the profile has no date.
                 FontSize = 12,
-                Foreground = ThemeBrush("MutedBrush"),
+                Foreground = ThemeBrush("SubtleTextBrush"),
                 TextAlignment = TextAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 420
@@ -506,7 +525,7 @@ public sealed partial class MainWindow
                 TextAlignment = TextAlignment.Center,
                 MaxWidth = 420
             };
-            var text = new StackPanel { Spacing = 4, Children = { titleText, details, streamErrorHint } };
+            var text = new StackPanel { Spacing = 4, Children = { titleText, author, details, streamErrorHint } };
             centerInfo.Children.Add(cover);
             centerInfo.Children.Add(text);
             coverHost.Children.Add(centerInfo);
@@ -528,7 +547,7 @@ public sealed partial class MainWindow
             }
             coverHost.SizeChanged += (_, _) => FitCover();
             text.SizeChanged += (_, _) => FitCover();
-            _ = ShowCoverAsync(item, cover, localCts.Token);
+            _ = ShowCoverAsync(item, cover, path => _ = ShowAlbumAsync(path), localCts.Token);
 
             audioBufferBar = new ProgressBar
             {
@@ -811,7 +830,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Shows the small picture at once and then every sharper one. A smaller picture never replaces a larger one.</summary>
-    private async Task ShowCoverAsync(TelegramMediaItem item, Grid frame, CancellationToken ct)
+    /// <param name="onFile">Gets the complete file of the track, now or when it has been downloaded.</param>
+    private async Task ShowCoverAsync(TelegramMediaItem item, Grid frame, Action<string> onFile, CancellationToken ct)
     {
         var shown = 0u;
         var wanted = (uint)Math.Ceiling(Covers.Largest * (Root.XamlRoot?.RasterizationScale ?? 1));
@@ -860,7 +880,11 @@ public sealed partial class MainWindow
 
         Task<bool> TryTrackAsync(string path) => TryAsync(async () => await Covers.InFileAsync(path, wanted));
 
-        _onTrackFile = path => _ = TryTrackAsync(path);
+        _onTrackFile = path =>
+        {
+            onFile(path);
+            _ = TryTrackAsync(path);
+        };
         await TryAsync(async () =>
         {
             if (string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
@@ -871,6 +895,8 @@ public sealed partial class MainWindow
             return stream;
         });
         var file = _trackFile.Key == item.Key ? _trackFile.Path : item.IsDownloaded ? item.LocalPath : null;
+        if (!string.IsNullOrEmpty(file))
+            onFile(file);
         var isInFile = !string.IsNullOrEmpty(file) && await TryTrackAsync(file);
         await TryTelegramAsync(item.ThumbnailFileId);
         if (!isInFile && shown < wanted)
