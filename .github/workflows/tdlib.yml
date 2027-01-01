@@ -1,0 +1,440 @@
+# Builds TDLib (tdjson.dll) for Windows x64 on a GitHub runner instead of the developer's PC.
+# Result: an artifact with tdjson.dll, libcrypto-3-x64.dll, libssl-3-x64.dll, libz.dll,
+# tdlib-build.json (TDLib commit, version, vcpkg commit, compiler), SHA256SUMS.txt and licenses.
+# Optionally the same files as a prerelease on GitHub Releases (input release_tag).
+# Start it by hand: Actions, this workflow, Run workflow.
+
+name: TDLib (tdjson.dll, win-x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tdlib_commit:
+        description: "TDLib commit on tdlib/td master (7-40 hex). Default: ee3379b45 (1.8.73 from master)"
+        required: true
+        default: ee3379b451a1abcbaec374481991b5edcb3e412f
+      vcpkg_commit:
+        description: "microsoft/vcpkg commit (full 40 hex): versions of OpenSSL, zlib, gperf"
+        required: true
+        default: d07e37a8b507a250a09696253b41e1a82df0240e
+      required_methods:
+        description: "TDLib methods the smoke test must know, comma separated"
+        required: true
+        default: getNewsfeed,setNewsfeedSources,readNewsfeed,getRecommendedNewsfeed,setNewsfeedChatIsHidden,getNewsfeedSponsoredMessages
+      force_rebuild:
+        description: "Ignore the cached result and build again"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Empty = artifact only. Otherwise make a prerelease with this tag, e.g. tdlib-1.8.73-ee3379b45"
+        required: false
+        default: ""
+
+# Read only by default. Only the release job gets contents: write.
+permissions:
+  contents: read
+
+concurrency:
+  group: tdlib-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Bump to throw away every cache this workflow made.
+  CACHE_VERSION: "1"
+  TRIPLET: x64-windows-rel
+  # The installer and the app expect exactly these files next to tdjson.dll.
+  EXPECTED_DLLS: tdjson.dll,libcrypto-3-x64.dll,libssl-3-x64.dll,libz.dll
+  VCPKG_DISABLE_METRICS: "1"
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    # windows-2022 = Visual Studio 2022 (MSVC v143), the same compiler as the local build.
+    # windows-latest is already Windows Server 2025 with Visual Studio 2026.
+    runs-on: windows-2022
+    timeout-minutes: 240
+    outputs:
+      td_sha: ${{ steps.src.outputs.td_sha }}
+      version: ${{ steps.src.outputs.version }}
+      artifact: ${{ steps.src.outputs.artifact }}
+    steps:
+      - name: Check inputs, get TDLib sources
+        id: src
+        env:
+          TD_INPUT: ${{ inputs.tdlib_commit }}
+          VCPKG_INPUT: ${{ inputs.vcpkg_commit }}
+          METHODS_INPUT: ${{ inputs.required_methods }}
+          TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $td = $env:TD_INPUT.Trim().ToLowerInvariant()
+          $vc = $env:VCPKG_INPUT.Trim().ToLowerInvariant()
+          if ($td -notmatch '^[0-9a-f]{7,40}$') { throw "tdlib_commit must be 7-40 hex characters" }
+          if ($vc -notmatch '^[0-9a-f]{40}$') { throw "vcpkg_commit must be a full 40-character commit" }
+          if ($env:METHODS_INPUT -notmatch '^[A-Za-z0-9]+(,[A-Za-z0-9]+)*$') { throw "required_methods: names separated by commas, no spaces" }
+          if ($env:TAG_INPUT -and $env:TAG_INPUT -notmatch '^tdlib-[0-9A-Za-z._-]{1,80}$') { throw "release_tag must look like tdlib-1.8.73-ee3379b45" }
+
+          git init -q td
+          git -C td remote add origin https://github.com/tdlib/td.git
+          if ($td.Length -eq 40) {
+            git -C td fetch -q --depth 1 origin $td
+            if ($LASTEXITCODE) { throw "TDLib commit $td not found" }
+            $full = $td
+          } else {
+            # GitHub can't fetch a short hash directly: fetch master history without file contents and resolve it.
+            git -C td fetch -q --filter=blob:none origin master
+            if ($LASTEXITCODE) { throw "Could not fetch tdlib/td master" }
+            $full = (git -C td rev-parse --verify --quiet "$td^{commit}")
+            if (-not $full) { throw "Short hash $td is not on tdlib/td master. Give the full 40-character commit." }
+          }
+          git -C td -c advice.detachedHead=false checkout -q $full
+          if ($LASTEXITCODE) { throw "checkout $full failed" }
+
+          $m = Select-String -Path td/CMakeLists.txt -Pattern 'project\(TDLib VERSION ([0-9.]+)' | Select-Object -First 1
+          if (-not $m) { throw "No TDLib version in CMakeLists.txt" }
+          $version = $m.Matches[0].Groups[1].Value
+          $short = $full.Substring(0, 9)
+          $date = git -C td log -1 --format=%cI
+          $subject = git -C td log -1 --format=%s
+
+          "td_sha=$full" >> $env:GITHUB_OUTPUT
+          "td_short=$short" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "vcpkg_sha=$vc" >> $env:GITHUB_OUTPUT
+          "artifact=tdjson-win-x64-$version-$short" >> $env:GITHUB_OUTPUT
+          "td_date=$date" >> $env:GITHUB_OUTPUT
+          "TD_SUBJECT=$subject" >> $env:GITHUB_ENV
+          "TDLib $version, commit $full ($date)"
+
+      - name: Restore finished build
+        id: result
+        if: ${{ !inputs.force_rebuild }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          key: tdjson-v${{ env.CACHE_VERSION }}-${{ env.TRIPLET }}-${{ steps.src.outputs.td_sha }}-${{ steps.src.outputs.vcpkg_sha }}
+
+      # ---------- Everything below up to "Save finished build" runs only when there is no cached result ----------
+
+      - name: Set up MSVC x64 (Visual Studio 2022)
+        if: steps.result.outputs.cache-hit != 'true'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Show tools
+        if: steps.result.outputs.cache-hit != 'true'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake --version
+          ninja --version
+          if ($LASTEXITCODE) { throw "Ninja is not on PATH" }
+          "MSVC: $env:VCToolsVersion, VS: $env:VSCMD_VER"
+
+      - name: Get vcpkg at the pinned commit
+        if: steps.result.outputs.cache-hit != 'true'
+        env:
+          VCPKG_SHA: ${{ steps.src.outputs.vcpkg_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init -q vcpkg
+          git -C vcpkg remote add origin https://github.com/microsoft/vcpkg.git
+          git -C vcpkg fetch -q --depth 1 origin $env:VCPKG_SHA
+          if ($LASTEXITCODE) { throw "vcpkg commit $env:VCPKG_SHA not found" }
+          git -C vcpkg -c advice.detachedHead=false checkout -q $env:VCPKG_SHA
+          ./vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          if ($LASTEXITCODE) { throw "bootstrap-vcpkg failed" }
+
+          # Same overlay triplet as the local build: x64, dynamic libraries, release only.
+          New-Item -ItemType Directory -Force triplets | Out-Null
+          @(
+            'set(VCPKG_TARGET_ARCHITECTURE x64)'
+            'set(VCPKG_CRT_LINKAGE dynamic)'
+            'set(VCPKG_LIBRARY_LINKAGE dynamic)'
+            'set(VCPKG_BUILD_TYPE release)'
+          ) | Set-Content -Encoding ascii "triplets/$env:TRIPLET.cmake"
+
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/vcpkg-bin" | Out-Null
+          "VCPKG_ROOT=$env:GITHUB_WORKSPACE\vcpkg" >> $env:GITHUB_ENV
+          "VCPKG_BINARY_SOURCES=clear;files,$env:RUNNER_TEMP\vcpkg-bin,readwrite" >> $env:GITHUB_ENV
+
+      - name: Restore vcpkg packages
+        id: vcpkg-cache
+        if: steps.result.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-bin
+          key: vcpkg-v${{ env.CACHE_VERSION }}-${{ env.TRIPLET }}-${{ steps.src.outputs.vcpkg_sha }}
+
+      - name: Build OpenSSL, zlib, gperf (vcpkg)
+        if: steps.result.outputs.cache-hit != 'true'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:VCPKG_ROOT/vcpkg.exe" install gperf openssl zlib `
+            --triplet $env:TRIPLET --host-triplet $env:TRIPLET `
+            --overlay-triplets "$env:GITHUB_WORKSPACE/triplets" --clean-after-build
+          if ($LASTEXITCODE) { throw "vcpkg install failed" }
+          & "$env:VCPKG_ROOT/vcpkg.exe" list --triplet $env:TRIPLET
+
+      - name: Save vcpkg packages
+        if: steps.result.outputs.cache-hit != 'true' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-bin
+          key: vcpkg-v${{ env.CACHE_VERSION }}-${{ env.TRIPLET }}-${{ steps.src.outputs.vcpkg_sha }}
+
+      - name: Build tdjson
+        if: steps.result.outputs.cache-hit != 'true'
+        env:
+          TD_SHA: ${{ steps.src.outputs.td_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $gperf = "$env:VCPKG_ROOT/installed/$env:TRIPLET/tools/gperf/gperf.exe"
+          if (-not (Test-Path $gperf)) { throw "gperf.exe not found at $gperf" }
+          cmake -S td -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=$env:TRIPLET" `
+            "-DVCPKG_OVERLAY_TRIPLETS=$env:GITHUB_WORKSPACE/triplets" `
+            -DVCPKG_MANIFEST_MODE=OFF `
+            "-DGPERF_EXECUTABLE=$gperf" `
+            "-DTD_GIT_COMMIT_HASH=$env:TD_SHA" `
+            -DCMAKE_DISABLE_FIND_PACKAGE_Readline=TRUE
+          if ($LASTEXITCODE) { throw "cmake configure failed" }
+          # 4 cores on a standard Windows runner for a public repository.
+          $jobs = [Environment]::ProcessorCount
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          cmake --build build --target tdjson --parallel $jobs
+          if ($LASTEXITCODE) { throw "tdjson build failed" }
+          "tdjson built in $([math]::Round($sw.Elapsed.TotalMinutes, 1)) min with $jobs jobs"
+
+      - name: Collect tdjson.dll and its libraries
+        if: steps.result.outputs.cache-hit != 'true'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = "$env:VCPKG_ROOT/installed/$env:TRIPLET/bin"
+          New-Item -ItemType Directory -Force out, out/licenses | Out-Null
+          Copy-Item build/tdjson.dll out/
+
+          # Follow imports: copy every DLL that vcpkg built, skip Windows and the VC++ runtime.
+          $queue = [Collections.Generic.Queue[string]]::new(); $queue.Enqueue('tdjson.dll')
+          $seen = @{}
+          while ($queue.Count) {
+            $name = $queue.Dequeue()
+            if ($seen[$name]) { continue }; $seen[$name] = $true
+            $deps = dumpbin /nologo /dependents "out/$name" | Where-Object { $_ -match '^\s+\S+\.dll\s*$' } | ForEach-Object { $_.Trim() }
+            foreach ($d in $deps) {
+              if (Test-Path "$bin/$d") {
+                if (-not (Test-Path "out/$d")) { Copy-Item "$bin/$d" out/ }
+                $queue.Enqueue($d)
+              }
+            }
+          }
+
+          $got = (Get-ChildItem out -Filter *.dll | ForEach-Object Name | Sort-Object) -join ','
+          $want = (($env:EXPECTED_DLLS -split ',') | Sort-Object) -join ','
+          "DLLs: $got"
+          if ($got -ne $want) { throw "Expected $want, got $got. The installer expects the old names; check before using this build." }
+
+          # The app calls the old td_json_client_* functions, the smoke test the new ones.
+          $exports = dumpbin /nologo /exports out/tdjson.dll | Out-String
+          foreach ($f in 'td_json_client_create','td_json_client_send','td_json_client_receive','td_json_client_destroy','td_json_client_execute','td_create_client_id','td_send','td_receive','td_execute') {
+            if ($exports -notmatch "\b$f\b") { throw "tdjson.dll does not export $f" }
+          }
+
+          Copy-Item td/LICENSE_1_0.txt out/licenses/TDLib-LICENSE_1_0.txt
+          foreach ($p in 'openssl','zlib') { Copy-Item "$env:VCPKG_ROOT/installed/$env:TRIPLET/share/$p/copyright" "out/licenses/$p-copyright.txt" }
+
+          # Compiler and vcpkg package versions, written once when the files are built.
+          $ports = & "$env:VCPKG_ROOT/vcpkg.exe" list --triplet $env:TRIPLET --x-json | ConvertFrom-Json -AsHashtable
+          @{
+            msvc_tools = $env:VCToolsVersion
+            visual_studio = $env:VSCMD_VER
+            runner_image = "$env:ImageOS $env:ImageVersion"
+            vcpkg_ports = ($ports.Values | ForEach-Object { "$($_.package_name) $($_.version)#$($_.port_version)" } | Sort-Object)
+            built_at = (Get-Date).ToUniversalTime().ToString('o')
+          } | ConvertTo-Json | Set-Content -Encoding utf8 out/build-env.json
+
+      - name: Save finished build
+        if: steps.result.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          key: tdjson-v${{ env.CACHE_VERSION }}-${{ env.TRIPLET }}-${{ steps.src.outputs.td_sha }}-${{ steps.src.outputs.vcpkg_sha }}
+
+      # ---------- Runs every time, also on a cached result ----------
+
+      - name: Smoke test (load tdjson.dll, version, commit, methods)
+        env:
+          TD_SHA: ${{ steps.src.outputs.td_sha }}
+          TD_VERSION: ${{ steps.src.outputs.version }}
+          METHODS: ${{ inputs.required_methods }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = (Resolve-Path out).Path
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Td {
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+              static extern IntPtr LoadLibraryExW(string path, IntPtr file, uint flags);
+              [DllImport("kernel32.dll", CharSet = CharSet.Ansi, ExactSpelling = true)]
+              static extern IntPtr GetProcAddress(IntPtr module, string name);
+              [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate IntPtr ExecuteFn(IntPtr request);
+              [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int CreateFn();
+              [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void SendFn(int id, IntPtr request);
+              [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate IntPtr ReceiveFn(double timeout);
+              static ExecuteFn execute; static CreateFn create; static SendFn send; static ReceiveFn receive;
+              static T Get<T>(IntPtr h, string name) where T : Delegate {
+                  IntPtr p = GetProcAddress(h, name);
+                  if (p == IntPtr.Zero) throw new Exception("No export " + name);
+                  return Marshal.GetDelegateForFunctionPointer<T>(p);
+              }
+              // LOAD_WITH_ALTERED_SEARCH_PATH: libssl, libcrypto and libz are taken from the folder of tdjson.dll.
+              public static void Load(string path) {
+                  IntPtr h = LoadLibraryExW(path, IntPtr.Zero, 0x00000008);
+                  if (h == IntPtr.Zero) throw new Exception("LoadLibraryEx failed, Win32 error " + Marshal.GetLastWin32Error());
+                  execute = Get<ExecuteFn>(h, "td_execute"); create = Get<CreateFn>(h, "td_create_client_id");
+                  send = Get<SendFn>(h, "td_send"); receive = Get<ReceiveFn>(h, "td_receive");
+              }
+              public static string Execute(string json) {
+                  IntPtr s = Marshal.StringToCoTaskMemUTF8(json);
+                  try { IntPtr r = execute(s); return r == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(r); }
+                  finally { Marshal.FreeCoTaskMem(s); }
+              }
+              public static int Create() { return create(); }
+              public static void Send(int id, string json) {
+                  IntPtr s = Marshal.StringToCoTaskMemUTF8(json);
+                  try { send(id, s); } finally { Marshal.FreeCoTaskMem(s); }
+              }
+              public static string Receive(double timeout) {
+                  IntPtr r = receive(timeout);
+                  return r == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(r);
+              }
+          }
+          '@
+          [Td]::Load("$dir\tdjson.dll")
+
+          # Every library must come from out/, not from Git, Perl or another copy on the runner.
+          $mods = (Get-Process -Id $PID).Modules | Where-Object { ($env:EXPECTED_DLLS -split ',') -contains $_.ModuleName }
+          foreach ($m in $mods) { "$($m.ModuleName) <- $($m.FileName)"; if (-not $m.FileName.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { throw "$($m.ModuleName) was loaded from $($m.FileName)" } }
+          if ($mods.Count -ne ($env:EXPECTED_DLLS -split ',').Count) { throw "Not every library was loaded from out/" }
+
+          [void][Td]::Execute('{"@type":"setLogVerbosityLevel","new_verbosity_level":1}')
+          $v = [Td]::Execute('{"@type":"getOption","name":"version"}') | ConvertFrom-Json
+          $c = [Td]::Execute('{"@type":"getOption","name":"commit_hash"}') | ConvertFrom-Json
+          "version = $($v.value), commit_hash = $($c.value)"
+          if ($v.value -ne $env:TD_VERSION) { throw "version is '$($v.value)', expected $env:TD_VERSION" }
+          if ($c.value -ne $env:TD_SHA) { throw "commit_hash is '$($c.value)', expected $env:TD_SHA" }
+
+          # A method TDLib doesn't know answers "Unknown class". A known one that can't run synchronously gives another error.
+          $missing = @()
+          foreach ($name in $env:METHODS -split ',') {
+            $r = [Td]::Execute("{`"@type`":`"$name`"}")
+            "td_execute $name -> $r"
+            if ($r -match 'Unknown class') { $missing += $name }
+          }
+          if ($missing) { throw "TDLib doesn't know: $($missing -join ', ')" }
+
+          # Same through a client, without sign-in or network: TDLib answers before setTdlibParameters.
+          $id = [Td]::Create()
+          [Td]::Send($id, '{"@type":"getNewsfeed","from_read_position":false,"offset":0,"limit":1,"@extra":"probe"}')
+          $answer = $null; $until = (Get-Date).AddSeconds(30)
+          while (-not $answer -and (Get-Date) -lt $until) {
+            $r = [Td]::Receive(1.0)
+            if ($r -and ($r | ConvertFrom-Json).'@extra' -eq 'probe') { $answer = $r }
+          }
+          "client getNewsfeed -> $answer"
+          if (-not $answer) { throw "No answer to getNewsfeed in 30 s" }
+          if ($answer -match 'Unknown class') { throw "getNewsfeed is unknown to this tdjson.dll" }
+          [Td]::Send($id, '{"@type":"close"}')
+          $until = (Get-Date).AddSeconds(10)
+          while ((Get-Date) -lt $until) { $r = [Td]::Receive(1.0); if ($r -match 'authorizationStateClosed') { 'client closed'; break } }
+
+      - name: Write tdlib-build.json and SHA256SUMS.txt
+        env:
+          TD_SHA: ${{ steps.src.outputs.td_sha }}
+          TD_VERSION: ${{ steps.src.outputs.version }}
+          TD_DATE: ${{ steps.src.outputs.td_date }}
+          VCPKG_SHA: ${{ steps.src.outputs.vcpkg_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dlls = Get-ChildItem out -Filter *.dll | Sort-Object Name
+          $hashes = [ordered]@{}
+          foreach ($f in $dlls) { $hashes[$f.Name] = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+          $envInfo = Get-Content out/build-env.json -Raw | ConvertFrom-Json
+          [ordered]@{
+            tdlib_version = $env:TD_VERSION
+            tdlib_commit = $env:TD_SHA
+            tdlib_commit_date = $env:TD_DATE
+            tdlib_commit_subject = $env:TD_SUBJECT
+            vcpkg_commit = $env:VCPKG_SHA
+            triplet = $env:TRIPLET
+            build = $envInfo
+            workflow_run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            sha256 = $hashes
+          } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 out/tdlib-build.json
+          # Same format as sha256sum, so `sha256sum -c` and Get-FileHash both work.
+          ($hashes.GetEnumerator() | ForEach-Object { "$($_.Value) *$($_.Key)" }) -join "`n" | Set-Content -NoNewline -Encoding ascii out/SHA256SUMS.txt
+          Get-Content out/tdlib-build.json
+
+          "### TDLib $env:TD_VERSION ($($env:TD_SHA.Substring(0,9)))" >> $env:GITHUB_STEP_SUMMARY
+          "| File | Size | SHA-256 |" >> $env:GITHUB_STEP_SUMMARY
+          "|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($f in $dlls) { "| $($f.Name) | $([math]::Round($f.Length/1MB,1)) MB | ``$($hashes[$f.Name])`` |" >> $env:GITHUB_STEP_SUMMARY }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.src.outputs.artifact }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    # Only when release_tag is filled in. The only job that may write to the repository.
+    needs: build
+    if: ${{ inputs.release_tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: out
+
+      - name: Make prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          TD_SHA: ${{ needs.build.outputs.td_sha }}
+          TD_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum -c SHA256SUMS.txt
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; not overwriting it." >&2
+            exit 1
+          fi
+          (cd licenses && zip -q ../licenses.zip ./*)
+          {
+            echo "tdjson.dll and libraries for TG-Media, Windows x64."
+            echo
+            echo "TDLib $TD_VERSION, commit https://github.com/tdlib/td/commit/$TD_SHA"
+            echo "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo '```'
+            cat SHA256SUMS.txt
+            echo
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "TDLib $TD_VERSION (${TD_SHA:0:9}) for TG-Media" --notes-file notes.md \
+            tdjson.dll libcrypto-3-x64.dll libssl-3-x64.dll libz.dll tdlib-build.json SHA256SUMS.txt licenses.zip
