@@ -320,7 +320,7 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 3. Player bar and the "downloaded" mark: done, see above.
 4. Big player (`MediaPlayerOverlay.cs`): done, see above.
 5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
-6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work).
+6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work). At about 700 px the names vanish from the table and the playlist, only size and date stay: give up those columns first, keep the name. Put off by the user (01.01.2027).
 7. Playlist header: done, see above.
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
