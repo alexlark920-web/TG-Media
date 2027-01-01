@@ -1004,10 +1004,10 @@ public sealed partial class MainWindow : Window
         }
 
         // 0. What the chat is used as: files, photos or music
-        var modeKey = isGlobalSearch ? "find" : chat is null ? null : ModeKey(chat, topic);
+        var modeKey = chat is null ? null : ModeKey(chat, topic);
         List<ChatMode> Modes() => isGlobalSearch ? [ChatMode.Feed, ChatMode.Files, ChatMode.Gallery, ChatMode.Playlist] : _modeOrder;
-        var queueKey = isGlobalSearch ? null : modeKey; // Results of one search must not change a queue made from another.
-        var chatMode = ChatModes.Of(_chatModes, modeKey, Modes());
+        var queueKey = modeKey; // None for the search of all chats: results of one search must not change a queue made from another.
+        var chatMode = isGlobalSearch ? ChatModes.OfSearch(restore) : ChatModes.Of(_chatModes, modeKey, Modes());
         var modeTabs = new ContentControl();
         var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var chatMenu = new Button { Content = Icon("\uE712", 15), Width = 34, Height = 34, Padding = new Thickness(0), CornerRadius = new CornerRadius(17) };
@@ -2109,11 +2109,14 @@ public sealed partial class MainWindow : Window
 
         void SetChatMode(ChatMode mode)
         {
-            if (mode == chatMode || modeKey is null)
+            if (mode == chatMode || (modeKey is null && !isGlobalSearch))
                 return;
             chatMode = mode;
-            _chatModes[modeKey] = (int)mode;
-            SavePreferences();
+            if (modeKey is not null)
+            {
+                _chatModes[modeKey] = (int)mode;
+                SavePreferences();
+            }
             ApplyChatMode();
             Motion.Enter(listHost, fromY: 12);
             if (isGlobalSearch && !wasSearched && string.IsNullOrWhiteSpace(searchBox.Text))
@@ -2331,7 +2334,7 @@ public sealed partial class MainWindow : Window
         _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
 
         // Left before it was shown again: the old view is still the one to come back to.
-        _capturePage = () => restore ?? (chatMode == ChatMode.Feed ? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, 0, feed!.Count, feed.Top, Tag: tag) : null) ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey, tag);
+        _capturePage = () => restore ?? (chatMode == ChatMode.Feed ? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, 0, feed!.Count, feed.Top, Tag: tag, Mode: chatMode) : null) ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey, tag, chatMode);
 
         if (HasAds(chat) && topic is null)
             _ = AddAdsAsync();

@@ -34,6 +34,9 @@ internal static partial class ChatModes
     public static ChatMode Of(IReadOnlyDictionary<string, int> chosen, string? chat, IReadOnlyList<ChatMode> order) =>
         chat is null ? ChatMode.Files : chosen.TryGetValue(chat, out var mode) && Enum.IsDefined((ChatMode)mode) ? (ChatMode)mode : order[0];
 
+    /// <summary>The search of all chats starts with posts every time, only Back returns to the category that was left.</summary>
+    public static ChatMode OfSearch(PageState? left) => left?.Mode ?? ChatMode.Feed;
+
     /// <summary>Splits files that are already sorted by date into months.</summary>
     public static List<FileSection> Months(IReadOnlyList<DateTime> dates)
     {

@@ -375,7 +375,7 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - Waits for: the files of the bot. The current version is on the user's work PC (worked on there with Codex), do not look for it on this one. Without its token and keys.
 
 ### Posts in the search of all chats (01.01.2027, asked for by the user)
-- The page "Поиск" threw away messages without a file. Now it has categories above the field: posts (the first and usual one), files, photos and videos, music (`Modes()` in `RenderExplorerWorkspaceAsync`, remembered under the key "find"). Posts are a feed of the results (`SearchPostsAsync`), the name of the chat opens the chat.
+- The page "Поиск" threw away messages without a file. Now it has categories above the field: posts (the first and usual one), files, photos and videos, music (`Modes()` in `RenderExplorerWorkspaceAsync`, always opened with posts: the user's decision; only Back returns to the category that was left, `ChatModes.OfSearch`). Posts are a feed of the results (`SearchPostsAsync`), the name of the chat opens the chat.
 - The search starts 0.6 s after typing stops, from 2 letters on: with Enter alone the user saw only chats and took it for a search without posts. Sponsored chats still come only after Enter.
 - A file found by its name and without a caption is not among posts (`Feed.HasWords`). Posts are told apart by chat and number (`Key`): channels number their messages separately.
 - Telegram looks for words, so a part of a word may find nothing. A click opens the chat, not the place of the post in it.

@@ -46,6 +46,7 @@ internal sealed record NavLocation(NavKind Kind, string? List = null, long ChatI
 /// <summary>What a page looked like when it was left, so that Back brings it back.</summary>
 /// <param name="WasSearched">The query was sent, not only typed.</param>
 /// <param name="Count">How many items had been loaded.</param>
+/// <param name="Mode">The category of the search of all chats. Chats keep theirs in the preferences.</param>
 /// <param name="Top">The first visible item and how far it was scrolled past the edge. Null: the list was at its top.</param>
 internal sealed record PageState(
     string Query,
@@ -54,7 +55,8 @@ internal sealed record PageState(
     int Count = 0,
     ((long, long, int) Key, double Past)? Top = null,
     (long, long, int)? Selected = null,
-    SavedTag? Tag = null);
+    SavedTag? Tag = null,
+    ChatMode? Mode = null);
 
 /// <summary>Back and Forward, as in a browser or Explorer.</summary>
 internal sealed class NavigationHistory(NavLocation start)

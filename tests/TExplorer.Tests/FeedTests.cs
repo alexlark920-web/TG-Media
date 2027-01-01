@@ -110,6 +110,14 @@ public class FeedTests
     }
 
     [Fact]
+    public void TheSearchOfAllChatsStartsWithPosts()
+    {
+        Assert.Equal(ChatMode.Feed, ChatModes.OfSearch(null));
+        Assert.Equal(ChatMode.Feed, ChatModes.OfSearch(new PageState("word")));
+        Assert.Equal(ChatMode.Files, ChatModes.OfSearch(new PageState("word", Mode: ChatMode.Files))); // Back.
+    }
+
+    [Fact]
     public void TheFirstModeIsForChatsWithoutAChoice()
     {
         var order = ChatModes.Order(null);
