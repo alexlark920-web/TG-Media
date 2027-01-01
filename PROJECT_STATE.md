@@ -303,6 +303,9 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - The demo no longer shows photos in the playlist of "Дизайн-архив".
 - Verified: 468 tests, demo at 1440, 1300, 1180, 1100, 900 and 700 px, Russian, English, Ukrainian, dark and light: both menus, download of music and photos, selection, sleep timer (it stopped the music after the track), speed. Not verified: keyboard and mouse by hand, a chat without the right to post, a topic, a paused download, the real account.
 
+### Covers from the internet: not for now (decided by the user, 01.01.2027)
+- Covers come only from the file and from Telegram. Do not add a search in MusicBrainz / Cover Art Archive or Last.fm unless the user asks again. The research by Duet was not checked here.
+
 ### Big player: larger cover, every button once (01.01.2027, by the spec of Duet)
 - The cover takes the free height of the big player, 120 to 360 px (`Covers.Fit`): 360 at 1440x900, 256 at 900x640, 224 there with the playlist open. In a very low window the line under the title goes first, then the cover. Without a picture a note of the same size.
 - Sources, each only when it is larger than the one before: mini preview, the picture inside the complete file (`Covers.InFileAsync`, the shell of Windows), `album_cover_thumbnail`, and if the file has none, the widest of `external_album_covers` (`LargeCoverFileId`). Nothing is asked outside Telegram.
