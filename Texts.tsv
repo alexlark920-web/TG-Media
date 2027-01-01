@@ -835,3 +835,7 @@ Telegram сейчас не даёт поставить метку	Telegram does 
 Фильтр по меткам	Filter by tags	Фільтр за мітками
 Метка {0}, сообщений: {1}	Tag {0}, messages: {1}	Мітка {0}, повідомлень: {1}
 Файлов с этой меткой здесь нет.	There are no files with this tag here.	Файлів із цією міткою тут немає.
+TG-Media работает через Telegram API, но это не официальная программа Telegram.	TG-Media works through the Telegram API but is not an official Telegram app.	TG-Media працює через Telegram API, але це не офіційна програма Telegram.
+Ключи уже есть в программе. Свои api_id и api_hash с сайта my.telegram.org нужны, только если с ними не получается войти.	The app already has keys. You need your own api_id and api_hash from my.telegram.org only if signing in with them does not work.	Ключі вже є у програмі. Свої api_id та api_hash із сайту my.telegram.org потрібні, лише якщо з ними не вдається ввійти.
+Вернуть ключи программы	Use the app’s keys again	Повернути ключі програми
+Войти со своими ключами	Sign in with my own keys	Увійти зі своїми ключами

@@ -28,7 +28,7 @@ public sealed partial class MainWindow : Window
 {
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     private readonly AccessibilitySettings _accessibility = new();
-    private readonly MainViewModel _vm = new();
+    private readonly MainViewModel _vm = new(builtIn: AppKeys.BuiltIn);
     private readonly Grid _layout = new();
     private readonly StackPanel _content = new();
     private readonly TextBlock _status = new();
@@ -60,6 +60,7 @@ public sealed partial class MainWindow : Window
     private readonly HashSet<long> _expandedForumChatIds = [];
     private readonly Dictionary<long, IReadOnlyList<TelegramForumTopic>> _forumTopicsCache = [];
 
+    private Button? _signInButton;
     private TextBox? _settingsApiId;
     private PasswordBox? _settingsApiHash;
     private TextBlock? _settingsResult;
@@ -166,7 +167,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 #endif
-        if (_vm.HasSavedCredentials())
+        if (_vm.HasSession())
             AutoConnectSavedCredentials();
         else
             ShowConnect();
@@ -923,10 +924,12 @@ public sealed partial class MainWindow : Window
             LineHeight = 21
         });
 
-        if (!_vm.HasSavedCredentials() && _telegramService is null)
+        if (_telegramService is null)
             copy.Children.Add(new TextBlock
             {
-                Text = Tr("Для входа нужны ключи api_id и api_hash с сайта my.telegram.org. Как их получить, написано на следующем шаге."),
+                Text = _vm.HasCredentials()
+                    ? Tr("TG-Media работает через Telegram API, но это не официальная программа Telegram.")
+                    : Tr("Для входа нужны ключи api_id и api_hash с сайта my.telegram.org. Как их получить, написано на следующем шаге."),
                 FontSize = 13,
                 Foreground = ThemeBrush("MutedBrush"),
                 TextWrapping = TextWrapping.Wrap
@@ -935,11 +938,16 @@ public sealed partial class MainWindow : Window
         var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var connect = new Button
         {
-            Content = _telegramService is not null && IsSignedOut ? Tr("Продолжить вход") : _vm.HasSavedCredentials() ? Tr("Настройки подключения") : Tr("Войти в Telegram"),
+            Content = _telegramService is not null && IsSignedOut ? Tr("Продолжить вход") : _vm.HasSession() ? Tr("Настройки подключения") : Tr("Войти в Telegram"),
             Style = AccentButtonStyle,
             Padding = new Thickness(16, 10, 16, 10)
         };
-        connect.Click += (_, _) => Navigate(new NavLocation(NavKind.Settings));
+        connect.Click += async (_, _) =>
+        {
+            Navigate(new NavLocation(NavKind.Settings));
+            if (_telegramService is null && _vm.HasCredentials() && _settingsApiId is not null && _settingsApiHash is not null && _settingsResult is not null)
+                await ConnectTelegramAsync(_settingsApiId, _settingsApiHash, _settingsResult);
+        };
         if (message is null)
             connect.Loaded += (_, _) => connect.Focus(FocusState.Programmatic);
         actionsRow.Children.Add(connect);
@@ -2676,28 +2684,57 @@ public sealed partial class MainWindow : Window
         var keys = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Left };
         keys.Children.Add(Note(_vm.HasSavedCredentials()
             ? Tr("Ключи приложения уже сохранены. Заполняйте поля, только если хотите их заменить.")
+            : _vm.HasBuiltInCredentials ? Tr("Ключи уже есть в программе. Свои api_id и api_hash с сайта my.telegram.org нужны, только если с ними не получается войти.")
             : Tr("Нужны ключи приложения: api_id и api_hash. Их выдаёт my.telegram.org, раздел API development tools. На этом компьютере они хранятся зашифрованными.")));
-        var inset = _telegramService is null ? 0 : 34; // Folded keys stand inside the padding of the expander.
+        var isFolded = _telegramService is not null || _vm.HasBuiltInCredentials;
+        var inset = isFolded ? 34 : 0; // Folded keys stand inside the padding of the expander.
         var apiId = AtMost(new TextBox { Header = "api_id", PlaceholderText = Tr("Число") }, 340, inset);
         var apiHash = AtMost(new PasswordBox { Header = "api_hash", PlaceholderText = Tr("Секретный ключ") }, 340, inset);
         keys.Children.Add(apiId);
         keys.Children.Add(apiHash);
         var connect = new Button
         {
-            Content = _telegramService is not null ? Tr("Подключиться заново") : Tr("Войти в Telegram"),
-            Style = AccentButtonStyle,
+            Content = _telegramService is not null ? Tr("Подключиться заново") : isFolded ? Tr("Войти со своими ключами") : Tr("Войти в Telegram"),
             Padding = new Thickness(16, 9, 16, 9)
         };
+        if (!isFolded || _telegramService is not null)
+            connect.Style = AccentButtonStyle;
         keys.Children.Add(connect);
+        if (_vm is { HasBuiltInCredentials: true } && _vm.HasSavedCredentials())
+        {
+            var forget = new Button { Content = Tr("Вернуть ключи программы"), Padding = new Thickness(14, 8, 14, 8) };
+            forget.Click += async (_, _) =>
+            {
+                try { _vm.ForgetSavedCredentials(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _settingsResult!.Text = Tr("Не удалось прочитать или сохранить ключи приложения.");
+                    return;
+                }
+                forget.Visibility = Visibility.Collapsed;
+                (apiId.Text, apiHash.Password) = ("", "");
+                await ConnectTelegramAsync(apiId, apiHash, _settingsResult!);
+            };
+            keys.Children.Add(forget);
+        }
         var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("MutedBrush"), FontSize = 12 };
         if (isSignedIn)
         {
             panel.Children.Add(Note(Tr("Вы вошли в аккаунт.")));
             panel.Children.Add(BuildSignOutButton(result));
         }
-        if (_telegramService is not null)
-            panel.Children.Add(new Expander { Header = Tr("Ключи приложения"), Content = keys });
-        else
+        if (_telegramService is null && isFolded)
+        {
+            var signIn = new Button { Content = Tr("Войти в Telegram"), Style = AccentButtonStyle, Padding = new Thickness(16, 9, 16, 9) };
+            signIn.Click += async (_, _) =>
+            {
+                (apiId.Text, apiHash.Password) = ("", "");
+                await ConnectTelegramAsync(apiId, apiHash, result);
+            };
+            panel.Children.Add(signIn);
+            _signInButton = signIn;
+        }
+        if (!isFolded)
         {
             panel.Children.Add(keys);
             apiId.Loaded += (_, _) => apiId.Focus(FocusState.Programmatic);
@@ -2711,6 +2748,8 @@ public sealed partial class MainWindow : Window
         feedback.Children.Add(_authActions);
         _authErrorText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("WarningTextBrush"), FontSize = 12 };
         feedback.Children.Add(_authErrorText);
+        if (isFolded)
+            panel.Children.Add(new Expander { Header = Tr("Ключи приложения"), Content = keys }); // Below the steps of signing in.
         _settingsApiId = apiId;
         _settingsApiHash = apiHash;
         _settingsResult = result;
@@ -2919,6 +2958,8 @@ public sealed partial class MainWindow : Window
         {
             ResetQrUiState();
             _telegramService = new TelegramService(_vm, credentials, client);
+            if (_signInButton is not null)
+                _signInButton.Visibility = Visibility.Collapsed; // The next steps come below it.
             SetSignInStep(null, isQr: false);
             _isPlaybackRestored = false;
             _telegramService.StatusChanged += SetTelegramStatus;
@@ -2992,7 +3033,7 @@ public sealed partial class MainWindow : Window
     private bool _isQrStep;
 
     /// <summary>Known for sure: while the saved session is being opened this is false.</summary>
-    private bool IsSignedOut => _telegramService is { } service ? !service.IsReady && _signInStep is not null : !_vm.HasSavedCredentials();
+    private bool IsSignedOut => _telegramService is { } service ? !service.IsReady && _signInStep is not null : !_vm.HasSession();
 
     private void SetSignInStep(Action? show, bool isQr)
     {

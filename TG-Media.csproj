@@ -40,4 +40,19 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageReference Include="tdlib.native.win-x64" Version="1.8.71" />
   </ItemGroup>
+  <!-- The Telegram keys of the program, from .env, which is not in git. Without it the program asks each user for their own. -->
+  <PropertyGroup>
+    <KeysFile Condition="'$(KeysFile)' == ''">$(MSBuildProjectDirectory)\.env</KeysFile>
+  </PropertyGroup>
+  <Target Name="AddTelegramKeys" BeforeTargets="GetAssemblyAttributes" Condition="Exists('$(KeysFile)')">
+    <PropertyGroup>
+      <_KeysText>$([System.IO.File]::ReadAllText('$(KeysFile)'))</_KeysText>
+      <_ApiId>$([System.Text.RegularExpressions.Regex]::Match($(_KeysText), '(?m)(?&lt;=^TG_API_ID=[ \t]*)[0-9]+').Value)</_ApiId>
+      <_ApiHash>$([System.Text.RegularExpressions.Regex]::Match($(_KeysText), '(?m)(?&lt;=^TG_API_HASH=[ \t]*)[0-9a-fA-F]+').Value)</_ApiHash>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_ApiId)' != '' And '$(_ApiHash)' != ''">
+      <AssemblyMetadata Include="TG_API_ID" Value="$(_ApiId)" />
+      <AssemblyMetadata Include="TG_API_HASH" Value="$(_ApiHash)" />
+    </ItemGroup>
+  </Target>
 </Project>

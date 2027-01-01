@@ -11,6 +11,7 @@ public sealed class MainViewModel
     internal const string DataDirectoryVariable = "TEXPLORER_DATA_DIR";
 
     private readonly string _dataDirectory;
+    private readonly TelegramCredentials? _builtIn;
     private readonly string _credentialPath;
     private readonly string _themePath;
     private readonly string _databaseKeyPath;
@@ -36,8 +37,10 @@ public sealed class MainViewModel
         }
     }
 
-    public MainViewModel(string? dataDirectory = null)
+    /// <param name="builtIn">The keys of the program itself, if it has them.</param>
+    internal MainViewModel(string? dataDirectory = null, TelegramCredentials? builtIn = null)
     {
+        _builtIn = builtIn;
         dataDirectory ??= Environment.GetEnvironmentVariable(DataDirectoryVariable);
         _dataDirectory = string.IsNullOrWhiteSpace(dataDirectory)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TExplorer")
@@ -48,7 +51,18 @@ public sealed class MainViewModel
         _viewPrefsPath = Path.Combine(_dataDirectory, "view.preferences");
     }
 
+    /// <summary>Keys of the user's own. They go before those of the program.</summary>
     public bool HasSavedCredentials() => File.Exists(_credentialPath);
+
+    public bool HasBuiltInCredentials => _builtIn is not null;
+
+    public bool HasCredentials() => _builtIn is not null || HasSavedCredentials();
+
+    /// <summary>There was a sign-in on this PC, so the program connects by itself at the start.</summary>
+    public bool HasSession() => HasSavedCredentials() || _builtIn is not null && File.Exists(_databaseKeyPath);
+
+    /// <summary>Goes back to the keys of the program.</summary>
+    public void ForgetSavedCredentials() => File.Delete(_credentialPath);
 
     public void SaveTheme(AppTheme theme)
     {
@@ -127,14 +141,18 @@ public sealed class MainViewModel
 
     internal TelegramCredentials? ReadCredentials()
     {
-        if (!File.Exists(_credentialPath)) return null;
+        if (!File.Exists(_credentialPath)) return _builtIn;
         var protectedBytes = File.ReadAllBytes(_credentialPath);
         byte[]? bytes = null;
         try
         {
             bytes = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser);
             var stored = JsonSerializer.Deserialize(bytes, TExplorerJsonContext.Default.StoredCredentials);
-            return stored is null ? null : new TelegramCredentials(stored.ApiId, stored.ApiHash);
+            return stored is null ? _builtIn : new TelegramCredentials(stored.ApiId, stored.ApiHash);
+        }
+        catch (Exception ex) when (_builtIn is not null && ex is (CryptographicException or JsonException))
+        {
+            return _builtIn; // Saved by another Windows user, or damaged.
         }
         finally
         {

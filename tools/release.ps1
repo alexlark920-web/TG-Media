@@ -6,6 +6,9 @@ if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
 $version = ([xml](Get-Content "$root\TG-Media.csproj" -Raw)).SelectSingleNode('//Version').InnerText
 $out = "$root\artifacts\release"
 $app = "$out\app-$version"
+# Without the keys every user would have to get their own.
+$keys = if (Test-Path "$root\.env") { Get-Content "$root\.env" } else { @() }
+if (-not ($keys -match '^TG_API_ID=\s*\d+\s*$') -or -not ($keys -match '^TG_API_HASH=\s*[0-9a-fA-F]{32}\s*$')) { throw 'Fill in TG_API_ID and TG_API_HASH in .env, see .env.example.' }
 if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
 
