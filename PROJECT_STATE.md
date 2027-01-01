@@ -280,6 +280,10 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 3. "Скачать" stands alone at the top right: move it down to "Загрузить ещё", or show it only with a selection. Checked in `WorkspaceOffline.cs`: it keeps the whole chat offline, not the selected files, so "only with a selection" does not fit.
 4. Sidebar headings in normal case: no longer needed, 1.1.2 has one list without these headings.
 
+### Queue: larger cover in the opened player (the user, 01.01.2027, not started)
+- In the big player the cover is about 176 px while most of the panel is empty (screenshot of the user). Let it grow with the window and take the free height above the title; nothing may overlap in a small window or with a title of two lines.
+- Look at the sharpness: the small picture from Telegram may be blurred at that size. Then take a larger one (`external_album_covers`, or the picture inside the downloaded file) before stretching it. Tracks without a cover keep the note tile.
+
 ### Queue: reactions and tags above the context menu (idea of the user, 01.01.2027, not started)
 - A row of emoji above the right-click menu of a file, as in Telegram. In ordinary chats it sets a reaction, in Saved Messages the same row sets tags, the ones Telegram Premium has there.
 - Show only what TDLib offers for the message (`getMessageAvailableReactions`); `are_tags` tells tags from reactions. Set and take back with `addMessageReaction` / `removeMessageReaction`; the chosen ones are marked.
