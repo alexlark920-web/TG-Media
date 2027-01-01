@@ -261,6 +261,7 @@ internal sealed class DemoTdClient : ITdClient
         "getStorageStatistics" => Storage(),
         "optimizeStorage" => Storage(_storage = 40L << 20),
         "getUser" => new() { ["@type"] = "user", ["first_name"] = "Анна", ["last_name"] = "Смирнова", ["type"] = new JsonObject { ["@type"] = (long)r["user_id"]! is BotId or MusicBotId ? "userTypeBot" : "userTypeRegular", ["is_inline"] = (long)r["user_id"]! == MusicBotId } },
+        "getSupergroupFullInfo" when NoteNews(method, r) is not null => FullInfo(-(long)r["supergroup_id"]!),
         "getSupergroup" => new()
         {
             ["@type"] = "supergroup",
@@ -361,7 +362,24 @@ internal sealed class DemoTdClient : ITdClient
         _ => []
     };
 
-    private static JsonObject Chat(long id) => new()
+    // As in TDLib: a group or channel tells its reactions only after its full info. TEXPLORER_DEMO_REACTIONS=0: then it has none.
+    private readonly HashSet<long> _knownInfo = [];
+    private static readonly bool HasReactions = Environment.GetEnvironmentVariable("TEXPLORER_DEMO_REACTIONS") != "0";
+
+    private bool IsReactionKnown(long chatId)
+    {
+        lock (_knownInfo)
+            return chatId > 0 || HasReactions && _knownInfo.Contains(chatId);
+    }
+
+    private JsonObject FullInfo(long chatId)
+    {
+        lock (_knownInfo)
+            _knownInfo.Add(chatId);
+        return new() { ["@type"] = "supergroupFullInfo" };
+    }
+
+    private JsonObject Chat(long id) => new()
     {
         ["@type"] = "chat",
         ["id"] = id,
@@ -369,6 +387,7 @@ internal sealed class DemoTdClient : ITdClient
         ["type"] = id > 0
             ? new JsonObject { ["@type"] = "chatTypePrivate", ["user_id"] = id }
             : new JsonObject { ["@type"] = "chatTypeSupergroup", ["supergroup_id"] = -id, ["is_channel"] = id != ForumId },
+        ["available_reactions"] = IsReactionKnown(id) ? new JsonObject { ["@type"] = "chatAvailableReactionsAll" } : new JsonObject { ["@type"] = "chatAvailableReactionsSome", ["reactions"] = new JsonArray() },
         ["photo"] = id is ForumId or PersonId ? new JsonObject { ["small"] = new JsonObject { ["id"] = (int)(60_000 + Math.Abs(id)) } } : null
     };
 
@@ -454,6 +473,8 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject ReactionInfo(long chatId, long id)
     {
+        if (!IsReactionKnown(chatId))
+            return [];
         var mine = _myReactions.GetValueOrDefault((chatId, id)) ?? [];
         var others = id % 3 == 0 ? new Dictionary<string, int>() : new() { ["👍"] = 1234, ["🔥"] = (int)(id % 90) + 1, ["777"] = 3 };
         foreach (var tag in mine)
@@ -551,7 +572,7 @@ internal sealed class DemoTdClient : ITdClient
     private static readonly SortedDictionary<long, string> _created = [];
 
     // A channel with "отказ" in its name is refused.
-    private static JsonObject CreateChannel(string title)
+    private JsonObject CreateChannel(string title)
     {
         if (title.Contains("отказ"))
             return Error(400, "CHANNELS_TOO_MUCH");

@@ -160,6 +160,32 @@ internal sealed partial class TelegramService
                             Log($"ads recommended={recommended}: {ads["@type"]} {ads["message"]} count={ads["messages"]?.AsArray().Count} first={ads["messages_before_first"]} between={ads["messages_between"]}");
                         }
                         break;
+                    case "reactions": // Do posts of the newsfeed get their reactions once the channel is known? Only reads, tells numbers.
+                        var posts = new List<JsonNode>();
+                        foreach (var item in JsonNode.Parse(await SendTdlibAsync("getRecommendedNewsfeed", new JsonObject { ["limit"] = 30, ["refresh"] = false }, _lifetime.Token))!["items"]?.AsArray() ?? [])
+                        {
+                            if ((item!["message"] ?? item["messages"]?[0]) is { } post)
+                                posts.Add(post);
+                        }
+                        async Task<(int Empty, int WithReactions, int Offered)> CountAsync()
+                        {
+                            var (empty, with, offered) = (0, 0, 0);
+                            foreach (var post in posts)
+                            {
+                                var (chatId, id) = ((long)post["chat_id"]!, (long)post["id"]!);
+                                var chat = JsonNode.Parse(await SendTdlibAsync("getChat", new JsonObject { ["chat_id"] = chatId }, _lifetime.Token))!["available_reactions"];
+                                empty += (string?)chat?["@type"] == "chatAvailableReactionsSome" && chat["reactions"]!.AsArray().Count == 0 ? 1 : 0;
+                                var again = JsonNode.Parse(await SendTdlibAsync("getMessages", Reactions.BuildGetMessages(chatId, [id]), _lifetime.Token))!["messages"]?[0];
+                                with += again?["interaction_info"]?["reactions"]?["reactions"]?.AsArray().Count > 0 ? 1 : 0;
+                                offered += (await GetAvailableReactionsAsync(chatId, id, _lifetime.Token)).Tags.Count > 0 ? 1 : 0;
+                            }
+                            return (empty, with, offered);
+                        }
+                        Log($"reactions: posts={posts.Count} chats={posts.Select(p => (long)p["chat_id"]!).Distinct().Count()} before={await CountAsync()}");
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
+                        var states = await Task.WhenAll(posts.Select(p => (long)p["chat_id"]!).Distinct().Select(LoadReactionsInChatAsync));
+                        Log($"reactions: loaded in {clock.ElapsedMilliseconds} ms on={states.Count(s => s == ReactionsInChat.On)} off={states.Count(s => s == ReactionsInChat.Off)} after={await CountAsync()}");
+                        break;
                     case "option":
                         Log(await SendTdlibAsync("getOption", new JsonObject { ["name"] = argument }, _lifetime.Token));
                         break;
