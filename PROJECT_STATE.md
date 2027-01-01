@@ -284,6 +284,7 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - A row of emoji above the right-click menu of a file, as in Telegram. In ordinary chats it sets a reaction, in Saved Messages the same row sets tags, the ones Telegram Premium has there.
 - Show only what TDLib offers for the message (`getMessageAvailableReactions`); `are_tags` tells tags from reactions. Set and take back with `addMessageReaction` / `removeMessageReaction`; the chosen ones are marked.
 - Tags in Saved Messages belong to Premium: without it do not imitate them, say so in the row or leave it out. Decide after a look at what TDLib answers on the user's account.
+- The user has Premium and allowed a check on the saved posts of their Saved Messages (01.01.2027). Read first; then one test tag on one post without tags, taken back at once. Tags that are there already and their names stay untouched. Not in other chats: reactions are seen by others.
 - Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
 - A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
 
