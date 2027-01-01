@@ -22,4 +22,18 @@ internal static class NarrowColumns
         }
         return hidden;
     }
+
+    public const double ViewIcon = 64;
+
+    /// <summary>Widths of the boxes above the list, so that none is cut off: the view gives up its word first, then the others shrink alike.</summary>
+    /// <param name="others">Full widths of the boxes that are shown beside the view.</param>
+    /// <param name="view">Full width of the view box, 0 when it is not shown.</param>
+    public static (double View, double Share) Filters(double room, IReadOnlyList<double> others, double view, double gap)
+    {
+        var gaps = gap * (others.Count - (view > 0 ? 0 : 1));
+        if (others.Sum() + view + gaps <= room)
+            return (view, 1);
+        view = Math.Min(view, ViewIcon);
+        return (view, Math.Clamp((room - gaps - view) / others.Sum(), 0, 1));
+    }
 }

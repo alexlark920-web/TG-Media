@@ -985,12 +985,13 @@ public sealed partial class MainWindow : Window
         var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var viewModeBox = BuildViewModeBox();
         toolbar.Children.Add(filters);
+        Action? fitFilters = null;
         toolbar.SizeChanged += (_, e) =>
         {
             // In a narrow window the search field gets a line of its own instead of disappearing.
             var narrow = e.NewSize.Width < 820;
             filters.Spacing = narrow ? 6 : 8;
-            viewModeBox.Width = narrow ? 140 : 168;
+            fitFilters?.Invoke();
             Grid.SetColumnSpan(searchHost, narrow ? 2 : 1);
             Grid.SetRow(filters, narrow ? 1 : 0);
             Grid.SetColumn(filters, narrow ? 0 : 1);
@@ -1039,6 +1040,30 @@ public sealed partial class MainWindow : Window
         filters.Children.Add(sortBox);
 
         filters.Children.Add(viewModeBox);
+        // Long choices end in "…" when the boxes shrink.
+        typeFilter.ItemTemplate = sortBox.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' TextTrimming='CharacterEllipsis'/></DataTemplate>");
+        fitFilters = () =>
+        {
+            var narrow = toolbar.ActualWidth < 820;
+            var shown = new[] { (Box: typeFilter, Full: 156.0, Part: 11), (Box: sortBox, Full: 166.0, Part: 14) }.Where(b => b.Box.Visibility == Visibility.Visible).ToList();
+            if (toolbar.ActualWidth <= 0 || shown.Count == 0)
+                return;
+            var fullView = viewModeBox.Visibility == Visibility.Collapsed ? 0 : narrow ? 140 : 168;
+            var (view, share) = narrow ? NarrowColumns.Filters(toolbar.ActualWidth, shown.Select(b => b.Full).ToList(), fullView, filters.Spacing) : (fullView, 1);
+            if (view > 0)
+                viewModeBox.Width = view;
+            // What is left is divided by the length of the usual texts: "All files" is shorter than "Newest first".
+            var left = share * shown.Sum(b => b.Full);
+            foreach (var (box, full, part) in shown)
+            {
+                box.Width = share >= 1 ? full : Math.Floor(left * part / shown.Sum(b => b.Part));
+                if (share >= 1)
+                    box.ClearValue(Control.PaddingProperty);
+                else
+                    box.Padding = new Thickness(8, 5, 0, 7); // 4 less on the left than the style has.
+            }
+        };
         AddRow(toolbar, GridLength.Auto);
         if (isGlobalSearch)
             AddRow(BuildFoundChats(searchBox, searchBtn, ct), GridLength.Auto);
@@ -1309,7 +1334,7 @@ public sealed partial class MainWindow : Window
         }
 
         // Icon and name of a row: the part that can be dragged out of the window.
-        Grid NameCell(TelegramMediaItem item, double iconSize, string? secondLine)
+        Grid NameCell(TelegramMediaItem item, double iconSize, TextBlock? secondLine)
         {
             var cell = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent) };
             cell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1319,8 +1344,8 @@ public sealed partial class MainWindow : Window
 
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = item.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (!string.IsNullOrWhiteSpace(secondLine))
-                text.Children.Add(Muted(secondLine.ReplaceLineEndings(" "), 11));
+            if (secondLine is not null)
+                text.Children.Add(secondLine);
             Grid.SetColumn(text, 1);
             cell.Children.Add(text);
 
@@ -1353,14 +1378,25 @@ public sealed partial class MainWindow : Window
             return element;
         }
 
+        void SetLine(TextBlock line, params string[] parts)
+        {
+            line.Text = string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+            line.Visibility = line.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         string SizeOrKind(TelegramMediaItem item) => item.Size > 0 ? FormatSize(item.Size) : Tr(item.Kind);
 
         UIElement BuildTableRow(TelegramMediaItem item)
         {
-            var row = TableGrid();
-            var name = NameCell(item, 18, isGlobalSearch
-                ? Tr($"Чат: {item.ChatTitle}") + (string.IsNullOrWhiteSpace(item.Caption) ? "" : $" · {item.Caption}")
-                : item.Caption);
+            // Under the name stand the size and the date, too, when their columns are hidden.
+            var details = Muted("", 11);
+            var row = TableGrid(hidden => SetLine(details,
+                isGlobalSearch ? Tr($"Чат: {item.ChatTitle}") : "",
+                hidden.Contains(3) && item.Size > 0 ? FormatSize(item.Size) : "",
+                hidden.Contains(4) ? item.Date.LocalDateTime.ToString("dd.MM.yyyy") : "",
+                item.Caption.ReplaceLineEndings(" ")));
+            var name = NameCell(item, 18, details);
+            ToolTipService.SetToolTip(name, $"{item.Name}\n{SizeOrKind(item)}\n{item.Date.LocalDateTime:dd.MM.yyyy HH:mm}" + (isGlobalSearch ? Tr($"\nЧат: {item.ChatTitle}") : ""));
             var cells = new FrameworkElement[]
             {
                 name,
@@ -1521,7 +1557,9 @@ public sealed partial class MainWindow : Window
             var row = new Grid { ColumnSpacing = 12 };
             foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(90), new GridLength(90), new GridLength(60), new GridLength(32) })
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-            KeepNameReadable(row, 200, 2, 3, 4);
+            var details = Muted("");
+            var clock = item.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)) : "";
+            KeepNameReadable(row, 200, hidden => SetLine(details, performer, hidden.Contains(4) ? clock : ""), 2, 3, 4);
 
             var name = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Colors.Transparent) };
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1551,13 +1589,19 @@ public sealed partial class MainWindow : Window
                 text.Children.Add(new TextBlock { Text = item.Problem, FontSize = 12, Foreground = ThemeBrush(item.IsStillLoading ? "MutedBrush" : "WarningTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
                 ToolTipService.SetToolTip(name, item.Problem);
             }
-            else if (performer.Length > 0 || IsHere(item))
+            else
             {
-                var second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                var second = new Grid { ColumnSpacing = 6 };
                 if (IsHere(item))
+                {
+                    second.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     second.Children.Add(DownloadedMark(item));
-                second.Children.Add(Muted(performer));
+                }
+                second.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Grid.SetColumn(details, second.ColumnDefinitions.Count - 1);
+                second.Children.Add(details);
                 text.Children.Add(second);
+                ToolTipService.SetToolTip(name, string.Join("\n", new[] { title, performer, clock }.Where(t => t.Length > 0)));
             }
             Grid.SetColumn(text, 1);
             name.Children.Add(text);
@@ -1567,7 +1611,7 @@ public sealed partial class MainWindow : Window
                 MakeDraggable(name, item),
                 Muted(item.Size > 0 && item.IsPlayable ? FormatSize(item.Size) : "—"),
                 Muted(item.Date.LocalDateTime.ToString("dd.MM.yyyy")),
-                Muted(item.DurationSeconds > 0 ? ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds)) : "—"),
+                Muted(clock.Length > 0 ? clock : "—"),
                 BuildMyAudioButton(item)
             };
             for (var i = 0; i < cells.Length; i++)
@@ -1955,6 +1999,7 @@ public sealed partial class MainWindow : Window
             var isFeed = chatMode == ChatMode.Feed;
             sortBox.Visibility = isFeed ? Visibility.Collapsed : Visibility.Visible;
             fileList.Visibility = sortBox.Visibility;
+            fitFilters?.Invoke();
             ShowAdBar();
             if (feed is not null)
                 feed.View.Visibility = isFeed ? Visibility.Visible : Visibility.Collapsed;
@@ -2154,21 +2199,22 @@ public sealed partial class MainWindow : Window
             RenderItems();
     }
 
-    private static Grid TableGrid()
+    private static Grid TableGrid(Action<IReadOnlyList<int>>? onHidden = null)
     {
         var grid = new Grid { ColumnSpacing = 10 };
         foreach (var width in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(150), new GridLength(90), new GridLength(125) })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        KeepNameReadable(grid, 220, 2, 3, 4); // The icon and the name tell the type, so it goes first.
+        KeepNameReadable(grid, 220, onHidden, 2, 3, 4); // The icon and the name tell the type, so it goes first.
         return grid;
     }
 
     /// <summary>The second column is the name. The columns in <paramref name="first"/> give way to it in this order and come back in a wide window.</summary>
-    private static void KeepNameReadable(Grid row, double name, params int[] first)
+    private static void KeepNameReadable(Grid row, double name, Action<IReadOnlyList<int>>? onHidden, params int[] first)
     {
         const int nameColumn = 1;
         var widths = row.ColumnDefinitions.Select(c => c.Width).ToList();
         var others = widths.Select((w, i) => i == nameColumn ? 0 : w.Value).ToList();
+        onHidden?.Invoke([]);
         row.SizeChanged += (_, e) =>
         {
             var hidden = NarrowColumns.Hidden(e.NewSize.Width, name, others, first, row.ColumnSpacing * (widths.Count - 1));
@@ -2179,6 +2225,7 @@ public sealed partial class MainWindow : Window
                 foreach (var cell in row.Children.OfType<FrameworkElement>().Where(c => Grid.GetColumn(c) == column))
                     cell.Visibility = isHidden ? Visibility.Collapsed : Visibility.Visible;
             }
+            onHidden?.Invoke(hidden);
         };
     }
 

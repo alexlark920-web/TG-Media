@@ -824,6 +824,7 @@ public sealed partial class MainWindow
         box.Items.Add(IconLabel("\uE80A", Tr("Сетка")));
         box.SelectedIndex = (int)_viewMode;
         AutomationProperties.SetName(box, Tr("Вид"));
+        ToolTipService.SetToolTip(box, Tr("Вид")); // In a narrow window only the icon is left.
         return box;
     }
 
