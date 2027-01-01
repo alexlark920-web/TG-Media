@@ -485,12 +485,12 @@ public sealed partial class MainWindow : Window
         var title = location.List == ChatLists.Archive ? Tr($"{chat.Title} (архив)") : chat.Title;
         if (!chat.IsForum)
         {
-            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), title, 0, () => Navigate(location), isKept: _offline.Sets.Any(s => s.ChatId == chat.Id)));
+            _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), BuildRowAvatar(chat), title, 0, () => Navigate(location), isKept: _offline.Sets.Any(s => s.ChatId == chat.Id)));
             return;
         }
 
         var expanded = _expandedForumChatIds.Contains(chat.Id);
-        _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), GlyphOf(chat), title, 0,
+        _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(location), BuildRowAvatar(chat), title, 0,
             () => Navigate(location), expanded ? "\uE70D" : "\uE76C", () => ToggleForum(chat)));
 
         if (expanded && _forumTopicsCache.TryGetValue(chat.Id, out var topics))
@@ -498,13 +498,13 @@ public sealed partial class MainWindow : Window
             foreach (var topic in topics)
             {
                 var topicLocation = location with { Kind = NavKind.Topic, TopicId = topic.ForumTopicId };
-                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), "\uE8BD", topic.Name, 20, () => Navigate(topicLocation),
+                _sourceTreeHost.Children.Add(TreeItemButton(NavKeyOf(topicLocation), null, topic.Name, 20, () => Navigate(topicLocation),
                     isKept: _offline.Sets.Any(s => s.ChatId == chat.Id && s.TopicId == topic.ForumTopicId)));
             }
         }
     }
 
-    private FrameworkElement TreeItemButton(string navKey, string iconGlyph, string label, int leftIndent, Action action, string? chevronGlyph = null, Action? toggle = null, bool isKept = false)
+    private FrameworkElement TreeItemButton(string navKey, FrameworkElement? picture, string label, int leftIndent, Action action, string? chevronGlyph = null, Action? toggle = null, bool isKept = false)
     {
         var isActive = string.Equals(_selectedNavKey, navKey, StringComparison.Ordinal);
         var b = new Button
@@ -516,7 +516,7 @@ public sealed partial class MainWindow : Window
             CornerRadius = new CornerRadius(9)
         };
 
-        var grid = NavRow(b, isActive, new Thickness(8 + leftIndent, 6, 8, 6));
+        var grid = NavRow(b, isActive, new Thickness(8 + leftIndent, 5, 8, 5));
         grid.ColumnSpacing = 8; grid.MinHeight = 32;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
         if (chevronGlyph is not null)
@@ -544,10 +544,13 @@ public sealed partial class MainWindow : Window
             grid.Children.Add(gap);
         }
 
-        var icon = Icon(iconGlyph, 14, isActive ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush"));
-        icon.Margin = new Thickness(0, 1, 0, 0);
-        Grid.SetColumn(icon, col++);
-        grid.Children.Add(icon);
+        if (picture is null)
+        {
+            picture = Icon("\uE8BD", 14, isActive ? ThemeBrush("AccentBrush") : ThemeBrush("MutedBrush")); // A topic has no photo.
+            picture.Margin = new Thickness(0, 1, 0, 0);
+        }
+        Grid.SetColumn(picture, col++);
+        grid.Children.Add(picture);
 
         var text = new TextBlock
         {

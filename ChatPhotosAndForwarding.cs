@@ -48,7 +48,42 @@ public sealed partial class MainWindow
         return avatar;
     }
 
-    private async Task LoadAvatarAsync(TelegramChat chat, Ellipse target, double size, CancellationToken ct)
+    private const double RowAvatarSize = 22;
+    private readonly Dictionary<int, Brush> _rowAvatars = []; // By the file of the photo: the sidebar is built anew on every move, and the photos must not blink.
+
+    /// <summary>A small photo for a row of the sidebar. It is loaded when the row comes near the screen: there may be hundreds.</summary>
+    private FrameworkElement BuildRowAvatar(TelegramChat chat)
+    {
+        if (_rowAvatars.TryGetValue(chat.PhotoFileId, out var ready))
+            return new Ellipse { Width = RowAvatarSize, Height = RowAvatarSize, VerticalAlignment = VerticalAlignment.Center, Fill = ready };
+
+        var avatar = (Grid)BuildAvatar(chat with { PhotoFileId = 0 }, RowAvatarSize);
+        if (avatar.Children.OfType<TextBlock>().FirstOrDefault() is { } letters)
+        {
+            // Two letters would be too small to read.
+            letters.Text = System.Globalization.StringInfo.GetNextTextElement(letters.Text);
+            letters.FontSize = 11;
+        }
+        if (chat.PhotoFileId == 0)
+            return avatar;
+
+        var photo = new Ellipse();
+        avatar.Children.Add(photo);
+        var visible = new CancellationTokenSource();
+        avatar.Unloaded += (_, _) => visible.Cancel();
+        void OnMoved(FrameworkElement sender, EffectiveViewportChangedEventArgs e)
+        {
+            if (e.BringIntoViewDistanceY > 200)
+                return;
+            avatar.EffectiveViewportChanged -= OnMoved;
+            _ = LoadAvatarAsync(chat, photo, RowAvatarSize, visible.Token, brush => _rowAvatars[chat.PhotoFileId] = brush);
+        }
+        avatar.EffectiveViewportChanged += OnMoved;
+        return avatar;
+    }
+
+    /// <param name="loaded">Gets the photo itself, not the preview before it.</param>
+    private async Task LoadAvatarAsync(TelegramChat chat, Ellipse target, double size, CancellationToken ct, Action<Brush>? loaded = null)
     {
         void Show(BitmapImage image) => target.Fill = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill };
         try
@@ -70,8 +105,10 @@ public sealed partial class MainWindow
                 path = await _telegramService.DownloadFileAsync(chat.PhotoFileId, null, ct, priority: 10);
                 _thumbFilePathCache[chat.PhotoFileId] = path;
             }
-            if (!ct.IsCancellationRequested)
-                Show(new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = (int)size, UriSource = new Uri(path) });
+            if (ct.IsCancellationRequested)
+                return;
+            Show(new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = (int)size, UriSource = new Uri(path) });
+            loaded?.Invoke(target.Fill);
         }
         catch (Exception)
         {

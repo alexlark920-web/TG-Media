@@ -338,6 +338,10 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
+### Chat photos in the sidebar (01.01.2027)
+- Rows show a 22 px photo of the chat, or one letter on a colour (`BuildRowAvatar`). Topics keep their icon. A photo is loaded when its row comes near the screen and is kept, because the list is built anew on every move.
+- Verified: 523 tests; demo, dark and light; with 120 more chats 9 photos were loaded at the start, 26 after scrolling, none again after a move. Not verified: the real account.
+
 ### Where sponsored messages stand (01.01.2027, rules checked at core.telegram.org/api/sponsored-messages)
 - Bots: the bar is above the chat in every mode, with a blue mark before the title. Channels: as before, next to the newest post in the feed, under the list elsewhere. Moving it to the bottom of the feed is not an option: that would nearly hide it.
 - Videos: the ads belong to the open viewer. The next video of the same channel asks for nothing new and keeps the timers and the view. They are asked for only when `can_get_video_advertisements` is true.
