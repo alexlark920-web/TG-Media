@@ -292,6 +292,18 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
 - A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
 
+### Queue: interface review by Duet (01.01.2027, not started)
+Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (channel `tg-media`) for the plan; no code yet. Checked against the code on the same day. Duet takes research, specs, texts and review; the code, the build and the checks stay here, and its results are verified before use.
+1. Photos in the playlist: not a filter bug. The app asks for `searchMessagesFilterAudio`; `dev\DemoTdClient.cs` picks messages by `TypeOf(id)` and then `Message` turns posts 30-34, 21 and 22 of the made-up channel into photos. Fix the demo (one source of the type), then look at a real chat once.
+2. "Обзор" repeats the list of chats on the left, and every path starts with it. Needs a decision on what "Обзор" is for (spec first). `RenderSourceList`, `NavigationHistory.cs` (`Home` is the parent of everything), `WorkspaceNavigation.cs`.
+3. Player bar: the icons on the right have names and tooltips but no visible text (`PlayerBar.cs`). The check mark in the file list means "already downloaded" (`CachedBadge`), the playlist uses another icon for kept files: make it one clear sign.
+4. Big player (`MediaPlayerOverlay.cs`): the cover is fixed at 176 px (see the queue "larger cover in the opened player"), "Открыть в Windows" is the accent button, "Предыдущий/Следующий" in the footer repeat the player controls. Video uses the same footer, and an ad there uses the accent button: keep both working.
+5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
+6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work).
+7. Playlist header: "Скачать", "Слушать", "Перемешать", "Добавить" compete with the mode tabs. Do together with item 3 of "small changes of the file list" ("Скачать" moves down).
+
+Order: items 1 and 6 with the small changes of the file list; item 4 with the larger cover; items 3 and 7 after a short spec; items 2 and 5 after a decision of the user.
+
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.
 - Verified: 455 tests; 1.1.1 from GitHub installed into a trial folder with Cyrillic and spaces in its name, updated to 1.1.2 by the installer, both started and closed on the same data; an installed 1.1.1 found 1.1.2 on GitHub, downloaded it, restarted as 1.1.2 with its own button (two clicks: download, restart). The user listened to the new radio: "seems better". Not verified: a clean Windows, real sponsored messages.
