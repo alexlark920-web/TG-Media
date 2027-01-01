@@ -341,6 +341,7 @@ internal sealed class DemoTdClient : ITdClient
             .Where(m => from == 0 || m.Id < from)
             .Where(m => topicId == 0 || TopicOf(m.Id) == topicId)
             .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || TypeOf(m.Id) == "messageAudio" && PerformerOf(chatId, m.Id).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Where(m => filter != "searchMessagesFilterAudio" || chatId != ChannelId || m.Id > 100_000 || m.Id % 40 is not (22 or 32)) // Pictures of an album, see Message.
             .Where(m => filter switch
             {
                 "searchMessagesFilterDocument" => TypeOf(m.Id) == "messageDocument",

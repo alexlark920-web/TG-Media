@@ -103,7 +103,7 @@ public sealed partial class MainWindow
         button.Opacity = _myAudioBusy.Contains(item.FileId) ? 0.4 : 1; // Not disabled: the keyboard focus would run away.
         var name = isMine ? Tr("Убрать из моих аудиозаписей") : Tr("Добавить в мои аудиозаписи");
         AutomationProperties.SetName(button, name);
-        ToolTipService.SetToolTip(button, isMine ? name : Tr($"{name}: трек появится в вашем профиле Telegram"));
+        ToolTipService.SetToolTip(button, isMine ? Tr("В вашем профиле Telegram. Нажмите, чтобы убрать") : Tr($"{name}: трек появится в вашем профиле Telegram"));
     }
 
     private void UpdateMyAudioButtons()

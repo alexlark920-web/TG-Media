@@ -14,6 +14,8 @@ public sealed partial class MainWindow
 
     private string SleepText => _sleepsAfterTrack ? Tr("Музыка остановится после этого трека") : Tr($"Музыка остановится в {_sleepAt?.LocalDateTime:t}");
 
+    private string SleepShortText => _sleepsAfterTrack ? Tr("после трека") : Tr($"до {_sleepAt?.LocalDateTime:t}");
+
     private void SetSleep(TimeSpan? after, bool afterTrack = false)
     {
         _sleepClock.Stop();

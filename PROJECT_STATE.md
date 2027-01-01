@@ -288,6 +288,15 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
 - A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
 
+### Chat header, status line, player bar, one "downloaded" mark (01.01.2027, by the spec of Duet)
+- Right of the mode tabs: "Слушать", shuffle and "…" in a playlist, only "…" in the other modes and nothing where the user may not post. "…" holds "Добавить треки…" and "Отправить файлы в этот чат…"; the round send button of the toolbar is gone (Ctrl+V and dropping stay). When the row gets narrow, `FitModeRow` measures and gives up one thing after another: the word, shuffling (then in "…"), the names of the modes not chosen.
+- "Скачать" stands at the left of the status line and says what it takes: the whole chat, the whole topic, all photos and videos, all music. Short below 760 px, only an icon while files are chosen.
+- One mark for "the file is on this PC": an arrow down in the accent colour, in all views and the playlist (`DownloadedMark`, `IsHere`; it looks at the disk, so it goes when the cache is cleaned). The tip tells "kept for offline" from "in the cache". In the gallery only kept files are marked: every picture that was looked at is in the cache. The check mark now means only "in my music".
+- Player bar: "+" stands by the name of the track, speed and sleep timer are written out, volume, queue and "…" on the right, then expand and close. What is hidden in a narrow window is in "…", shuffle and repeat included.
+- Not in the spec, found by measuring: the position slider was 14 px wide in windows of 900 to 1180 px. `FitPlayerBar` now measures the buttons and puts the timeline on a line of its own when little is left for it.
+- The demo no longer shows photos in the playlist of "Дизайн-архив".
+- Verified: 468 tests, demo at 1440, 1300, 1180, 1100, 900 and 700 px, Russian, English, Ukrainian, dark and light: both menus, download of music and photos, selection, sleep timer (it stopped the music after the track), speed. Not verified: keyboard and mouse by hand, a chat without the right to post, a topic, a paused download, the real account.
+
 ### Big player: larger cover, every button once (01.01.2027, by the spec of Duet)
 - The cover takes the free height of the big player, 120 to 360 px (`Covers.Fit`): 360 at 1440x900, 256 at 900x640, 224 there with the playlist open. In a very low window the line under the title goes first, then the cover. Without a picture a note of the same size.
 - Sources, each only when it is larger than the one before: mini preview, the picture inside the complete file (`Covers.InFileAsync`, the shell of Windows), `album_cover_thumbnail`, and if the file has none, the widest of `external_album_covers` (`LargeCoverFileId`). Nothing is asked outside Telegram.
@@ -297,15 +306,15 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 
 ### Queue: interface review by Duet (01.01.2027, not started)
 Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (channel `tg-media`) for the plan; no code yet. Checked against the code on the same day. Duet takes research, specs, texts and review; the code, the build and the checks stay here, and its results are verified before use.
-1. Photos in the playlist: not a filter bug. The app asks for `searchMessagesFilterAudio`; `dev\DemoTdClient.cs` picks messages by `TypeOf(id)` and then `Message` turns posts 30-34, 21 and 22 of the made-up channel into photos. Fix the demo (one source of the type), then look at a real chat once.
+1. Photos in the playlist: only the demo did that; fixed there.
 2. "Обзор" repeats the list of chats on the left, and every path starts with it. Needs a decision on what "Обзор" is for (spec first). `RenderSourceList`, `NavigationHistory.cs` (`Home` is the parent of everything), `WorkspaceNavigation.cs`.
-3. Player bar: the icons on the right have names and tooltips but no visible text (`PlayerBar.cs`). The check mark in the file list means "already downloaded" (`CachedBadge`), the playlist uses another icon for kept files: make it one clear sign.
+3. Player bar and the "downloaded" mark: done, see above.
 4. Big player (`MediaPlayerOverlay.cs`): done, see above.
 5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
 6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work).
-7. Playlist header: "Скачать", "Слушать", "Перемешать", "Добавить" compete with the mode tabs. Do together with item 3 of "small changes of the file list" ("Скачать" moves down).
+7. Playlist header: done, see above.
 
-Order: items 1 and 6 with the small changes of the file list; item 4 is done; items 3 and 7 after a short spec; items 2 and 5 after a decision of the user.
+Order: item 6 with the small changes of the file list; item 2 by variant B of the spec (chosen by the user); item 5 after a decision of the user.
 
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.

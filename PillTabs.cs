@@ -17,6 +17,7 @@ internal sealed partial class PillTabs : Grid
     private readonly Border _highlight;
     private Storyboard? _glide;
     private int _selected;
+    private bool _showsOnlySelectedName;
 
     /// <param name="brush">Shared theme brushes by name.</param>
     public PillTabs(IEnumerable<(object Content, string Name)> items, int selected, Func<string, SolidColorBrush> brush, bool isTight = false)
@@ -72,6 +73,31 @@ internal sealed partial class PillTabs : Grid
     public event Action<int>? SelectionChanged;
     public event Action<int, FrameworkElement>? MenuRequested;
 
+    /// <summary>For a narrow window: the other choices are only icons. Their names stay in the tips and for Narrator.</summary>
+    public bool ShowsOnlySelectedName
+    {
+        get => _showsOnlySelectedName;
+        set
+        {
+            if (_showsOnlySelectedName == value)
+                return;
+            _showsOnlySelectedName = value;
+            ShowNames();
+        }
+    }
+
+    private void ShowNames()
+    {
+        for (var i = 0; i < _buttons.Count; i++)
+        {
+            _buttons[i].Padding = _showsOnlySelectedName ? new Thickness(10, 0, 10, 0) : new Thickness(14, 0, 16, 0);
+            if (_buttons[i].Content is not StackPanel { Children: [_, TextBlock name] })
+                continue;
+            name.Visibility = !_showsOnlySelectedName || i == _selected ? Visibility.Visible : Visibility.Collapsed;
+            ToolTipService.SetToolTip(_buttons[i], name.Visibility == Visibility.Visible ? null : name.Text);
+        }
+    }
+
     private void Select(int index)
     {
         for (var i = 0; i < _buttons.Count; i++)
@@ -79,6 +105,11 @@ internal sealed partial class PillTabs : Grid
         if (index == _selected)
             return;
         _selected = index;
+        if (_showsOnlySelectedName)
+        {
+            ShowNames();
+            UpdateLayout(); // The highlight glides to where the button is going to be.
+        }
         Place(glide: true);
         SelectionChanged?.Invoke(index);
     }

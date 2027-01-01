@@ -954,19 +954,17 @@ public sealed partial class MainWindow : Window
         var chatMode = ChatModes.Of(_chatModes, modeKey, _modeOrder);
         var modeTabs = new ContentControl();
         var listenButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var addHost = new StackPanel { Orientation = Orientation.Horizontal };
-        var offlineHost = new StackPanel();
+        var chatMenu = new Button { Content = Icon("\uE712", 15), Width = 34, Height = 34, Padding = new Thickness(0), CornerRadius = new CornerRadius(17) };
+        AutomationProperties.SetName(chatMenu, Tr("Ещё действия с чатом"));
+        ToolTipService.SetToolTip(chatMenu, Tr("Ещё действия с чатом"));
+        var modeRow = new Grid();
+        var modeButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { listenButtons, chatMenu } };
         _onOfflineChanged = null;
         if (chat is not null)
         {
-            var modeRow = new Grid();
             modeRow.Children.Add(modeTabs);
-            modeRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { offlineHost, listenButtons, addHost } });
-            modeRow.SizeChanged += (_, e) =>
-            {
-                foreach (var label in listenButtons.Children.Concat(offlineHost.Children).Concat(addHost.Children).OfType<Button>().Select(b => ((StackPanel)b.Content).Children[1]))
-                    label.Visibility = e.NewSize.Width < (listenButtons.Visibility == Visibility.Visible ? 960 : 740) ? Visibility.Collapsed : Visibility.Visible;
-            };
+            modeRow.Children.Add(modeButtons);
+            modeRow.SizeChanged += (_, _) => FitModeRow();
             AddRow(modeRow, GridLength.Auto);
         }
 
@@ -1041,18 +1039,6 @@ public sealed partial class MainWindow : Window
         filters.Children.Add(sortBox);
 
         filters.Children.Add(viewModeBox);
-        var sendBtn = new Button
-        {
-            Content = Icon("\uE898", 15),
-            Width = toolbarHeight,
-            Height = toolbarHeight,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(toolbarHeight / 2)
-        };
-        AutomationProperties.SetName(sendBtn, Tr("Отправить файлы в этот чат"));
-        ToolTipService.SetToolTip(sendBtn, Tr("Отправить файлы в этот чат… (Ctrl+V или перетащите их в список)"));
-        if (chat is not null)
-            filters.Children.Add(sendBtn);
         AddRow(toolbar, GridLength.Auto);
         if (isGlobalSearch)
             AddRow(BuildFoundChats(searchBox, searchBtn, ct), GridLength.Auto);
@@ -1102,7 +1088,12 @@ public sealed partial class MainWindow : Window
         statusBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var selectionLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         AutomationProperties.SetAutomationId(selectionLabel, "SelectionSummary");
-        statusBar.Children.Add(selectionLabel);
+        selectionLabel.Visibility = Visibility.Collapsed;
+        // On the left, far from the buttons for the chosen files: it takes the chat, not the choice.
+        var statusStart = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { selectionLabel } };
+        statusBar.Children.Add(statusStart);
+        Action? labelOffline = null;
+        int OfflineRoom() => _selectedItems.Count > 0 ? 0 : statusBar.ActualWidth is > 0 and < 760 ? 1 : 2;
         var infoLine = new TextBlock { FontSize = 12, Foreground = ThemeBrush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetAutomationId(infoLine, "StatusText");
         Grid.SetColumn(infoLine, 1);
@@ -1129,6 +1120,7 @@ public sealed partial class MainWindow : Window
             var narrow = e.NewSize.Width < 760;
             forwardBtn.Content = narrow ? Tr("Отправить…") : Tr("Отправить в чат…");
             exportBtn.Content = narrow ? Tr("Сохранить…") : Tr("Сохранить в папку…");
+            labelOffline?.Invoke();
         };
         AddRow(statusBar, GridLength.Auto);
 
@@ -1164,7 +1156,9 @@ public sealed partial class MainWindow : Window
             selectionLabel.Text = count == 0
                 ? string.Empty
                 : Tr($"Выбрано: {count} · {FormatSize(_selectedItems.Values.Sum(x => Math.Max(0, x.Size)))}");
-            exportBtn.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            selectionLabel.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            labelOffline?.Invoke();
+            exportBtn.Visibility = selectionLabel.Visibility;
             forwardBtn.Visibility = ShowsDuplicates() ? Visibility.Collapsed : exportBtn.Visibility;
             deleteBtn.Visibility = ShowsDuplicates() ? exportBtn.Visibility : Visibility.Collapsed;
             if (headerCheck is not null)
@@ -1302,11 +1296,16 @@ public sealed partial class MainWindow : Window
             TextTrimming = TextTrimming.CharacterEllipsis
         };
 
-        FontIcon CachedBadge()
+        // The cache may have been cleaned and the kept files removed since the list was loaded.
+        bool IsHere(TelegramMediaItem item) => IsKept(item) || item.IsDownloaded && File.Exists(item.LocalPath);
+
+        FontIcon DownloadedMark(TelegramMediaItem item, Brush? brush = null)
         {
-            var badge = Icon("\uE73E", 12, ThemeBrush("SuccessBrush"));
-            ToolTipService.SetToolTip(badge, Tr("Файл уже скачан"));
-            return badge;
+            var mark = Icon("\uE896", 11, brush ?? ThemeBrush("AccentBrush"));
+            var text = IsKept(item) ? Tr("Скачано для работы без интернета") : Tr("Есть на этом компьютере");
+            AutomationProperties.SetName(mark, text);
+            ToolTipService.SetToolTip(mark, text);
+            return mark;
         }
 
         // Icon and name of a row: the part that can be dragged out of the window.
@@ -1325,11 +1324,11 @@ public sealed partial class MainWindow : Window
             Grid.SetColumn(text, 1);
             cell.Children.Add(text);
 
-            if (item.IsDownloaded)
+            if (IsHere(item))
             {
-                var badge = CachedBadge();
-                Grid.SetColumn(badge, 2);
-                cell.Children.Add(badge);
+                var mark = DownloadedMark(item);
+                Grid.SetColumn(mark, 2);
+                cell.Children.Add(mark);
             }
             if (item.Kind == "Аудио")
             {
@@ -1400,7 +1399,17 @@ public sealed partial class MainWindow : Window
 
             var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = item.Name, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(Muted(isGlobalSearch ? $"{item.ChatTitle} · {SizeOrKind(item)}" : $"{item.Extension} · {SizeOrKind(item)}", 11));
+            var second = new Grid { ColumnSpacing = 6, HorizontalAlignment = HorizontalAlignment.Left };
+            second.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            second.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            second.Children.Add(Muted(isGlobalSearch ? $"{item.ChatTitle} · {SizeOrKind(item)}" : $"{item.Extension} · {SizeOrKind(item)}", 11));
+            if (IsHere(item))
+            {
+                var mark = DownloadedMark(item);
+                Grid.SetColumn(mark, 1);
+                second.Children.Add(mark);
+            }
+            text.Children.Add(second);
             Grid.SetColumn(text, 1);
             tile.Children.Add(text);
             if (item.Kind == "Аудио")
@@ -1432,13 +1441,19 @@ public sealed partial class MainWindow : Window
             var meta = Muted(isGlobalSearch ? $"{item.ChatTitle} · {SizeOrKind(item)}" : $"{SizeOrKind(item)} · {item.Date.LocalDateTime:dd.MM.yy}", 11);
             Grid.SetRow(meta, 2);
             card.Children.Add(meta);
-            if (item.IsDownloaded)
+            if (IsHere(item))
             {
-                var badge = CachedBadge();
-                badge.HorizontalAlignment = HorizontalAlignment.Right;
-                badge.VerticalAlignment = VerticalAlignment.Top;
-                badge.Margin = new Thickness(6);
-                card.Children.Add(badge);
+                card.Children.Add(new Border
+                {
+                    Child = DownloadedMark(item),
+                    Width = 22,
+                    Height = 22,
+                    CornerRadius = new CornerRadius(11),
+                    Background = ThemeBrush("CardBrush"), // Readable on any cover.
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(6)
+                });
             }
             if (item.Kind == "Аудио")
             {
@@ -1477,6 +1492,20 @@ public sealed partial class MainWindow : Window
                     Padding = new Thickness(7, 1, 8, 2),
                     Margin = new Thickness(6),
                     HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom
+                });
+            }
+            // Every picture that was looked at is in the cache, so here only what was downloaded on purpose is marked.
+            if (IsKept(item))
+            {
+                tile.Children.Add(new Border
+                {
+                    Child = DownloadedMark(item, new SolidColorBrush(Colors.White)),
+                    Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(150, 0, 0, 0)),
+                    CornerRadius = new CornerRadius(9),
+                    Padding = new Thickness(5, 3, 5, 3),
+                    Margin = new Thickness(6),
+                    HorizontalAlignment = HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Bottom
                 });
             }
@@ -1521,15 +1550,11 @@ public sealed partial class MainWindow : Window
                 text.Children.Add(new TextBlock { Text = item.Problem, FontSize = 12, Foreground = ThemeBrush(item.IsStillLoading ? "MutedBrush" : "WarningTextBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
                 ToolTipService.SetToolTip(name, item.Problem);
             }
-            else if (performer.Length > 0 || IsKept(item))
+            else if (performer.Length > 0 || IsHere(item))
             {
                 var second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-                if (IsKept(item))
-                {
-                    var mark = Icon("\uE896", 11, ThemeBrush("AccentBrush"));
-                    ToolTipService.SetToolTip(mark, Tr("Скачано, можно слушать без интернета"));
-                    second.Children.Add(mark);
-                }
+                if (IsHere(item))
+                    second.Children.Add(DownloadedMark(item));
                 second.Children.Add(Muted(performer));
                 text.Children.Add(second);
             }
@@ -1935,7 +1960,7 @@ public sealed partial class MainWindow : Window
             if (chat is not null)
                 searchBox.PlaceholderText = isFeed ? Tr("Найти в ленте: слово из текста, затем Enter") : filePlaceholder;
             listenButtons.Visibility = chatMode == ChatMode.Playlist ? Visibility.Visible : Visibility.Collapsed;
-            addHost.Visibility = listenButtons.Visibility;
+            FitModeRow();
             _onViewModeChanged = chatMode == ChatMode.Files ? nextMode => viewModeBox.SelectedIndex = (int)nextMode : null;
             _onTrackChanged = chatMode == ChatMode.Playlist ? fileList.RefreshItems : isFeed ? feed!.MarkCurrent : null;
             _onZoom = chatMode == ChatMode.Gallery ? Zoom : null;
@@ -1972,19 +1997,44 @@ public sealed partial class MainWindow : Window
             fileList.SetAppearance(CurrentAppearance());
         }
 
-        foreach (var (glyph, label, shuffle) in new[] { ("\uE768", Tr("Слушать"), false), ("\uE8B1", Tr("Перемешать"), true) })
+        void Listen(bool shuffle)
         {
-            var button = new Button { Content = IconLabel(glyph, label), Height = 34, CornerRadius = new CornerRadius(17), Padding = new Thickness(14, 0, 14, 0), IsEnabled = false };
-            AutomationProperties.SetName(button, label);
-            ToolTipService.SetToolTip(button, label);
-            button.Click += (_, _) =>
-            {
-                _queue.SetShuffle(shuffle);
-                var playable = shown.Where(i => i.IsPlayable).ToList();
-                PlayFrom(playable, shuffle ? Random.Shared.Next(playable.Count) : 0, modeKey, Tail());
-            };
-            listenButtons.Children.Add(button);
+            var playable = shown.Where(i => i.IsPlayable).ToList();
+            if (playable.Count == 0)
+                return;
+            _queue.SetShuffle(shuffle);
+            PlayFrom(playable, shuffle ? Random.Shared.Next(playable.Count) : 0, modeKey, Tail());
         }
+
+        // Whatever does not fit gives way one by one: the word "listen", then shuffling, then the names of the other modes.
+        void FitModeRow()
+        {
+            if (modeTabs.Content is not PillTabs tabs || listenButtons.Children is not [Button { Content: StackPanel { Children: [_, var word] } }, var shuffleButton])
+                return;
+            var endless = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+            for (var step = 0; step < 4; step++)
+            {
+                word.Visibility = step < 1 ? Visibility.Visible : Visibility.Collapsed;
+                shuffleButton.Visibility = step < 2 ? Visibility.Visible : Visibility.Collapsed;
+                tabs.ShowsOnlySelectedName = step == 3;
+                chatMenu.Visibility = chat is { CanPost: true } || chatMode == ChatMode.Playlist && step >= 2 ? Visibility.Visible : Visibility.Collapsed;
+                modeTabs.Measure(endless);
+                modeButtons.Measure(endless);
+                if (modeRow.ActualWidth == 0 || modeTabs.DesiredSize.Width + 16 + modeButtons.DesiredSize.Width <= modeRow.ActualWidth)
+                    return;
+            }
+        }
+
+        var listenBtn = new Button { Content = IconLabel("\uE768", Tr("Слушать")), Height = 34, MinWidth = 34, CornerRadius = new CornerRadius(17), Padding = new Thickness(12, 0, 12, 0), IsEnabled = false };
+        AutomationProperties.SetName(listenBtn, Tr("Слушать"));
+        ToolTipService.SetToolTip(listenBtn, Tr("Слушать"));
+        listenBtn.Click += (_, _) => Listen(shuffle: false);
+        var shuffleBtn = new Button { Content = Icon("\uE8B1", 15), Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Padding = new Thickness(0), IsEnabled = false };
+        AutomationProperties.SetName(shuffleBtn, Tr("Перемешать и слушать"));
+        ToolTipService.SetToolTip(shuffleBtn, Tr("Перемешать и слушать"));
+        shuffleBtn.Click += (_, _) => Listen(shuffle: true);
+        listenButtons.Children.Add(listenBtn);
+        listenButtons.Children.Add(shuffleBtn);
 
         var page = new FilePage(chat, topic, infoLine, SelectedFiles, removed =>
         {
@@ -2014,10 +2064,25 @@ public sealed partial class MainWindow : Window
         if (chat is not null)
         {
             AttachFileDrop(listHost, page);
-            offlineHost.Children.Add(BuildOfflineButton(page, () => chatMode is ChatMode.Files or ChatMode.Feed ? MediaFilterKind.All : GetSelectedFilter()));
-            if (chat.CanPost)
-                addHost.Children.Add(BuildAddTracksButton(page));
-            sendBtn.Click += (_, _) => _ = PickAndSendFilesAsync(page);
+            statusStart.Children.Insert(0, BuildOfflineButton(page, () => chatMode is ChatMode.Files or ChatMode.Feed ? MediaFilterKind.All : GetSelectedFilter(), OfflineRoom, out labelOffline));
+            var chatActions = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+            chatActions.Opening += (_, _) =>
+            {
+                chatActions.Items.Clear();
+                void Add(string glyph, string text, Action action, bool isOn = true)
+                {
+                    var entry = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph }, IsEnabled = isOn };
+                    entry.Click += (_, _) => action();
+                    chatActions.Items.Add(entry);
+                }
+                if (chatMode == ChatMode.Playlist && shuffleBtn.Visibility == Visibility.Collapsed)
+                    Add("\uE8B1", Tr("Перемешать и слушать"), () => Listen(shuffle: true), shuffleBtn.IsEnabled);
+                if (chatMode == ChatMode.Playlist && chat.CanPost)
+                    Add("\uE710", Tr("Добавить треки…"), () => _ = FindTracksAsync(page));
+                if (chat.CanPost)
+                    Add("\uE898", Tr("Отправить файлы в этот чат…"), () => _ = PickAndSendFilesAsync(page));
+            };
+            chatMenu.Flyout = chatActions;
         }
 
         fileList.SelectionChanged += UpdateSelection;
@@ -2048,6 +2113,7 @@ public sealed partial class MainWindow : Window
                 menu.ShowAt(target);
             };
             modeTabs.Content = tabs;
+            FitModeRow();
         }
         ApplyChatMode();
 

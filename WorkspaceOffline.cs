@@ -103,39 +103,59 @@ public sealed partial class MainWindow
 
     // ---- The button on the page of a chat
 
-    private Button BuildOfflineButton(FilePage page, Func<MediaFilterKind> filter)
+    /// <param name="room">0: only the icon, 1: one word, 2: what exactly is downloaded.</param>
+    /// <param name="relabel">For a change of the room.</param>
+    private Button BuildOfflineButton(FilePage page, Func<MediaFilterKind> filter, Func<int> room, out Action relabel)
     {
         var chat = page.Chat!;
         var topicId = page.Topic?.ForumTopicId ?? 0;
         var icon = Icon("\uE896", 14);
         var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-        var button = new Button
+        var button = Quiet(new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { icon, label } },
-            Height = 34,
-            CornerRadius = new CornerRadius(17),
-            Padding = new Thickness(14, 0, 14, 0)
-        };
+            Height = 32,
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(10, 0, 10, 0),
+            BorderThickness = new Thickness(0)
+        });
         OfflineSet? Current() => _offline.Find(chat.Id, topicId, (int)filter());
 
         var lastRefresh = 0L;
-        void Update()
+        void Relabel()
         {
             var set = Current();
             var transfer = set is null ? null : _offlineTransfers.GetValueOrDefault(set);
-            icon.Glyph = set is null || transfer is not null ? "\uE896" : set.IsPaused ? "\uE769" : "\uE73E";
+            icon.Glyph = transfer is null && set is { IsPaused: true } ? "\uE769" : "\uE896";
             icon.Foreground = ThemeBrush(set is null ? "MutedBrush" : "AccentBrush");
-            label.Text = set is null ? Tr("Скачать")
+            var isShort = room() < 2;
+            var state = set is null ? ""
                 : transfer is not null ? (transfer.Fraction is { } part ? Tr($"Скачиваем {part:P0}") : Tr("Скачиваем"))
                 : set.IsPaused ? Tr("Приостановлено")
                 : set.IsComplete ? Tr("Скачано") : Tr($"Скачано: {set.Files.Count}");
+            label.Visibility = room() == 0 ? Visibility.Collapsed : Visibility.Visible;
+            label.Text = set is null
+                ? isShort ? Tr("Скачать") : filter() switch
+                {
+                    MediaFilterKind.Audio => Tr("Скачать всю музыку"),
+                    MediaFilterKind.PhotosAndVideos => Tr("Скачать все фото и видео"),
+                    _ => topicId == 0 ? Tr("Скачать весь чат") : Tr("Скачать весь топик")
+                }
+                : !isShort ? state
+                : transfer is not null ? (transfer.Fraction is { } done ? $"{done:P0}" : state)
+                : set.IsPaused ? Tr("На паузе") : Tr("Скачано");
             var what = filter() switch { MediaFilterKind.Audio => Tr("всю музыку"), MediaFilterKind.PhotosAndVideos => Tr("все фото и видео"), _ => Tr("все файлы") };
             ToolTipService.SetToolTip(button, set is null
                 ? Tr($"Скачать {what} и слушать или смотреть без интернета. Новое докачается само.")
-                : Tr($"{transfer?.Text ?? label.Text}\nФайлов на компьютере: {set.Files.Count}, {FormatSize(set.Size)}"));
-            AutomationProperties.SetName(button, set is null ? Tr("Скачать для доступа без интернета") : Tr($"Доступ без интернета: {label.Text}"));
+                : Tr($"{transfer?.Text ?? state}\nФайлов на компьютере: {set.Files.Count}, {FormatSize(set.Size)}"));
+            AutomationProperties.SetName(button, set is null ? Tr("Скачать для доступа без интернета") : Tr($"Доступ без интернета: {state}"));
+        }
+
+        void Update()
+        {
+            Relabel();
             // The marks on the files, but not on every percent.
-            if (Environment.TickCount64 - lastRefresh > 1500 || transfer is null)
+            if (Environment.TickCount64 - lastRefresh > 1500 || Current() is not { } set || !_offlineTransfers.ContainsKey(set))
             {
                 lastRefresh = Environment.TickCount64;
                 _fileList?.RefreshItems();
@@ -163,6 +183,7 @@ public sealed partial class MainWindow
             BuildOfflineMenu(set).ShowAt(button);
         };
         _onOfflineChanged = Update;
+        relabel = Relabel;
         Update();
         return button;
     }

@@ -10,16 +10,6 @@ public sealed partial class MainWindow
 {
     private Dictionary<string, BotRecord> _botRecords = [];
 
-    private Button BuildAddTracksButton(FilePage page)
-    {
-        var label = Tr("Добавить");
-        var button = new Button { Content = IconLabel("\uE710", label), Height = 34, CornerRadius = new CornerRadius(17), Padding = new Thickness(14, 0, 14, 0) };
-        AutomationProperties.SetName(button, Tr("Добавить треки"));
-        ToolTipService.SetToolTip(button, Tr($"Найти треки через @{MusicBots.Murglar} и добавить сюда"));
-        button.Click += (_, _) => _ = FindTracksAsync(page);
-        return button;
-    }
-
     private async Task FindTracksAsync(FilePage page)
     {
         if (_telegramService is not { } service || page.Chat is not { } chat)

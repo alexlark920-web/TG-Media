@@ -93,8 +93,6 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Сначала большие	Largest first	Спочатку великі
 Сначала маленькие	Smallest first	Спочатку малі
 По типу	By type	За типом
-Отправить файлы в этот чат	Send files to this chat	Надіслати файли в цей чат
-Отправить файлы в этот чат… (Ctrl+V или перетащите их в список)	Send files to this chat… (Ctrl+V or drop them on the list)	Надіслати файли в цей чат… (Ctrl+V або перетягніть їх у список)
 Загрузить ещё	Load more	Завантажити ще
 Сохранить в папку…	Save to a folder…	Зберегти в папку…
 Отправить в чат…	Send to a chat…	Надіслати в чат…
@@ -117,10 +115,8 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Тип	Type	Тип
 Размер	Size	Розмір
 Дата	Date	Дата
-Файл уже скачан	Already downloaded	Файл уже завантажено
 Чат: {0}	Chat: {0}	Чат: {0}
 \nЧат: {0}	\nChat: {0}	\nЧат: {0}
-Скачано, можно слушать без интернета	Downloaded, plays without the internet	Завантажено, можна слухати без інтернету
 Нет связи, показано скачанное · 	No connection, showing downloaded files · 	Немає зв’язку, показано завантажене · 
 Постов: {0}{1}	Posts: {0}{1}	Дописів: {0}{1}
  · есть ещё	 · there are more	 · є ще
@@ -499,8 +495,6 @@ Windows не передала файлы.	Windows did not pass the files.	Window
 Отправляем {0} из {1}: {2} · {3} из {4}	Sending {0} of {1}: {2} · {3} of {4}	Надсилаємо {0} з {1}: {2} · {3} з {4}
 Отправлено: {0} из {1}. Не отправлено: {2}.	Sent: {0} of {1}. Not sent: {2}.	Надіслано: {0} з {1}. Не надіслано: {2}.
 Добавить	Add	Додати
-Добавить треки	Add tracks	Додати треки
-Найти треки через @{0} и добавить сюда	Find tracks with @{0} and add them here	Знайти треки через @{0} і додати сюди
 Исполнитель или название, затем Enter	Artist or title, then Enter	Виконавець або назва, потім Enter
 Запрос получит бот @{0}. Добавленный трек 	The request goes to the bot @{0}. The added track 	Запит отримає бот @{0}. Доданий трек 
 увидите только вы.	is visible only to you.	побачите лише ви.
@@ -799,3 +793,19 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Личные чаты и боты	Private chats and bots	Приватні чати та боти
 Список чатов: {0}	List of chats: {0}	Список чатів: {0}
 {0} (архив)	{0} (archive)	{0} (архів)
+Скачать весь чат	Download the whole chat	Завантажити весь чат
+Скачать весь топик	Download the whole topic	Завантажити весь топік
+Скачать всю музыку	Download all music	Завантажити всю музику
+Скачать все фото и видео	Download all photos and videos	Завантажити всі фото й відео
+На паузе	Paused	На паузі
+Ещё действия с чатом	More chat actions	Більше дій із чатом
+Перемешать и слушать	Shuffle and play	Перемішати й слухати
+Добавить треки…	Add tracks…	Додати треки…
+Отправить файлы в этот чат…	Send files to this chat…	Надіслати файли в цей чат…
+Есть на этом компьютере	On this PC	Є на цьому комп’ютері
+Скачано для работы без интернета	Downloaded for offline use	Завантажено для роботи без інтернету
+В вашем профиле Telegram. Нажмите, чтобы убрать	In your Telegram profile. Click to remove	У вашому профілі Telegram. Натисніть, щоб прибрати
+Громкость…	Volume…	Гучність…
+до {0}	until {0}	до {0}
+после трека	after this track	після треку
+Добавить треки	Add tracks	Додати треки

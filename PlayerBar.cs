@@ -35,8 +35,8 @@ public sealed partial class MainWindow
 
 
     private sealed record PlayerBarParts(
-        Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
-        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, Grid Timeline, UIElement MineHost, Button Sleep);
+        Border Root, ColumnDefinition TextColumn, ColumnDefinition TimeColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
+        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, Grid Timeline, UIElement MineHost, Button Sleep, TextBlock SleepText, Button StageMine, UIElement StageMineHost);
 
     private sealed partial class ClockConverter : IValueConverter
     {
@@ -222,24 +222,48 @@ public sealed partial class MainWindow
         if (docked && narrow)
             _bar.Cover.Visibility = Visibility.Collapsed;
         _bar.Shuffle.Visibility = _bar.Repeat.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
-        // The big player next to its playlist is narrow too, but has room for a second line.
-        var isStacked = !docked && _bar.Root.ActualWidth is > 0 and < 620;
-        Grid.SetRow(_bar.Timeline, isStacked ? 0 : 1);
-        Grid.SetColumn(_bar.Timeline, isStacked ? 0 : 3);
-        Grid.SetColumnSpan(_bar.Timeline, isStacked ? 5 : 1);
-        _bar.Total.Visibility = _bar.Queue.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        _bar.Queue.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
         _bar.Rate.Visibility = _playbackRate == 1 || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
         _bar.Sleep.Visibility = !IsSleepSet || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
         if (IsSleepSet)
         {
             var sleep = Tr($"{SleepText}. Нажмите, чтобы отменить");
+            _bar.SleepText.Text = SleepShortText;
+            _bar.SleepText.Visibility = Visibility.Visible;
             AutomationProperties.SetName(_bar.Sleep, sleep);
             ToolTipService.SetToolTip(_bar.Sleep, sleep);
         }
         // With hardly any room the buttons that every player has come first.
         var isTight = docked && _bar.Root.ActualWidth is > 0 and < 480;
-        _bar.Timeline.Visibility = _bar.MineHost.Visibility = _bar.Volume.Visibility = isTight ? Visibility.Collapsed : Visibility.Visible;
-        _bar.TextColumn.Width = new GridLength(!docked ? 0 : narrow ? 110 : 200);
+        _bar.MineHost.Visibility = _bar.Volume.Visibility = isTight ? Visibility.Collapsed : Visibility.Visible;
+        _bar.StageMineHost.Visibility = docked ? Visibility.Collapsed : Visibility.Visible;
+        var textWidth = !docked ? 0.0 : narrow ? 142 : 232;
+
+        // Everything but the timeline in one line: gaps, padding, and what the two groups of buttons ask for.
+        double Needed() => 70 + textWidth + (_bar.Cover.Visibility == Visibility.Visible ? 44 : 0) +
+            new[] { _bar.Shuffle, _bar.Volume }.Sum(b =>
+            {
+                var group = (FrameworkElement)b.Parent;
+                group.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                return group.DesiredSize.Width;
+            });
+
+        // When little is left for the position in the track, it gets a line of its own.
+        var width = _bar.Root.ActualWidth > 0 ? _bar.Root.ActualWidth : double.PositiveInfinity;
+        var isStacked = width < (docked ? Needed() + 200 : 620);
+        Grid.SetRow(_bar.Timeline, isStacked ? 0 : 1);
+        Grid.SetColumn(_bar.Timeline, isStacked ? 0 : 3);
+        Grid.SetColumnSpan(_bar.Timeline, isStacked ? 5 : 1);
+        if (docked && !isTight)
+        {
+            if (Needed() > width)
+                _bar.SleepText.Visibility = Visibility.Collapsed;
+            if (Needed() > width)
+                _bar.Cover.Visibility = Visibility.Collapsed;
+            textWidth = Math.Max(110, textWidth - Math.Max(0, Needed() - width));
+        }
+        _bar.TextColumn.Width = isTight ? new GridLength(1, GridUnitType.Star) : new GridLength(textWidth);
+        _bar.TimeColumn.Width = isTight ? new GridLength(0) : new GridLength(1, GridUnitType.Star); // The name takes what is left.
     }
 
     private void HidePlayerBar()
@@ -312,14 +336,16 @@ public sealed partial class MainWindow
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(title);
         text.Children.Add(performer);
-        Add(text, 1);
+        // What is done to the track stands by its name; the buttons on the right are about the player.
+        var mine = BuildMyAudioButton(null, 28);
+        var mineHost = new Border { Child = mine, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(mineHost, 1);
+        var track = new Grid { ColumnSpacing = 4, Children = { text, mineHost } };
+        track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        track.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Add(track, 1);
 
-        var shuffle = RoundButton("\uE8B1", Tr("Перемешать"), () =>
-        {
-            _queue.SetShuffle(!_queue.Shuffle);
-            UpdatePlayerButtons();
-            _ = GrowQueueAsync();
-        });
+        var shuffle = RoundButton("\uE8B1", Tr("Перемешать"), ToggleShuffle);
         var previous = RoundButton("\uE892", Tr("Предыдущий трек"), () => SkipTrack(-1));
         var play = RoundButton("\uE769", Tr("Пауза"), TogglePlay, 40, 16);
         play.Style = AccentButtonStyle;
@@ -327,16 +353,7 @@ public sealed partial class MainWindow
         var playIcon = (FontIcon)play.Content;
         playIcon.ClearValue(IconElement.ForegroundProperty); // The accent button knows which colour is readable on it.
         var next = RoundButton("\uE893", Tr("Следующий трек"), () => SkipTrack(1));
-        var repeat = RoundButton("\uE8EE", Tr("Повтор"), () =>
-        {
-            _queue.Repeat = _queue.Repeat switch
-            {
-                RepeatMode.All => RepeatMode.One,
-                RepeatMode.One => RepeatMode.Off,
-                _ => RepeatMode.All
-            };
-            UpdatePlayerButtons();
-        });
+        var repeat = RoundButton("\uE8EE", Tr("Повтор"), SwitchRepeat);
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in new[] { shuffle, previous, play, next, repeat })
             controls.Children.Add(button);
@@ -378,7 +395,7 @@ public sealed partial class MainWindow
         // The speed itself is in the menu. Here it is only a reminder, and a click brings the usual one back.
         Button rate = null!;
         rate = RoundButton("\uE916", Tr("Вернуть обычную скорость"), () => SetRate(1));
-        rate.FontSize = 12;
+        AsPill(rate);
         void SetRate(double value)
         {
             _playbackRate = value;
@@ -388,7 +405,19 @@ public sealed partial class MainWindow
             FitPlayerBar();
         }
 
+        void AsPill(Button button)
+        {
+            button.Width = double.NaN;
+            button.Height = 28;
+            button.Padding = new Thickness(10, 0, 10, 0);
+            button.FontSize = 12;
+            button.Foreground = ThemeBrush("MutedBrush");
+        }
+
         var sleep = RoundButton("\uE708", Tr("Таймер сна"), () => SetSleep(null));
+        AsPill(sleep);
+        var sleepText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeBrush("MutedBrush") };
+        sleep.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon("\uE708", 12, ThemeBrush("MutedBrush")), sleepText } };
         var queueList = BuildQueueFlyout();
         var queue = RoundButton("\uE90B", Tr("Очередь"), () => { });
         queue.Flyout = queueList;
@@ -410,14 +439,16 @@ public sealed partial class MainWindow
         volume.Flyout = volumeFlyout;
 
         var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var mine = BuildMyAudioButton(null, 34);
-        var mineHost = new Border { Child = mine };
-        more.Children.Add(mineHost); // The button itself hides when it has no track.
+        var stageMine = BuildMyAudioButton(null, 34);
+        var stageMineHost = new Border { Child = stageMine }; // The button itself hides when it has no track.
+        more.Children.Add(stageMineHost);
         more.Children.Add(rate);
         more.Children.Add(sleep);
-        more.Children.Add(queue);
         more.Children.Add(volume);
+        more.Children.Add(queue);
         more.Children.Add(menu);
+        var divider = new Border { Width = 1, Height = 20, Background = ThemeBrush("BorderBrush"), Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        more.Children.Add(divider);
         var expand = RoundButton("\uE740", Tr("Развернуть плеер"), () =>
         {
             _returnToBar = true;
@@ -437,8 +468,26 @@ public sealed partial class MainWindow
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(10, 8, 10, 8)
         };
-        return new PlayerBarParts(root, row.ColumnDefinitions[1], [cover, text, expand, close],
-            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine, queue, queueList, timeline, mineHost, sleep);
+        return new PlayerBarParts(root, row.ColumnDefinitions[1], row.ColumnDefinitions[3], [cover, track, divider, expand, close],
+            cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine, queue, queueList, timeline, mineHost, sleep, sleepText, stageMine, stageMineHost);
+    }
+
+    private void ToggleShuffle()
+    {
+        _queue.SetShuffle(!_queue.Shuffle);
+        UpdatePlayerButtons();
+        _ = GrowQueueAsync();
+    }
+
+    private void SwitchRepeat()
+    {
+        _queue.Repeat = _queue.Repeat switch
+        {
+            RepeatMode.All => RepeatMode.One,
+            RepeatMode.One => RepeatMode.Off,
+            _ => RepeatMode.All
+        };
+        UpdatePlayerButtons();
     }
 
     private void SeekTo(double seconds)
@@ -498,6 +547,7 @@ public sealed partial class MainWindow
         Motion.Swap(_bar.PlayIcon, IsPlaying ? "\uE769" : "\uE768");
         Label(_bar.Play, IsPlaying ? Tr("Пауза") : Tr("Играть"));
         ShowMyAudioState(_bar.Mine, _queue.Current);
+        ShowMyAudioState(_bar.StageMine, _queue.Current);
         _bar.Previous.IsEnabled = _queue.CurrentIndex >= 0;
         _bar.Next.IsEnabled = _queue.NextTrack.Exists;
         Highlight(_bar.Shuffle, _queue.Shuffle);

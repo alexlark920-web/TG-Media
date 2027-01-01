@@ -204,8 +204,24 @@ public sealed partial class MainWindow
                 menu.Items.Add(entry);
             }
 
-            if (_bar is { Queue.Visibility: Visibility.Collapsed } bar)
-                Add("\uE90B", Tr("Очередь"), () => bar.QueueList.ShowAt(owner)); // No room for its button.
+            // The buttons there is no room for.
+            if (_bar is { } bar)
+            {
+                if (bar.MineHost.Visibility == Visibility.Collapsed && _barStage is null && bar.Mine.Visibility == Visibility.Visible)
+                {
+                    var isMine = _myAudio.Find(item.FileId, SongOf(item)) != 0;
+                    Add(isMine ? "\uE73E" : "\uE710", isMine ? Tr("Убрать из моих аудиозаписей") : Tr("Добавить в мои аудиозаписи"), () => _ = ToggleMyAudioAsync(item));
+                }
+                if (bar.Shuffle.Visibility == Visibility.Collapsed)
+                {
+                    Add("\uE8B1", AutomationProperties.GetName(bar.Shuffle), ToggleShuffle);
+                    Add(_queue.Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE", AutomationProperties.GetName(bar.Repeat), SwitchRepeat);
+                }
+                if (bar.Queue.Visibility == Visibility.Collapsed)
+                    Add("\uE90B", Tr("Очередь"), () => bar.QueueList.ShowAt(owner));
+                if (bar.Volume.Visibility == Visibility.Collapsed)
+                    Add("\uE767", Tr("Громкость…"), () => bar.Volume.Flyout.ShowAt(owner));
+            }
             var speed = new MenuFlyoutSubItem { Text = Tr("Скорость"), Icon = new FontIcon { Glyph = "\uE916" } };
             foreach (var value in PlaybackRates)
             {
