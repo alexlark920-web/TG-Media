@@ -908,6 +908,9 @@ Telegram не выполнил запрос. Попробуйте позже.	Te
 Анонимный администратор не может ставить реакции.	An anonymous administrator cannot react.	Анонімний адміністратор не може ставити реакції.
 В этом чате вам нельзя ставить реакции.	You cannot react in this chat.	У цьому чаті вам не можна ставити реакції.
 Telegram сейчас не даёт поставить реакцию.	Telegram does not let you react now.	Telegram зараз не дає поставити реакцію.
+Сейчас сюда нельзя поставить новую реакцию.	You can’t add a new reaction here right now.	Зараз сюди не можна поставити нову реакцію.
+В этом чате реакции выключены.	Reactions are turned off in this chat.	У цьому чаті реакції вимкнено.
+Не удалось узнать, какие реакции здесь можно поставить. Попробуйте ещё раз.	Couldn’t find out which reactions you can add here. Try again.	Не вдалося дізнатися, які реакції тут можна поставити. Спробуйте ще раз.
 Постов: {0} · есть ещё	Posts: {0} · there are more	Дописів: {0} · є ще
 Показывать рекламу Telegram	Show Telegram ads	Показувати рекламу Telegram
 Это настройка вашего аккаунта Premium, она действует во всех приложениях Telegram.	This is a setting of your Premium account; it applies in all Telegram apps.	Це налаштування вашого акаунта Premium, воно діє в усіх застосунках Telegram.

@@ -24,18 +24,46 @@ public sealed partial class MainWindow
         }
     });
 
+    private void OnChatReactionsChanged(long chatId) => DispatcherQueue.TryEnqueue(() =>
+    {
+        _reactionRows.RemoveAll(r => !r.TryGetTarget(out _));
+        foreach (var reference in _reactionRows)
+        {
+            if (reference.TryGetTarget(out var row) && row.Tag is ReactionRow post && post.ChatId == chatId)
+                FillReactions(row, post);
+        }
+    });
+
     private FlowPanel BuildReactions(long chatId, long messageId, TextBlock info)
     {
         var row = new FlowPanel { Spacing = 6, Tag = new ReactionRow(chatId, messageId, info) };
         FillReactions(row, (ReactionRow)row.Tag);
         _reactionRows.Add(new(row));
+        if (_telegramService is { } service && service.ReactionsIn(chatId) == ReactionsInChat.Unknown)
+            _ = LoadReactionsInChatQuietlyAsync(service, chatId);
         return row;
+    }
+
+    /// <summary>The post is on the screen: its reactions come when the chat is known. A failure is told only on a click.</summary>
+    private static async Task LoadReactionsInChatQuietlyAsync(TelegramService service, long chatId)
+    {
+        try
+        {
+            await service.LoadReactionsInChatAsync(chatId);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or TimeoutException)
+        {
+        }
     }
 
     private void FillReactions(FlowPanel row, ReactionRow post)
     {
         row.Children.Clear();
         if (_telegramService is not { } service)
+            return;
+        // Nothing to show or to put where the chat allows no reactions.
+        row.Visibility = service.ReactionsIn(post.ChatId) == ReactionsInChat.Off ? Visibility.Collapsed : Visibility.Visible;
+        if (row.Visibility == Visibility.Collapsed)
             return;
         foreach (var reaction in service.ReactionsOf(post.ChatId, post.MessageId))
             row.Children.Add(BuildReaction(post, reaction));
@@ -117,6 +145,21 @@ public sealed partial class MainWindow
         flyout.ShowAt(owner, new FlyoutShowOptions { Placement = FlyoutPlacementMode.TopEdgeAlignedLeft });
         try
         {
+            ReactionsInChat inChat;
+            try
+            {
+                inChat = await service.LoadReactionsInChatAsync(post.ChatId);
+            }
+            catch (InvalidOperationException) when (!service.IsOffline)
+            {
+                note.Text = Tr("Не удалось узнать, какие реакции здесь можно поставить. Попробуйте ещё раз.");
+                return;
+            }
+            if (inChat == ReactionsInChat.Off)
+            {
+                note.Text = Tr("В этом чате реакции выключены.");
+                return;
+            }
             var (tags, reason) = await service.GetAvailableReactionsAsync(post.ChatId, post.MessageId, _workspaceLifetime.Token);
             var mine = service.ReactionsOf(post.ChatId, post.MessageId).Where(r => r.IsChosen).Select(r => r.Tag).ToHashSet();
             await LoadNamesAsync(tags);

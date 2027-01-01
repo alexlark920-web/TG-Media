@@ -129,6 +129,31 @@ public class NewsfeedTests
         Assert.NotEmpty(Reactions.ReadAvailable(Json("{}"), isPremium: true).Reason);
     }
 
+    [Fact]
+    public void AnEmptyListWithoutAReasonIsNotCalledARestriction()
+    {
+        // TDLib answers so also while the channel's reactions are not loaded yet.
+        var restricted = Reactions.ReadAvailable(Json("""{"unavailability_reason":{"@type":"reactionUnavailabilityReasonRestricted"}}"""), isPremium: true).Reason;
+        Assert.NotEqual(restricted, Reactions.ReadAvailable(Json("{}"), isPremium: true).Reason);
+    }
+
+    [Theory]
+    [InlineData("""{"@type":"chatAvailableReactionsAll","max_reaction_count":11}""", false, "On")]
+    [InlineData("""{"@type":"chatAvailableReactionsSome","reactions":[{"@type":"reactionTypeEmoji","emoji":"👍"}],"max_reaction_count":11}""", false, "On")]
+    [InlineData("""{"@type":"chatAvailableReactionsSome","reactions":[],"max_reaction_count":11}""", false, "Unknown")]
+    [InlineData("""{"@type":"chatAvailableReactionsSome","reactions":[],"max_reaction_count":11}""", true, "Off")]
+    public void ReactionsOfAChatAreOffOnlyWhenItsInfoIsLoaded(string available, bool isLoaded, string expected) =>
+        Assert.Equal(Enum.Parse<ReactionsInChat>(expected), Reactions.StateOf(Json(available), isLoaded));
+
+    [Fact]
+    public void TheFullInfoIsAskedForGroupsAndChannelsOnly()
+    {
+        Assert.Equal("getSupergroupFullInfo", Reactions.BuildGetFullInfo(Json("""{"type":{"@type":"chatTypeSupergroup","supergroup_id":7,"is_channel":true}}"""))?.Method);
+        Assert.Equal(7, (long)Reactions.BuildGetFullInfo(Json("""{"type":{"@type":"chatTypeSupergroup","supergroup_id":7,"is_channel":true}}"""))!.Value.Request["supergroup_id"]!);
+        Assert.Equal("getBasicGroupFullInfo", Reactions.BuildGetFullInfo(Json("""{"type":{"@type":"chatTypeBasicGroup","basic_group_id":5}}"""))?.Method);
+        Assert.Null(Reactions.BuildGetFullInfo(Json("""{"type":{"@type":"chatTypePrivate","user_id":1}}""")));
+    }
+
     /// <summary>The real tdjson.dll must know every method and field, see <see cref="TdlibTopicApiTests"/>.</summary>
     [Fact]
     public async Task TheBundledTdlibKnowsTheNewsfeed()
@@ -151,6 +176,9 @@ public class NewsfeedTests
             ("getNewsfeedSponsoredMessages", Newsfeed.BuildGetAds(true)),
             ("viewMessages", Newsfeed.BuildView(-100, [1])),
             ("getMessageAvailableReactions", Reactions.BuildGetAvailable(-100, 1)),
+            ("getMessages", Reactions.BuildGetMessages(-100, [1, 2])),
+            ("getSupergroupFullInfo", new JsonObject { ["supergroup_id"] = 7 }),
+            ("getBasicGroupFullInfo", new JsonObject { ["basic_group_id"] = 5 }),
             Reactions.BuildSet(-100, 1, new("👍"), isOn: true),
             ("toggleHasSponsoredMessagesEnabled", Ads.BuildAllow(false)),
             Ads.BuildView(ad),

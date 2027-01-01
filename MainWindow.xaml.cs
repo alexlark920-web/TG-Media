@@ -234,6 +234,7 @@ public sealed partial class MainWindow : Window
         service.ConnectionRestored -= OnConnectionRestored;
         service.TagsChanged -= OnTagsChanged;
         service.ReactionsChanged -= OnReactionsChanged;
+        service.ChatReactionsChanged -= OnChatReactionsChanged;
         service.NewsAccessChanged -= OnNewsAccessChanged;
         service.UsedTagsChanged -= OnUsedTags;
     }
@@ -3052,6 +3053,7 @@ public sealed partial class MainWindow : Window
             _telegramService.ConnectionRestored += OnConnectionRestored;
             _telegramService.TagsChanged += OnTagsChanged;
             _telegramService.ReactionsChanged += OnReactionsChanged;
+            _telegramService.ChatReactionsChanged += OnChatReactionsChanged;
             _telegramService.NewsAccessChanged += OnNewsAccessChanged;
             _telegramService.UsedTagsChanged += OnUsedTags;
             _authActions?.Children.Clear();
