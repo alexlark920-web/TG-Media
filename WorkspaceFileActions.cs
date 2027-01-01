@@ -138,13 +138,15 @@ public sealed partial class MainWindow
     private bool HasLink(TelegramMediaItem item) => MessageLinks.IsSupergroupId(item.ChatId) || FindChat(item.ChatId) is { SupergroupId: not 0 };
 
     /// <summary>Opens the message of the file in the Telegram app, without one in the browser.</summary>
-    private async Task ShowInTelegramAsync(TelegramMediaItem item, TextBlock info)
+    private Task ShowInTelegramAsync(TelegramMediaItem item, TextBlock info) => ShowInTelegramAsync(item.ChatId, item.MessageId, info);
+
+    private async Task ShowInTelegramAsync(long chatId, long messageId, TextBlock info)
     {
         if (_telegramService is not { IsReady: true } service)
             return;
         try
         {
-            var link = await service.GetMessageLinkAsync(item.ChatId, item.MessageId, _workspaceLifetime.Token);
+            var link = await service.GetMessageLinkAsync(chatId, messageId, _workspaceLifetime.Token);
             if (MessageLinks.ForApp(link) is { } app && await Launcher.QueryUriSupportAsync(app, LaunchQuerySupportType.Uri) == LaunchQuerySupportStatus.Available)
                 await Launcher.LaunchUriAsync(app);
             else

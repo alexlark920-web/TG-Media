@@ -94,18 +94,18 @@ public sealed class TdlibTopicApiTests
     private static JsonObject Search(int topicId) => TdlibTopicApi.BuildSearchChatMessages(
         -100, topicId, 0, "", new JsonObject { ["@type"] = "searchMessagesFilterDocument" });
 
-    private static async Task AssertFieldsKnown(TdJsonClient client, string method, JsonObject request)
+    internal static async Task AssertFieldsKnown(TdJsonClient client, string method, JsonObject request)
     {
         var baseline = await ErrorOf(client, method, request);
         foreach (var field in request.Select(p => p.Key).ToList())
         {
             var broken = (JsonObject)request.DeepClone();
-            broken[field] = new JsonArray();
+            broken[field] = request[field] is JsonArray ? new JsonObject() : new JsonArray();
             Assert.True(baseline != await ErrorOf(client, method, broken), $"TDLib ignores {method}.{field}");
         }
     }
 
-    private static async Task<string> ErrorOf(TdJsonClient client, string method, JsonObject request)
+    internal static async Task<string> ErrorOf(TdJsonClient client, string method, JsonObject request)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var root = Json(await client.SendAsync(method, request, timeout.Token));

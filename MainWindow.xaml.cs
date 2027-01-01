@@ -233,6 +233,8 @@ public sealed partial class MainWindow : Window
         service.ChatChanged -= OnChatChanged;
         service.ConnectionRestored -= OnConnectionRestored;
         service.TagsChanged -= OnTagsChanged;
+        service.ReactionsChanged -= OnReactionsChanged;
+        service.NewsAccessChanged -= OnNewsAccessChanged;
         service.UsedTagsChanged -= OnUsedTags;
     }
 
@@ -334,6 +336,9 @@ public sealed partial class MainWindow : Window
         var topNav = new StackPanel { Spacing = 3, Margin = new Thickness(12, 0, 12, 8) };
         topNav.Children.Add(NavButton("home", "\uE80F", Tr("Обзор"), () => Navigate(NavLocation.Home)));
         topNav.Children.Add(NavButton("global", "\uE721", Tr("Поиск"), () => Navigate(new NavLocation(NavKind.GlobalSearch))));
+        var news = NavButton("news", "\uE12A", Tr("Новости"), () => Navigate(new NavLocation(NavKind.News)));
+        news.Visibility = Visibility.Collapsed; // Until Telegram opens them to the account.
+        topNav.Children.Add(news);
         topNav.Children.Add(NavButton("saved", "\uE734", Tr("Избранное"), () =>
             Navigate(new NavLocation(NavKind.Chat, ChatId: _telegramService?.SavedMessagesChatId ?? 0))));
         topNav.Children.Add(NavButton("my-audio", "\uE8D6", TelegramService.MyAudioTitle, () => Navigate(new NavLocation(NavKind.MyAudio))));
@@ -437,6 +442,7 @@ public sealed partial class MainWindow : Window
         if (_sourceTreeHost is null)
             return;
 
+        ShowNewsButton();
         _topNavButtons["archive"].Button.Visibility = _showsArchive && _sourceTree?.ArchiveChats.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyActiveNavHighlight();
         if (_createChannel is not null)
@@ -1228,7 +1234,7 @@ public sealed partial class MainWindow : Window
         var pageRequests = new LatestRequest(ct);
         CheckBox? headerCheck = null;
         TelegramMediaItem? picked = null; // The file of the feed whose menu is being built.
-        var feed = chat is null && !isGlobalSearch ? null : new FeedView(this, OpenFromFeed, ShowFeedMenu, (element, item) => MakeDraggable(element, item), ct);
+        var feed = chat is null && !isGlobalSearch ? null : new FeedView(this, OpenFromFeed, ShowFeedMenu, (element, item) => MakeDraggable(element, item), ct) { Info = infoLine };
         if (feed is not null)
             listHost.Children.Insert(1, feed.View);
         listHost.Children.Add(loadingBar);
@@ -2161,7 +2167,7 @@ public sealed partial class MainWindow : Window
             void Fill(List<ShownAd> left)
             {
                 Action<bool> Without(ShownAd ad) => all => Fill(all ? [] : left.Where(a => a != ad).ToList());
-                feed!.SetAds(isBot ? [] : left, between, Without);
+                feed!.SetAds(isBot ? [] : left, (posts, count) => Ads.Places(posts.Count, count, between), Without);
                 adHost.Child = left.Count == 0 ? null : BuildAd(left[0], isBar: true, Without(left[0]), ct);
                 ShowAdBar();
             }
@@ -2769,6 +2775,8 @@ public sealed partial class MainWindow : Window
         if (isSignedIn)
         {
             panel.Children.Add(Note(Tr("Вы вошли в аккаунт.")));
+            if (BuildAdSetting() is { } adSetting)
+                panel.Children.Add(adSetting);
             panel.Children.Add(BuildSignOutButton(result));
         }
         if (_telegramService is null && isFolded)
@@ -3043,6 +3051,8 @@ public sealed partial class MainWindow : Window
             _telegramService.ChatChanged += OnChatChanged;
             _telegramService.ConnectionRestored += OnConnectionRestored;
             _telegramService.TagsChanged += OnTagsChanged;
+            _telegramService.ReactionsChanged += OnReactionsChanged;
+            _telegramService.NewsAccessChanged += OnNewsAccessChanged;
             _telegramService.UsedTagsChanged += OnUsedTags;
             _authActions?.Children.Clear();
             if (_authErrorText is not null)

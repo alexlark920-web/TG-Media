@@ -39,6 +39,7 @@ internal sealed partial class TelegramService
                 return true;
             case "updateMessageInteractionInfo":
                 NoteTags(root.GetProperty("chat_id").GetInt64(), root.GetProperty("message_id").GetInt64(), root);
+                NoteReactions(root.GetProperty("chat_id").GetInt64(), root.GetProperty("message_id").GetInt64(), root, isNews: true);
                 return true;
             case "updateSavedMessagesTags" when root.GetProperty("saved_messages_topic_id").GetInt64() == 0 && root.TryGetProperty("tags", out var tags):
                 UsedTagsChanged?.Invoke(SavedTags.ReadUsed(tags));

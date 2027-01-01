@@ -86,6 +86,11 @@ internal sealed class DemoTdClient : ITdClient
                 await Task.Delay(TimeSpan.FromSeconds(lasting));
                 UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[]}""");
             });
+        // TEXPLORER_DEMO_NEWS=0: Telegram has not opened the newsfeed.
+        foreach (var option in Environment.GetEnvironmentVariable("TEXPLORER_DEMO_NEWS") == "0" ? [] : new[] { "is_newsfeed_available", "need_premium_for_newsfeed" })
+            UpdateReceived?.Invoke($$$"""{"@type":"updateOption","name":"{{{option}}}","value":{"@type":"optionValueBoolean","value":true}}""");
+        UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateNewsfeedReadPosition", ["read_position"] = new JsonObject { ["date"] = 1_790_000_000 + 412 * 7_200L, ["chat_id"] = ChannelId, ["message_id"] = 412 } }.ToJsonString());
+        UpdateReceived?.Invoke("""{"@type":"updateNewsfeedSettings","settings":{"@type":"newsfeedSettings","is_recommended_newsfeed_selected":true}}""");
         UpdateReceived?.Invoke($$$"""{"@type":"updateOption","name":"is_premium","value":{"@type":"optionValueBoolean","value":{{{(Environment.GetEnvironmentVariable("TEXPLORER_DEMO_PREMIUM") == "0" ? "false" : "true")}}}}}""");
         Authorize(_signedOut ? "authorizationStateWaitPhoneNumber" : "authorizationStateReady");
     });
@@ -94,7 +99,7 @@ internal sealed class DemoTdClient : ITdClient
     {
         var request = parameters as JsonObject ?? JsonSerializer.SerializeToNode(parameters)?.AsObject() ?? [];
         // Never synchronous, like TDLib. Topics and the channel are slow on purpose, to leave a page while it loads.
-        if (IsOffline && method is ("loadChats" or "searchChatMessages" or "searchMessages" or "getForumTopics" or "downloadFile" or "getMessage"))
+        if (IsOffline && method is ("loadChats" or "searchChatMessages" or "searchMessages" or "getForumTopics" or "downloadFile" or "getMessage" or "getNewsfeed" or "getRecommendedNewsfeed"))
             await Task.Delay(Timeout.Infinite, cancellationToken);
         var slow = method is "getForumTopics" or "searchPublicChats" || method == "searchChatMessages" && (long?)request["chat_id"] == ChannelId;
         await Task.Delay(slow ? 1500 : 40, cancellationToken);
@@ -241,6 +246,8 @@ internal sealed class DemoTdClient : ITdClient
         "searchPublicChats" => FindPublic((string)r["query"]!),
         "getInlineQueryResults" => FindMusic((string)r["query"]!, (string)r["offset"]!),
         "sendInlineQueryResultMessage" => SendTrack((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string)r["result_id"]!),
+        "getUserFullInfo" => new() { ["@type"] = "userFullInfo", ["has_sponsored_messages_enabled"] = _areAdsAllowed },
+        "toggleHasSponsoredMessagesEnabled" when NoteNews(method, r) is var done => AllowAds((bool)r["has_sponsored_messages_enabled"]!, done),
         "getMe" => new() { ["@type"] = "user", ["id"] = SavedId },
         "createPrivateChat" => Chat(SavedId),
         "loadChats" => Error(404, "No more chats"),
@@ -258,7 +265,7 @@ internal sealed class DemoTdClient : ITdClient
         {
             ["@type"] = "supergroup",
             ["is_channel"] = (long)r["supergroup_id"]! is -ChannelId or -NewsId or -ArchivedChannelId or >= 2000,
-            ["status"] = new JsonObject { ["@type"] = (long)r["supergroup_id"]! == -NewsId ? "chatMemberStatusMember" : "chatMemberStatusCreator" },
+            ["status"] = new JsonObject { ["@type"] = (long)r["supergroup_id"]! == -NewsId ? "chatMemberStatusMember" : (long)r["supergroup_id"]! == 1010 ? "chatMemberStatusLeft" : "chatMemberStatusCreator" },
             ["is_forum"] = (long)r["supergroup_id"]! == -ForumId
         },
         "getForumTopics" => Topics(),
@@ -270,7 +277,7 @@ internal sealed class DemoTdClient : ITdClient
         "getSavedMessagesTags" => UsedTags(),
         "getMessageAvailableReactions" => new()
         {
-            ["@type"] = "availableReactions", ["are_tags"] = (long)r["chat_id"]! == SavedId, ["recent_reactions"] = new JsonArray(), ["popular_reactions"] = new JsonArray(),
+            ["@type"] = "availableReactions", ["are_tags"] = (long)r["chat_id"]! == SavedId, ["unavailability_reason"] = (long)r["chat_id"]! == -1010 ? new JsonObject { ["@type"] = "reactionUnavailabilityReasonGuest" } : null, ["recent_reactions"] = new JsonArray(), ["popular_reactions"] = new JsonArray(),
             ["top_reactions"] = new JsonArray("👍 ❤ 🔥 🎉 😁 🤔 👀 💯 ⚡ 🏆 🎵 📌 🙏 👌 😍 🤝 ✍ 🆒 🫡 😎".Split(' ').Select(e => (JsonNode)new JsonObject { ["type"] = TagType(e), ["needs_premium"] = false }).ToArray())
         },
         "addMessageReaction" or "removeMessageReaction" => ChangeTag((long)r["chat_id"]!, (long)r["message_id"]!, TagOf(r["reaction_type"]!), method == "addMessageReaction"),
@@ -281,7 +288,22 @@ internal sealed class DemoTdClient : ITdClient
             (string?)r["input_message_content"]!["document"]?["document"]!["path"] ?? (string)r["input_message_content"]!["photo"]!["photo"]!["path"]!,
             (string)r["input_message_content"]!["@type"]! == "inputMessagePhoto"),
         "forwardMessages" => Forward((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, r["message_ids"]!.AsArray()),
-        "getChatSponsoredMessages" => new() { ["@type"] = "sponsoredMessages", ["messages_between"] = 5, ["messages"] = (long)r["chat_id"]! == ChannelId ? new JsonArray(Sponsored(-3, 376, 2), Sponsored(-1, 391, 5), Sponsored(-2, 0, -1)) : (long)r["chat_id"]! == BotId ? new JsonArray(Sponsored(-4, 0, 1)) : [] },
+        "getNewsfeed" => News((long?)r["from_position"]?["message_id"] ?? long.MaxValue, (int)r["limit"]!),
+        "getRecommendedNewsfeed" => Recommended((bool)r["refresh"]!),
+        "searchRecommendedNewsfeed" => new() { ["@type"] = "newsfeedRecommendations", ["items"] = new JsonArray(Search(ChannelId, 0, (string)r["query"]!, "", 0)["messages"]!.AsArray().Select(m => (JsonNode)new JsonObject { ["@type"] = "newsfeedItemMessage", ["message"] = m!.DeepClone() }).ToArray()) },
+        "getNewsfeedInterestCategories" => new()
+        {
+            ["@type"] = "newsfeedInterestCategories", ["selected_category_ids"] = new JsonArray(_topics.Select(t => (JsonNode)t).ToArray()),
+            ["categories"] = new JsonArray("🎵 Музыка|🎬 Кино|💻 Технологии|🏛 Искусство|⚽ Спорт".Split('|').Select((t, i) => (JsonNode)new JsonObject { ["id"] = i + 1, ["emoji"] = t.Split(' ')[0], ["title"] = t.Split(' ')[1] }).ToArray())
+        },
+        "setNewsfeedInterestCategories" when NoteNews(method, r) is var done => SetTopics(r["category_ids"]!.AsArray(), done),
+        "setNewsfeedChatIsHidden" when NoteNews(method, r) is var done => HideFromNews((long)r["chat_id"]!, (bool)r["is_hidden"]!, done),
+        "getNewsfeedHiddenChats" => new() { ["@type"] = "newsfeedHiddenChats", ["next_offset"] = "", ["chats"] = new JsonArray(_hiddenFromNews.Select(id => (JsonNode)new JsonObject { ["chat_id"] = id }).ToArray()) },
+        "toggleChatIsHiddenFromChatLists" when NoteNews(method, r) is not null => new() { ["@type"] = "chatJoinResultSuccess", ["chat_id"] = (long)r["chat_id"]! },
+        "readNewsfeed" or "setNewsfeedMessageInterest" or "setNewsfeedRecommendedTabSelected" or "viewNewsfeedSponsoredMessage" or "clickNewsfeedSponsoredMessage" => NoteNews(method, r),
+        "viewMessages" when (string?)r["source"]?["@type"] == "messageSourceNewsfeed" => NoteNews(method, r),
+        "getNewsfeedSponsoredMessages" => NewsAds((bool)r["for_recommendations"]!),
+        "getChatSponsoredMessages" => new() { ["@type"] = "sponsoredMessages", ["messages_between"] = 5, ["messages"] = _areAdsAllowed && (long)r["chat_id"]! == ChannelId ? new JsonArray(Sponsored(-3, 376, 2), Sponsored(-1, 391, 5), Sponsored(-2, 0, -1)) : (long)r["chat_id"]! == BotId ? new JsonArray(Sponsored(-4, 0, 1)) : [] },
         "getVideoMessageAdvertisements" when NoteAd(method, r) is not null => new()
         {
             ["@type"] = "videoMessageAdvertisements", ["start_delay"] = 1, ["between_delay"] = 3,
@@ -293,7 +315,7 @@ internal sealed class DemoTdClient : ITdClient
         },
         "getSearchSponsoredChats" => new() { ["@type"] = "sponsoredChats", ["chats"] = new JsonArray(new JsonObject { ["unique_id"] = 9, ["chat_id"] = -1010, ["sponsor_info"] = "ООО «Пример»" }) },
         "viewMessages" or "clickChatSponsoredMessage" or "viewVideoMessageAdvertisement" or "clickVideoMessageAdvertisement" or "viewSponsoredChat" or "openSponsoredChat" => NoteAd(method, r),
-        "reportChatSponsoredMessage" or "reportVideoMessageAdvertisement" or "reportSponsoredChat" => (string)r["option_id"]! == ""
+        "reportChatSponsoredMessage" or "reportVideoMessageAdvertisement" or "reportSponsoredChat" or "reportNewsfeedSponsoredMessage" => (string)r["option_id"]! == ""
             ? new() { ["@type"] = "reportSponsoredResultOptionRequired", ["title"] = "Что не так с рекламой?", ["options"] = new JsonArray(new JsonObject { ["id"] = "MQ==", ["text"] = "Обман" }, new JsonObject { ["id"] = "Mg==", ["text"] = "Скрыть рекламу" }) }
             : new() { ["@type"] = (string)r["option_id"]! == "MQ==" ? "reportSponsoredResultOk" : "reportSponsoredResultPremiumRequired" },
         "deleteMessages" => Delete((long)r["chat_id"]!, r["message_ids"]!.AsArray()),
@@ -409,8 +431,17 @@ internal sealed class DemoTdClient : ITdClient
 
     private JsonObject ChangeTag(long chatId, long id, string tag, bool isOn)
     {
-        if (chatId != SavedId || tag == "😎")
+        if (tag == "😎")
             return Error(400, "REACTION_INVALID");
+        if (chatId != SavedId)
+        {
+            var mine = _myReactions.TryGetValue((chatId, id), out var chosen) ? chosen : _myReactions[(chatId, id)] = [];
+            mine.Remove(tag);
+            if (isOn)
+                mine.Add(tag);
+            UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateMessageInteractionInfo", ["chat_id"] = chatId, ["message_id"] = id, ["interaction_info"] = ReactionInfo(chatId, id) }.ToJsonString());
+            return new() { ["@type"] = "ok" };
+        }
         var tags = _tags.TryGetValue(id, out var has) ? has : _tags[id] = [];
         tags.Remove(tag);
         if (isOn)
@@ -418,6 +449,87 @@ internal sealed class DemoTdClient : ITdClient
         UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateMessageInteractionInfo", ["chat_id"] = chatId, ["message_id"] = id, ["interaction_info"] = TagInfo(id) }.ToJsonString());
         return new() { ["@type"] = "ok" };
     }
+
+    private readonly Dictionary<(long, long), List<string>> _myReactions = [];
+
+    private JsonObject ReactionInfo(long chatId, long id)
+    {
+        var mine = _myReactions.GetValueOrDefault((chatId, id)) ?? [];
+        var others = id % 3 == 0 ? new Dictionary<string, int>() : new() { ["👍"] = 1234, ["🔥"] = (int)(id % 90) + 1, ["777"] = 3 };
+        foreach (var tag in mine)
+            others[tag] = others.GetValueOrDefault(tag) + 1;
+        var list = others.Select(o => (JsonNode)new JsonObject { ["type"] = TagType(o.Key), ["total_count"] = o.Value, ["is_chosen"] = mine.Contains(o.Key) }).ToList();
+        if (id % 5 == 0)
+            list.Insert(0, new JsonObject { ["type"] = new JsonObject { ["@type"] = "reactionTypePaid" }, ["total_count"] = 25, ["is_chosen"] = false });
+        return new() { ["reactions"] = new JsonObject { ["@type"] = "messageReactions", ["are_tags"] = false, ["reactions"] = new JsonArray(list.ToArray()) } };
+    }
+
+    // The newsfeed. What the app tells Telegram about it is written to news.txt, for a look from outside.
+    private readonly HashSet<int> _topics = [];
+    private readonly HashSet<long> _hiddenFromNews = [];
+    private long _nextRecommended = 380;
+    private int _newsAds;
+
+    private JsonObject NoteNews(string method, JsonObject request)
+    {
+        System.IO.File.AppendAllText(Path.Combine(_files, "news.txt"), $"{method} {request.ToJsonString()}\n");
+        return new() { ["@type"] = "ok" };
+    }
+
+    private JsonObject SetTopics(JsonArray ids, JsonObject done)
+    {
+        _topics.Clear();
+        _topics.UnionWith(ids.Select(id => (int)id!));
+        return done;
+    }
+
+    private JsonObject HideFromNews(long chatId, bool isHidden, JsonObject done)
+    {
+        if (isHidden ? _hiddenFromNews.Add(chatId) : _hiddenFromNews.Remove(chatId))
+            return done;
+        return done;
+    }
+
+    private JsonObject News(long before, int limit) => new()
+    {
+        ["@type"] = "messages",
+        ["messages"] = new JsonArray(Enumerable.Range(1, _channelCount).Select(n => (long)(_channelCount - n + 1)).Where(id => id < before && id > 300).Take(limit).Select(id => (JsonNode)Message(ChannelId, id, NameOf(id))).ToArray())
+    };
+
+    private JsonObject Recommended(bool refresh)
+    {
+        if (refresh)
+            _nextRecommended = 380;
+        var items = new List<JsonNode> { new JsonObject { ["@type"] = "newsfeedItemInterestCategories" } };
+        for (var n = 0; n < 15 && _nextRecommended > 200; n++, _nextRecommended--)
+        {
+            var id = _nextRecommended;
+            if (id % 40 == 34)
+            {
+                items.Add(new JsonObject { ["@type"] = "newsfeedItemMessageAlbum", ["messages"] = new JsonArray(Enumerable.Range(0, 5).Select(i => (JsonNode)Message(ChannelId, id - 4 + i, NameOf(id - 4 + i))).ToArray()) });
+                _nextRecommended -= 4;
+                continue;
+            }
+            var chat = id % 4 == 0 ? -1010 : ChannelId;
+            if (!_hiddenFromNews.Contains(chat))
+                items.Add(new JsonObject { ["@type"] = "newsfeedItemMessage", ["message"] = Message(chat, id, NameOf(id)) });
+        }
+        return new() { ["@type"] = "newsfeedRecommendations", ["items"] = new JsonArray(items.ToArray()) };
+    }
+
+    private bool _areAdsAllowed = true;
+
+    private JsonObject AllowAds(bool isAllowed, JsonObject done)
+    {
+        _areAdsAllowed = isAllowed;
+        return done;
+    }
+
+    private JsonObject NewsAds(bool recommended) => new()
+    {
+        ["@type"] = "newsfeedSponsoredMessages", ["messages_before_first"] = 3, ["messages_between"] = 2,
+        ["messages"] = !_areAdsAllowed || ++_newsAds > 3 ? new JsonArray() : new JsonArray(Sponsored(-10 * _newsAds - 1, 0, 2), Sponsored(-10 * _newsAds - 2, 391, 5))
+    };
 
     private readonly List<int> _myAudio = [.. Enumerable.Range(1, 59).Select(i => i * 5 + 2)];
 
@@ -570,7 +682,7 @@ internal sealed class DemoTdClient : ITdClient
             ["chat_id"] = chatId,
             ["date"] = id > 100_000 ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 1_790_000_000 + id * 7_200,
             ["topic_id"] = chatId == ForumId ? new JsonObject { ["@type"] = "messageTopicForum", ["forum_topic_id"] = TopicOf(id) } : null,
-            ["interaction_info"] = chatId == SavedId ? TagInfo(id) : null,
+            ["interaction_info"] = chatId == SavedId ? TagInfo(id) : ReactionInfo(chatId, id),
             ["content"] = content
         };
     }

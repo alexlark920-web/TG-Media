@@ -7,7 +7,8 @@ internal enum AdSource
 {
     Chat,
     Video,
-    Search
+    Search,
+    News
 }
 
 /// <summary>An official sponsored message of Telegram. Every client that shows channels must show them.</summary>
@@ -51,6 +52,12 @@ internal static class Ads
     // These open without a question; about every other address the user is asked first.
     private static readonly HashSet<string> OwnHosts = ["telegram.org", "telegram.me", "t.me", "telegra.ph", "graph.org", "fragment.com", "telesco.pe"];
 
+    /// <summary>The setting of the account. Telegram lets only Premium users switch sponsored messages off.</summary>
+    public static JsonObject BuildAllow(bool isAllowed) => new() { ["has_sponsored_messages_enabled"] = isAllowed };
+
+    public static bool ReadAllowed(JsonElement userFullInfo) =>
+        !userFullInfo.TryGetProperty("has_sponsored_messages_enabled", out var isOn) || isOn.ValueKind != JsonValueKind.False;
+
     public static JsonObject BuildGet(long chatId) => new() { ["chat_id"] = chatId };
 
     public static JsonObject BuildGetForVideo(long chatId, long messageId) => new() { ["chat_id"] = chatId, ["message_id"] = messageId };
@@ -62,6 +69,7 @@ internal static class Ads
     {
         AdSource.Video => ("viewVideoMessageAdvertisement", new() { ["advertisement_unique_id"] = ad.Id }),
         AdSource.Search => ("viewSponsoredChat", new() { ["sponsored_chat_unique_id"] = ad.Id }),
+        AdSource.News => ("viewNewsfeedSponsoredMessage", new() { ["message_id"] = ad.Id }),
         _ => ("viewMessages", new()
         {
             ["chat_id"] = ad.ChatId,
@@ -75,6 +83,7 @@ internal static class Ads
     {
         AdSource.Video => ("clickVideoMessageAdvertisement", new() { ["advertisement_unique_id"] = ad.Id }),
         AdSource.Search => ("openSponsoredChat", new() { ["sponsored_chat_unique_id"] = ad.Id }),
+        AdSource.News => ("clickNewsfeedSponsoredMessage", new() { ["message_id"] = ad.Id, ["is_media_click"] = isMedia, ["from_fullscreen"] = isFullscreen }),
         _ => ("clickChatSponsoredMessage", new() { ["chat_id"] = ad.ChatId, ["message_id"] = ad.Id, ["is_media_click"] = isMedia, ["from_fullscreen"] = isFullscreen })
     };
 
@@ -83,13 +92,14 @@ internal static class Ads
     {
         AdSource.Video => ("reportVideoMessageAdvertisement", new() { ["advertisement_unique_id"] = ad.Id, ["option_id"] = option }),
         AdSource.Search => ("reportSponsoredChat", new() { ["sponsored_chat_unique_id"] = ad.Id, ["option_id"] = option }),
+        AdSource.News => ("reportNewsfeedSponsoredMessage", new() { ["message_id"] = ad.Id, ["option_id"] = option }),
         _ => ("reportChatSponsoredMessage", new() { ["chat_id"] = ad.ChatId, ["message_id"] = ad.Id, ["option_id"] = option })
     };
 
-    public static Ad Read(JsonElement message, long chatId)
+    public static Ad Read(JsonElement message, long chatId, AdSource source = AdSource.Chat)
     {
         var sponsor = Part(message, "sponsor");
-        return new Ad(AdSource.Chat, chatId, Number(message, "message_id"), Flag(message, "is_recommended"), Flag(message, "can_be_reported"),
+        return new Ad(source, chatId, Number(message, "message_id"), Flag(message, "is_recommended"), Flag(message, "can_be_reported"),
             Text(message, "title"), Part(message, "content") is { ValueKind: JsonValueKind.Object } content ? Feed.TextOf(content) : [], Text(message, "button_text"), Text(sponsor, "url"), Text(sponsor, "info"),
             Text(message, "additional_info"), message.TryGetProperty("accent_color_id", out _) ? (int)Number(message, "accent_color_id") : -1);
     }
@@ -128,11 +138,11 @@ internal static class Ads
 
     /// <summary>Before which posts the advertisements stand. The newest post is the first here, so what Telegram puts after it goes before it.</summary>
     /// <param name="between">At least so many messages between two of them; 0 when only one may be shown.</param>
-    public static Dictionary<long, Ad> Place(IReadOnlyList<long> posts, IReadOnlyList<Ad> ads, int between)
+    public static List<int> Places(int posts, int ads, int between)
     {
-        var places = new Dictionary<long, Ad>();
-        for (var i = 0; i < ads.Count && (i == 0 || between > 0) && i * (long)between < posts.Count; i++)
-            places[posts[i * between]] = ads[i];
+        var places = new List<int>();
+        for (var i = 0; i < ads && (i == 0 || between > 0) && i * (long)between < posts; i++)
+            places.Add(i * between);
         return places;
     }
 

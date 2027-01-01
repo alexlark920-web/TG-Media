@@ -147,6 +147,18 @@ internal sealed partial class TelegramService
                             var news = JsonNode.Parse(await SendTdlibAsync(method, request, _lifetime.Token))!;
                             Log($"{method}: {news["@type"]} {news["code"]} {news["message"]} messages={news["messages"]?.AsArray().Count} items={news["items"]?.AsArray().Count} categories={news["categories"]?.AsArray().Count}");
                         }
+                        var seen = new HashSet<string>();
+                        for (var page = 1; page <= 4; page++)
+                        {
+                            var items = JsonNode.Parse(await SendTdlibAsync("getRecommendedNewsfeed", new JsonObject { ["limit"] = 30, ["refresh"] = false }, _lifetime.Token))!["items"]?.AsArray() ?? [];
+                            var keys = items.SelectMany(i => i!["messages"]?.AsArray().Take(1) ?? new JsonArray(i["message"]?.DeepClone())).Where(m => m is not null).Select(m => $"{m!["chat_id"]}:{m["id"]}").ToList();
+                            Log($"recommended page {page}: items={items.Count} new={keys.Count(seen.Add)} kinds={string.Join(',', items.GroupBy(i => (string)i!["@type"]!).Select(g => $"{g.Key}={g.Count()}"))}");
+                        }
+                        foreach (var recommended in new[] { true, false })
+                        {
+                            var ads = JsonNode.Parse(await SendTdlibAsync("getNewsfeedSponsoredMessages", new JsonObject { ["for_recommendations"] = recommended }, _lifetime.Token))!;
+                            Log($"ads recommended={recommended}: {ads["@type"]} {ads["message"]} count={ads["messages"]?.AsArray().Count} first={ads["messages_before_first"]} between={ads["messages_between"]}");
+                        }
                         break;
                     case "option":
                         Log(await SendTdlibAsync("getOption", new JsonObject { ["name"] = argument }, _lifetime.Token));

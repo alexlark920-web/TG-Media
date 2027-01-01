@@ -51,11 +51,9 @@ public class AdTests
     [Fact]
     public void AdvertisementsKeepTheirDistanceInTheFeed()
     {
-        long[] posts = [9, 8, 7, 6, 5];
-        Ad[] ads = [Some(1), Some(2), Some(3)];
-        Assert.Equal([(9L, 1L)], Ads.Place(posts, ads, 0).Select(p => (p.Key, p.Value.Id)));
-        Assert.Equal([(9L, 1L), (6L, 2L)], Ads.Place(posts, ads, 3).Select(p => (p.Key, p.Value.Id)));
-        Assert.Empty(Ads.Place([], ads, 0));
+        Assert.Equal([0], Ads.Places(posts: 5, ads: 3, between: 0));
+        Assert.Equal([0, 3], Ads.Places(posts: 5, ads: 3, between: 3));
+        Assert.Empty(Ads.Places(posts: 0, ads: 3, between: 0));
     }
 
     [Fact]

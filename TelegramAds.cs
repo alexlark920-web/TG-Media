@@ -9,15 +9,20 @@ internal sealed partial class TelegramService
     public async Task<(List<(Ad Ad, TelegramMediaItem? Media, TelegramMediaItem? Photo)> Ads, int Between)> GetAdsAsync(long chatId, CancellationToken cancellationToken)
     {
         using var answer = await AskForAdsAsync("getChatSponsoredMessages", Ads.BuildGet(chatId), cancellationToken).ConfigureAwait(false);
+        return (ReadAds(answer.RootElement, chatId, AdSource.Chat), ReadInt(answer.RootElement, "messages_between"));
+    }
+
+    private static List<(Ad Ad, TelegramMediaItem? Media, TelegramMediaItem? Photo)> ReadAds(JsonElement answer, long chatId, AdSource source)
+    {
         var ads = new List<(Ad, TelegramMediaItem?, TelegramMediaItem?)>();
-        foreach (var message in ListOf(answer.RootElement, "messages"))
+        foreach (var message in ListOf(answer, "messages"))
         {
-            var ad = Ads.Read(message, chatId);
+            var ad = Ads.Read(message, chatId, source);
             using var owner = JsonDocument.Parse($$"""{ "id": {{ad.Id}} }""");
             var media = message.TryGetProperty("content", out var content) && TryParseMediaItem(chatId, ad.Title, owner.RootElement, content, out var item) ? item : null;
             ads.Add((ad, media, SponsorPhoto(chatId, ad, message)));
         }
-        return (ads, ReadInt(answer.RootElement, "messages_between"));
+        return ads;
     }
 
     /// <summary>Null: Telegram does not offer them for this video.</summary>
@@ -42,8 +47,21 @@ internal sealed partial class TelegramService
         return found;
     }
 
+    /// <summary>Whether the account gets sponsored messages at all: a setting of Telegram, the same in all its apps.</summary>
+    public async Task<bool> AreAdsAllowedAsync(CancellationToken cancellationToken)
+    {
+        using var me = await AskForAdsAsync("getMe", [], cancellationToken).ConfigureAwait(false);
+        using var info = await AskForAdsAsync("getUserFullInfo", new JsonObject { ["user_id"] = me.RootElement.GetProperty("id").GetInt64() }, cancellationToken).ConfigureAwait(false);
+        return Ads.ReadAllowed(info.RootElement);
+    }
+
+    public async Task AllowAdsAsync(bool isAllowed) =>
+        await SendTdlibAsync("toggleHasSponsoredMessagesEnabled", Ads.BuildAllow(isAllowed), _lifetime.Token).ConfigureAwait(false);
+
     public async Task ViewAdAsync(Ad ad)
     {
+        if (LeavesNoTraces)
+            return;
         var (method, request) = Ads.BuildView(ad);
         await SendTdlibAsync(method, request, _lifetime.Token).ConfigureAwait(false);
     }

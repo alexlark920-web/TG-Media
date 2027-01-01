@@ -844,3 +844,71 @@ QR-код для входа	QR code for signing in	QR-код для входу
 Код обновляется сам. Если в Telegram включён пароль, программа спросит его потом.	The code renews itself. If your Telegram has a password, the app will ask for it next.	Код оновлюється сам. Якщо в Telegram увімкнено пароль, програма спитає його потім.
 Ссылка скопирована. Откройте её на устройстве, где вы уже вошли в Telegram.	The link is copied. Open it on a device where you are already signed in to Telegram.	Посилання скопійовано. Відкрийте його на пристрої, де ви вже ввійшли в Telegram.
 Войти по номеру телефона	Sign in with a phone number	Увійти за номером телефону
+Новости	News	Новини
+Для вас	For you	Для вас
+Обновить новости	Refresh the news	Оновити новини
+Выбрать темы…	Pick topics…	Вибрати теми…
+Скрытые каналы…	Hidden channels…	Приховані канали…
+Скрытые каналы	Hidden channels	Приховані канали
+Скрытых каналов нет.	There are no hidden channels.	Прихованих каналів немає.
+Вернуть	Restore	Повернути
+Вернуть «{0}»	Restore “{0}”	Повернути «{0}»
+Возвращён	Restored	Повернено
+Найти посты на любую тему, затем Enter	Find posts on any topic, then press Enter	Знайти дописи на будь-яку тему, потім Enter
+Что показывать	What to show	Що показувати
+Всё	All	Усе
+Постов: {0} · дальше постов нет	Posts: {0} · no more posts	Дописів: {0} · далі дописів немає
+Загружаем новости…	Loading news…	Завантажуємо новини…
+В загруженных постах такого нет.	Nothing like this in the loaded posts.	У завантажених дописах такого немає.
+Искать дальше	Look further	Шукати далі
+Постов с такими словами нет. Попробуйте другие слова.	No posts with these words. Try other words.	Дописів із такими словами немає. Спробуйте інші слова.
+Новых постов нет. Посты ваших каналов появятся здесь.	There are no new posts. Posts of your channels will appear here.	Нових дописів немає. Дописи ваших каналів з’являться тут.
+Рекомендаций пока нет. Выберите темы, чтобы Telegram знал, что вам интересно.	No recommendations yet. Pick topics so that Telegram knows what interests you.	Рекомендацій поки немає. Виберіть теми, щоб Telegram знав, що вам цікаво.
+Вы остановились здесь	You stopped here	Ви зупинилися тут
+Что вам интересно?	What are you interested in?	Що вам цікаво?
+Telegram подбирает посты по темам, которые вы выберете.	Telegram picks posts by the topics you choose.	Telegram добирає дописи за темами, які ви виберете.
+Нет связи. Новости обновятся, когда она вернётся.	No connection. The news will load when it is back.	Немає зв’язку. Новини оновляться, коли він повернеться.
+Не удалось загрузить новости.	Could not load the news.	Не вдалося завантажити новини.
+Telegram закрыл новости для этого аккаунта.	Telegram has closed the news for this account.	Telegram закрив новини для цього акаунта.
+Ещё о посте	More about the post	Ще про допис
+Копировать ссылку на пост	Copy the link to the post	Копіювати посилання на допис
+Ссылка на пост скопирована.	The link to the post is copied.	Посилання на допис скопійовано.
+Интересно	Interesting	Цікаво
+Не интересно	Not interesting	Нецікаво
+Скрыть канал из рекомендаций	Hide the channel from recommendations	Приховати канал із рекомендацій
+Подписаться только для новостей…	Follow for the news only…	Підписатися лише для новин…
+Подписаться только для новостей?	Follow for the news only?	Підписатися лише для новин?
+Подписаться	Follow	Підписатися
+Вы подпишетесь на канал «{0}». Его посты будут на вкладке «Мои каналы», а в списках чатов канала не будет.	You will follow the channel “{0}”. Its posts will be in the “My channels” tab, but the channel will not be in the lists of chats.	Ви підпишетеся на канал «{0}». Його дописи будуть на вкладці «Мої канали», а в списках чатів каналу не буде.
+Вы уже подписаны на этот канал.	You already follow this channel.	Ви вже підписані на цей канал.
+Вы подписались на «{0}».	You now follow “{0}”.	Ви підписалися на «{0}».
+Заявка отправлена. Канал появится, когда её одобрят.	The request is sent. The channel will appear when it is approved.	Заявку надіслано. Канал з’явиться, коли її схвалять.
+Подписаться не получилось. Попробуйте в приложении Telegram.	Could not follow the channel. Try the Telegram app.	Підписатися не вдалося. Спробуйте в застосунку Telegram.
+Telegram не выполнил запрос. Попробуйте позже.	Telegram did not do it. Try again later.	Telegram не виконав запит. Спробуйте пізніше.
+Спасибо, таких постов будет больше.	Thank you, there will be more posts like this.	Дякуємо, таких дописів буде більше.
+Спасибо, таких постов будет меньше.	Thank you, there will be fewer posts like this.	Дякуємо, таких дописів буде менше.
+Канал «{0}» скрыт из рекомендаций.	The channel “{0}” is hidden from recommendations.	Канал «{0}» приховано з рекомендацій.
+Канал «{0}» снова может появляться в рекомендациях.	The channel “{0}” may appear in recommendations again.	Канал «{0}» знову може з’являтися в рекомендаціях.
+Поставить реакцию	Add a reaction	Поставити реакцію
+Поставить реакцию {0}	Add the reaction {0}	Поставити реакцію {0}
+Снять реакцию {0}	Remove the reaction {0}	Зняти реакцію {0}
+Поставить реакцию {0}, всего {1}	Add the reaction {0}, {1} in total	Поставити реакцію {0}, усього {1}
+Снять реакцию {0}, всего {1}	Remove the reaction {0}, {1} in total	Зняти реакцію {0}, усього {1}
+Платная реакция: {0}	Paid reaction: {0}	Платна реакція: {0}
+Реакция {0} поставлена.	The reaction {0} is added.	Реакцію {0} поставлено.
+Реакция {0} снята.	The reaction {0} is removed.	Реакцію {0} знято.
+Реакция возвращена, как была.	The reaction is back as it was.	Реакцію повернено, як була.
+Не удалось поставить реакцию.	Could not add the reaction.	Не вдалося поставити реакцію.
+Не удалось снять реакцию.	Could not remove the reaction.	Не вдалося зняти реакцію.
+Не удалось отменить.	Could not undo.	Не вдалося скасувати.
+Участники увидят, кто поставил реакцию.	The members will see who reacted.	Учасники побачать, хто поставив реакцію.
+Реакцию увидит {0}.	{0} will see the reaction.	Реакцію побачить {0}.
+Подписчики увидят только число реакций.	The subscribers will see only the number of reactions.	Підписники побачать лише кількість реакцій.
+Реакции здесь ставят только участники.	Only members can react here.	Реакції тут ставлять лише учасники.
+Анонимный администратор не может ставить реакции.	An anonymous administrator cannot react.	Анонімний адміністратор не може ставити реакції.
+В этом чате вам нельзя ставить реакции.	You cannot react in this chat.	У цьому чаті вам не можна ставити реакції.
+Telegram сейчас не даёт поставить реакцию.	Telegram does not let you react now.	Telegram зараз не дає поставити реакцію.
+Постов: {0} · есть ещё	Posts: {0} · there are more	Дописів: {0} · є ще
+Показывать рекламу Telegram	Show Telegram ads	Показувати рекламу Telegram
+Это настройка вашего аккаунта Premium, она действует во всех приложениях Telegram.	This is a setting of your Premium account; it applies in all Telegram apps.	Це налаштування вашого акаунта Premium, воно діє в усіх застосунках Telegram.
+Не удалось узнать настройку рекламы. Откройте настройки позже.	Could not get the ad setting. Open the settings later.	Не вдалося дізнатися налаштування реклами. Відкрийте налаштування пізніше.

@@ -53,11 +53,25 @@ public sealed partial class MainWindow
         private readonly List<WeakReference<Button>> _tracks = []; // Tag: marks the row when its track plays. Posts come and go while scrolling.
         private ScrollViewer? _view;
         private List<ShownAd> _ads = [];
-        private Dictionary<long, Ad> _places = []; // By the post an advertisement stands before.
-        private int _between;
+        private Dictionary<(long, long), (ShownAd Ad, bool IsAfter)> _places = []; // By the post an advertisement stands before or after.
+        private Func<IReadOnlyList<FeedPost<TelegramMediaItem>>, int, List<int>>? _placesOf;
         private Func<ShownAd, Action<bool>>? _removed;
 
         public event Action? NearBottom;
+
+        /// <summary>What a post can be used for besides its files; without it a card has no button for more.</summary>
+        public Func<FeedPost<TelegramMediaItem>, MenuFlyout>? PostMenu { get; init; }
+
+        /// <summary>Opens the chat of a post. Without it the chat opens here.</summary>
+        public Action<FeedPost<TelegramMediaItem>>? OpenChat { get; init; }
+
+        /// <summary>What stands above a post, such as the line where the user stopped reading.</summary>
+        public Func<FeedPost<TelegramMediaItem>, UIElement?>? Above { get; init; }
+
+        /// <summary>Where the page tells what has become of a reaction.</summary>
+        public TextBlock? Info { get; init; }
+
+        public IReadOnlyList<FeedPost<TelegramMediaItem>> Posts => _posts;
 
         public int Count => _messages.Count;
         public int PostCount => _posts.Count;
@@ -118,31 +132,71 @@ public sealed partial class MainWindow
             Update();
         }
 
+        /// <param name="placesOf">Before which posts so many advertisements stand; the number of posts means after the last one.</param>
         /// <param name="removed">What to do when the user has reported one.</param>
-        public void SetAds(List<ShownAd> ads, int between, Func<ShownAd, Action<bool>> removed)
+        public void SetAds(List<ShownAd> ads, Func<IReadOnlyList<FeedPost<TelegramMediaItem>>, int, List<int>> placesOf, Func<ShownAd, Action<bool>> removed)
         {
-            (_ads, _between, _removed) = (ads, between, removed);
+            (_ads, _placesOf, _removed) = (ads, placesOf, removed);
             PlaceAds();
         }
 
-        private void PlaceAds()
+        public void PlaceAds()
         {
-            var places = Ads.Place(_posts.Select(p => p.Id).ToList(), _ads.Select(a => a.Ad).ToList(), _between);
-            var changed = places.Keys.Concat(_places.Keys).Where(id => places.GetValueOrDefault(id) != _places.GetValueOrDefault(id)).ToHashSet();
+            var places = new Dictionary<(long, long), (ShownAd, bool)>();
+            foreach (var (at, ad) in (_placesOf?.Invoke(_posts, _ads.Count) ?? []).Zip(_ads))
+                places[_posts[Math.Min(at, _posts.Count - 1)].Key] = (ad, at == _posts.Count);
+            var changed = places.Keys.Concat(_places.Keys).Where(key => places.GetValueOrDefault(key) != _places.GetValueOrDefault(key)).ToHashSet();
             _places = places;
-            for (var i = 0; i < _posts.Count && changed.Count > 0; i++)
+            Rebuild(changed);
+        }
+
+        /// <summary>Builds these posts anew.</summary>
+        public void Rebuild(IReadOnlySet<(long, long)> keys)
+        {
+            for (var i = 0; i < _posts.Count && keys.Count > 0; i++)
             {
-                if (changed.Remove(_posts[i].Id))
-                    _posts[i] = _posts[i]; // Built anew.
+                if (keys.Contains(_posts[i].Key))
+                    _posts[i] = _posts[i];
             }
         }
 
         private FrameworkElement BuildWithAd(FeedPost<TelegramMediaItem> post)
         {
             var card = BuildPost(post);
-            if (!_places.TryGetValue(post.Id, out var ad) || _ads.Find(a => a.Ad == ad) is not { } shown)
+            var above = Above?.Invoke(post);
+            var hasAd = _places.TryGetValue(post.Key, out var place);
+            if (above is null && !hasAd)
                 return card;
-            return new StackPanel { Spacing = 12, Children = { window.BuildAd(shown, isBar: false, _removed!(shown), ct), card } };
+            var stack = new StackPanel { Spacing = 12 };
+            if (above is not null)
+                stack.Children.Add(above);
+            stack.Children.Add(card);
+            if (hasAd)
+            {
+                place.Ad.IsBuilt = true;
+                stack.Children.Insert(place.IsAfter ? stack.Children.Count : stack.Children.Count - 1, window.BuildAd(place.Ad, isBar: false, _removed!(place.Ad), ct));
+            }
+            return stack;
+        }
+
+        /// <summary>The posts at least partly in front of the user, by their numbers. Empty when the last one is before the first.</summary>
+        public (int First, int Last) Visible()
+        {
+            var (first, last) = (0, -1);
+            if (_view is not { Visibility: Visibility.Visible, ActualHeight: > 0 } view)
+                return (first, last);
+            for (var i = 0; i < _posts.Count; i++)
+            {
+                if (_list.TryGetElement(i) is not FrameworkElement { ActualHeight: > 0 } element)
+                    continue;
+                var y = element.TransformToVisual(view).TransformPoint(new Point()).Y;
+                if (y + element.ActualHeight <= 0 || y >= view.ActualHeight)
+                    continue;
+                if (last < 0)
+                    first = i;
+                last = i;
+            }
+            return (first, last);
         }
 
         // Only the posts that have changed are replaced, so that the page does not jump.
@@ -207,7 +261,13 @@ public sealed partial class MainWindow
             {
                 var chat = new Hyperlink { UnderlineStyle = UnderlineStyle.None, Inlines = { new Run { Text = post.ChatTitle, FontWeight = FontWeights.SemiBold } } };
                 AutomationProperties.SetName(chat, Tr($"Открыть чат «{post.ChatTitle}»"));
-                chat.Click += (_, _) => window.Navigate(new NavLocation(NavKind.Chat, ChatId: post.ChatId));
+                chat.Click += (_, _) =>
+                {
+                    if (OpenChat is null)
+                        window.Navigate(new NavLocation(NavKind.Chat, ChatId: post.ChatId));
+                    else
+                        OpenChat(post);
+                };
                 who.Inlines.Add(chat);
             }
             if (post.Author.Length > 0 && post.Author != post.ChatTitle)
@@ -219,6 +279,16 @@ public sealed partial class MainWindow
             // With nothing on the left the date would hang alone on the right.
             Grid.SetColumn(when, who.Inlines.Count > 0 ? 1 : 0);
             head.Children.Add(when);
+            if (PostMenu is not null)
+            {
+                var more = window.Quiet(new Button { Content = Icon("\uE712", 13), Width = 32, Height = 28, Padding = new Thickness(0), Margin = new Thickness(-4, -4, -8, -4), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(0) });
+                AutomationProperties.SetName(more, Tr("Ещё о посте"));
+                ToolTipService.SetToolTip(more, Tr("Ещё"));
+                more.Click += (_, _) => PostMenu(post).ShowAt(more);
+                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(more, 2);
+                head.Children.Add(more);
+            }
             body.Children.Add(head);
 
             var pictures = post.Files.Where(f => f.Kind == "Изображение" || IsVideoItem(f)).ToList();
@@ -237,6 +307,8 @@ public sealed partial class MainWindow
                 body.Children.Add(window.BuildTagMarks(post.Files));
             if (post.Note.Length > 0)
                 body.Children.Add(new TextBlock { Text = post.Note, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = window.ThemeBrush("MutedBrush"), IsTextSelectionEnabled = true });
+            if (Info is not null && post.ChatId != window._telegramService?.SavedMessagesChatId)
+                body.Children.Add(window.BuildReactions(post.ChatId, post.FirstId, Info));
 
             var card = window.Card();
             card.Padding = new Thickness(18, 14, 18, 16);

@@ -72,7 +72,9 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 return;
 
             var type = typeProp.GetString();
-            if (HandleTagUpdate(type, root))
+            var isOfTags = HandleTagUpdate(type, root);
+            HandleNewsUpdate(type, root);
+            if (isOfTags)
                 return;
             switch (type)
             {

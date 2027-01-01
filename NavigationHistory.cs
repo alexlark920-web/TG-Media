@@ -9,7 +9,8 @@ internal enum NavKind
     Chat,
     Topic,
     Radio,
-    MyAudio
+    MyAudio,
+    News
 }
 
 /// <summary>

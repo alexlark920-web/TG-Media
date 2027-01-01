@@ -105,6 +105,7 @@ public sealed partial class MainWindow
         NavKind.Section => location.List is ChatLists.All or ChatLists.Channels or ChatLists.Groups or ChatLists.Private or ChatLists.Archive || FolderOf(location.List!) is not null,
         NavKind.Chat => FindChat(location.ChatId) is not null,
         NavKind.Topic => FindTopic(location) is not null,
+        NavKind.News => _telegramService!.IsNewsOpen,
         _ => true
     };
 
@@ -123,6 +124,7 @@ public sealed partial class MainWindow
         NavKind.Section => ChatListLabel(location.List!).Name,
         NavKind.Radio => Tr("Радио"),
         NavKind.MyAudio => TelegramService.MyAudioTitle,
+        NavKind.News => Tr("Новости"),
         NavKind.Topic => FindTopic(location)?.Name ?? Tr("Топик"),
         _ => FindChat(location.ChatId)?.Title ?? Tr("Чат")
     };
@@ -135,6 +137,7 @@ public sealed partial class MainWindow
         NavKind.Section => location.List == ChatLists.Archive ? "archive" : "home", // The other sections have no button of their own.
         NavKind.Radio => "radio",
         NavKind.MyAudio => "my-audio",
+        NavKind.News => "news",
         NavKind.Topic => $"topic:{location.ChatId}:{location.TopicId}",
         _ => location.ChatId == _telegramService?.SavedMessagesChatId ? "saved" : $"chat:{location.ChatId}"
     };
@@ -175,6 +178,9 @@ public sealed partial class MainWindow
                 break;
             case NavKind.MyAudio:
                 _ = ShowMyAudioAsync(_workspaceCts.Token);
+                break;
+            case NavKind.News:
+                ShowNews(state, _workspaceCts.Token);
                 break;
             case NavKind.GlobalSearch:
                 _ = RenderExplorerWorkspaceAsync(true, null, null, state, _workspaceCts.Token);

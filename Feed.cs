@@ -53,6 +53,10 @@ internal sealed record FeedPost<TFile>(
 {
     public long ChatId { get; init; }
     public string ChatTitle { get; init; } = string.Empty;
+
+    /// <summary>The oldest message: the reactions of an album stand on it.</summary>
+    public long FirstId { get; init; } = Id;
+
     public (long ChatId, long Id) Key => (ChatId, Id);
 }
 
@@ -76,7 +80,8 @@ internal static class Feed
                 parts.FirstOrDefault(p => p.Text.Count > 0)?.Text ?? [], first.Note, parts.Select(p => p.File).OfType<TFile>().ToList())
             {
                 ChatId = first.ChatId,
-                ChatTitle = first.ChatTitle
+                ChatTitle = first.ChatTitle,
+                FirstId = first.Id
             });
             start = end;
         }

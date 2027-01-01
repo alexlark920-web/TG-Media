@@ -21,6 +21,7 @@ public sealed partial class MainWindow
         public TelegramMediaItem? Media { get; } = media;
         public TelegramMediaItem? Photo { get; } = photo;
         public bool IsViewed { get; set; }
+        public bool IsBuilt { get; set; }
     }
 
     // The seven colors a sponsor can choose, for light and dark cards.
@@ -419,5 +420,63 @@ public sealed partial class MainWindow
                 return found;
         }
         return null;
+    }
+
+    // ---- The setting of the account
+
+    /// <summary>Null without Premium: then Telegram shows sponsored messages always and the switch would do nothing.</summary>
+    private FrameworkElement? BuildAdSetting()
+    {
+        if (_telegramService is not { IsReady: true, IsPremium: true } service)
+            return null;
+        var toggle = new ToggleSwitch { Header = Tr("Показывать рекламу Telegram"), OnContent = Tr("Да"), OffContent = Tr("Нет"), IsEnabled = false };
+        AutomationProperties.SetName(toggle, Tr("Показывать рекламу Telegram"));
+        var note = new TextBlock { FontSize = 13, Foreground = ThemeBrush("MutedBrush"), TextWrapping = TextWrapping.Wrap };
+        var usual = Tr("Это настройка вашего аккаунта Premium, она действует во всех приложениях Telegram.");
+        var isOwnChange = true;
+
+        void Set(bool isOn)
+        {
+            isOwnChange = true;
+            toggle.IsOn = isOn;
+            isOwnChange = false;
+        }
+
+        async Task LoadAsync()
+        {
+            try
+            {
+                if (service.IsOffline)
+                    throw new IOException();
+                Set(await service.AreAdsAllowedAsync(CancellationToken.None));
+                (toggle.IsEnabled, note.Text) = (true, usual);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                note.Text = Tr("Не удалось узнать настройку рекламы. Откройте настройки позже.");
+            }
+        }
+
+        toggle.Toggled += async (_, _) =>
+        {
+            if (isOwnChange)
+                return;
+            var isOn = toggle.IsOn;
+            toggle.IsEnabled = false;
+            try
+            {
+                await service.AllowAdsAsync(isOn);
+                ForgetNewsAds(); // What is shown next is asked for anew.
+                note.Text = usual;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
+            {
+                Set(!isOn);
+                note.Text = Tr("Telegram не выполнил запрос. Попробуйте позже.");
+            }
+            toggle.IsEnabled = true;
+        };
+        _ = LoadAsync();
+        return new StackPanel { Spacing = 6, Children = { toggle, note } };
     }
 }

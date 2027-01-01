@@ -54,7 +54,8 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `PlaybackMemory.cs`, `Loudness.cs` keep `playback.json` and `loudness.json` on this PC; signing out deletes both. Set the player volume only through `ApplyVolume` / `PlayerVolume`.
 - `Duplicates.cs` only finds copies; deleting always goes through the confirmed `DeleteFilesAsync`.
 - `Radio.cs` chooses, `RadioSound.cs` tells how music sounds. Compare performers by `Performers.Voices`, never by the text of the tag.
-- `Ads.cs`, `TelegramAds.cs`, `WorkspaceAds.cs` — official sponsored messages. The Telegram API terms require them: never add a switch, a close button or anything else that hides them.
+- `Ads.cs`, `TelegramAds.cs`, `WorkspaceAds.cs` — official sponsored messages. The Telegram API terms require them: never add a switch of our own, a close button or anything else that hides them. The only switch, in the settings, is the official setting of a Premium account.
+- `Newsfeed.cs`, `TelegramNews.cs`, `WorkspaceNews.cs` — the newsfeed of Telegram. Nothing is asked for while Telegram keeps it closed to the account. `Reactions.cs`, `TelegramReactions.cs`, `WorkspaceReactions.cs` — reactions under posts, only by a click.
 - `OnlineCovers.cs`, `WorkspaceOnlineCovers.cs` — covers from MusicBrainz and the Cover Art Archive. Only with the user's switch; keep one request a second.
 - `ChatLists.cs`, `SidebarChats.cs` — the one list of chats on the left; no chat may stand there twice.
 - `Performers.cs`, `WorkspaceTaste.cs` — favourite performers for the radio: the list to choose from and its window.

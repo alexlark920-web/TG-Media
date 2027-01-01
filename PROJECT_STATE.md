@@ -434,6 +434,17 @@ Specs by Duet, outside the repository: notes folder of this group of sessions, `
 - The sign-in screen was put in order: the steps stand beside the QR code (under it in a narrow window), "connecting" goes away once the next step is shown, empty messages take no room. In the demo: `TEXPLORER_DEMO_SIGNED_OUT=1`.
 - Fixed: the program closed when Telegram asked to sign in before the window was shown (`panel.Parent` is null then).
 
+### Newsfeed of Telegram, reactions, the ad setting (02.01.2027, by specs 10 and 12 of Duet)
+- Page "Новости" (`WorkspaceNews.cs`, `TelegramNews.cs`, pure part `Newsfeed.cs`): tabs "Для вас" and "Мои каналы", search by topic, filter by kind, "Слушать", the line where reading stopped, topics, hidden channels, "Подписаться только для новостей" after a question. The button in the sidebar is there only while Telegram opens the newsfeed to the account.
+- `getRecommendedNewsfeed` with refresh=false gives the next new portion every time; the block of topics is shown once and only while no topic is chosen.
+- Ads stand by `Newsfeed.AdPlaces`: not before the first N posts, at least M posts and two screens apart, one at the end of a short feed. Heights are the lowest possible ones, so places do not move when posts are added.
+- Reactions (`WorkspaceReactions.cs`, `TelegramReactions.cs`, `Reactions.cs`) stand under posts of every feed: add, remove, undo. Those of an album belong to its oldest message. Paid ones are only shown.
+- "Показывать рекламу Telegram" in the settings, group "Аккаунт": the setting of the account itself (`toggleHasSponsoredMessagesEnabled`), only with Premium. The program hides nothing itself.
+- `TEXPLORER_READONLY=1` (Debug): a look at a real account leaves no views, read marks or ad views. `TEXPLORER_DEMO_NEWS=0`: the demo without the newsfeed.
+- Checked: 563 tests; the demo (both tabs, search, filter, back, reaction and undo, hiding a channel and undo, joining, topics, offline, ad switch, 700 to 1440 px); the user's account, only reading: both tabs load and go on, no errors. Not checked on the account: setting a reaction, joining, hiding a channel, the ad switch.
+- Left out: a button for new posts, search inside "Мои каналы", view metrics (`sendNewsfeedEvent`), translation, the choice of a folder.
+- Not done yet: the feed of one channel with old posts on top (the user's choice 1 below "Decisions of the user on the feed and ads").
+
 ### Release 1.3.1 (01.01.2027)
 - The section above is in it: keys inside the program and the sign-in screen. A release needs a filled-in `.env`.
 

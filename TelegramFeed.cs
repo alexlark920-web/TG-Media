@@ -85,6 +85,7 @@ internal sealed partial class TelegramService
         if (!message.TryGetProperty("content", out var content))
             return null;
         NoteTags(chatId, id, message);
+        NoteReactions(chatId, id, message, isNews: false);
         var file = TryParseMediaItem(chatId, chatTitle, message, content, out var item) ? item : null;
         var text = file is { IsPlayable: false } ? [] : Feed.TextOf(content); // The bot's error is already in the item.
         var note = file is null && text.Count == 0 ? Feed.NoteOf(content) : string.Empty;
