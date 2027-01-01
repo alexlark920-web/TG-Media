@@ -61,6 +61,26 @@ internal static class TdlibTopicApi
         ["max_date"] = 0
     };
 
+    /// <summary>
+    /// Telegram sometimes answers the first request for a word with an empty list and finds messages by the same word a moment later.
+    /// An empty first page is therefore asked for once more before it is believed.
+    /// </summary>
+    public static async Task<string> FirstPageTwiceIfEmptyAsync(string? offset, Func<Task<string>> ask, TimeSpan pause, CancellationToken ct)
+    {
+        var answer = await ask().ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(offset) || !IsEmptyPage(answer))
+            return answer;
+        await Task.Delay(pause, ct).ConfigureAwait(false);
+        return await ask().ConfigureAwait(false);
+    }
+
+    private static bool IsEmptyPage(string answer)
+    {
+        using var page = JsonDocument.Parse(answer);
+        return page.RootElement.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Array && messages.GetArrayLength() == 0 &&
+            !(page.RootElement.TryGetProperty("next_offset", out var next) && next.ValueKind == JsonValueKind.String && next.GetString()!.Length > 0);
+    }
+
     public static IReadOnlyList<TelegramForumTopic> ParseForumTopics(long chatId, JsonElement root)
     {
         if (!root.TryGetProperty("topics", out var topicsEl) || topicsEl.ValueKind != JsonValueKind.Array)

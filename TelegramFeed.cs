@@ -55,8 +55,7 @@ internal sealed partial class TelegramService
         // A page may hold nothing but files found by their names.
         for (var sweep = 0; sweep < 4 && messages.Count < 10; sweep++)
         {
-            using var page = JsonDocument.Parse(await SendTdlibAsync("searchMessages",
-                TdlibTopicApi.BuildSearchMessages(query, offset, BuildSearchFilter(MediaFilterKind.All)), ct).ConfigureAwait(false));
+            using var page = JsonDocument.Parse(await SearchEverywhereAsync(query, offset, MediaFilterKind.All, ct).ConfigureAwait(false));
             if (IsError(page.RootElement, out _))
                 throw new InvalidOperationException(Tr("Не удалось выполнить глобальный поиск по чатам Telegram."));
 
@@ -75,6 +74,10 @@ internal sealed partial class TelegramService
         }
         return (messages, offset, true);
     }
+
+    private Task<string> SearchEverywhereAsync(string query, string offset, MediaFilterKind kind, CancellationToken ct) =>
+        TdlibTopicApi.FirstPageTwiceIfEmptyAsync(offset,
+            () => SendTdlibAsync("searchMessages", TdlibTopicApi.BuildSearchMessages(query, offset, BuildSearchFilter(kind)), ct), TimeSpan.FromSeconds(1), ct);
 
     /// <returns>Null for service messages.</returns>
     private async Task<FeedMessage<TelegramMediaItem>?> ReadPostAsync(long chatId, string chatTitle, long id, JsonElement message, CancellationToken ct)

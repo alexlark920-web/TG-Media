@@ -379,7 +379,8 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - The search starts 0.6 s after typing stops, from 2 letters on: with Enter alone the user saw only chats and took it for a search without posts. Sponsored chats still come only after Enter.
 - A file found by its name and without a caption is not among posts (`Feed.HasWords`). Posts are told apart by chat and number (`Key`): channels number their messages separately.
 - Telegram looks for words, so a part of a word may find nothing. A click opens the chat, not the place of the post in it.
-- Verified: 534 tests (the request against the real `tdjson.dll`); demo: all categories, the link to the chat, Back, 1280 and 700 px. Not verified: a signed-in account, more than one page of results, Enter by hand.
+- Telegram sometimes answers a word with an empty list and finds about 100 messages by it a moment later (1 word of 10 on the user's account; the answer itself was not recorded). An empty first page is asked for once more after a second (`FirstPageTwiceIfEmptyAsync`), for posts and files.
+- Verified: 540 tests (the request against the real `tdjson.dll`); demo: all categories, the link to the chat, Back, 1280 and 700 px. The user's account (01.01.2027, only reading, counts only): posts are found in channels, groups and private chats. Not verified: the second request on a real empty answer, Enter by hand.
 - Later, the user's wish: the feed that Telegram gives to Premium users in the same design, better to read than in Telegram itself. Find out first what TDLib offers for it.
 
 ### Settings in groups and the screen before signing in (01.01.2027, by Duet's spec 09)

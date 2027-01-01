@@ -64,6 +64,33 @@ public sealed class TdlibTopicApiTests
         Assert.Equal(await ErrorOf(client, "getForumTopics", TdlibTopicApi.BuildGetForumTopics(-100)), await ErrorOf(client, "getForumTopics", stale));
     }
 
+    [Theory]
+    [InlineData("", "", 2)] // Nothing at first: asked again.
+    [InlineData("", "more", 1)] // Empty, but there is a next page.
+    [InlineData("page2", "", 1)] // The end of the results.
+    public async Task AnEmptyFirstPageIsAskedForTwice(string offset, string next, int asked)
+    {
+        var count = 0;
+        Task<string> Ask() => Task.FromResult(++count == 1
+            ? $$"""{"@type":"foundMessages","messages":[],"next_offset":"{{next}}"}"""
+            : """{"@type":"foundMessages","messages":[{"id":1}],"next_offset":""}""");
+
+        var answer = await TdlibTopicApi.FirstPageTwiceIfEmptyAsync(offset, Ask, TimeSpan.Zero, CancellationToken.None);
+
+        Assert.Equal(asked, count);
+        Assert.Equal(asked == 2, answer.Contains("\"id\":1"));
+    }
+
+    [Theory]
+    [InlineData("""{"@type":"foundMessages","messages":[{"id":1}],"next_offset":""}""")]
+    [InlineData("""{"@type":"error","code":400,"message":"x"}""")]
+    public async Task AnAnswerWithMessagesOrAnErrorIsNotAskedForTwice(string answer)
+    {
+        var count = 0;
+        await TdlibTopicApi.FirstPageTwiceIfEmptyAsync("", () => { count++; return Task.FromResult(answer); }, TimeSpan.Zero, CancellationToken.None);
+        Assert.Equal(1, count);
+    }
+
     private static JsonObject Search(int topicId) => TdlibTopicApi.BuildSearchChatMessages(
         -100, topicId, 0, "", new JsonObject { ["@type"] = "searchMessagesFilterDocument" });
 

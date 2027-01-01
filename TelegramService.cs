@@ -844,8 +844,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var maxSweeps = filterKind == MediaFilterKind.All ? 4 : 2;
         for (var sweep = 0; sweep < maxSweeps; sweep++)
         {
-            var resp = await SendTdlibAsync("searchMessages",
-                TdlibTopicApi.BuildSearchMessages(query, cursorOffset, BuildSearchFilter(filterKind)), ct).ConfigureAwait(false);
+            var resp = await SearchEverywhereAsync(query, cursorOffset, filterKind, ct).ConfigureAwait(false);
 
             using var doc = JsonDocument.Parse(resp);
             var root = doc.RootElement;
