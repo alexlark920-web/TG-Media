@@ -25,7 +25,7 @@
  в {0}	 to {0}	 до {0}
 Отправляем: {0} из {1}	Sending: {0} of {1}	Надсилаємо: {0} з {1}
 Отправка отменена. Уже отправлено: {0} из {1}.	Sending canceled. Already sent: {0} of {1}.	Надсилання скасовано. Уже надіслано: {0} з {1}.
-Отправлено файлов: {0} в {1}.	Files sent: {0}, to {1}.	Надіслано файлів: {0}, куди: {1}.
+Отправлено файлов: {0} в {1}.	Files sent to {1}: {0}.	Надіслано файлів: {0}, куди: {1}.
 {0} Не отправлено: {1}{2}.	{0} Not sent: {1}{2}.	{0} Не надіслано: {1}{2}.
 Кому: имя чата, канала или человека	To: name of a chat, channel or person	Кому: назва чату, каналу або ім’я людини
 Кому отправить	Send to	Кому надіслати
@@ -95,7 +95,7 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Сначала большие	Largest first	Спочатку великі
 Сначала маленькие	Smallest first	Спочатку малі
 По типу	By type	За типом
-Загрузить ещё	Load more	Завантажити ще
+Загрузить ещё	Load more	Показати ще
 Сохранить в папку…	Save to a folder…	Зберегти в папку…
 Отправить в чат…	Send to a chat…	Надіслати в чат…
 Отправить…	Send…	Надіслати…
@@ -103,7 +103,7 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Выбрано: {0} · {1}	Selected: {0} · {1}	Вибрано: {0} · {1}
 Ничего не найдено.	Nothing found.	Нічого не знайдено.
 Здесь пока нет сообщений.	No messages here yet.	Тут поки що немає повідомлень.
-Введите слово: найдутся чаты, посты и файлы из всех чатов.	Type a word to find chats, and posts and files from all chats.	Введіть слово: знайдуться чати, дописи й файли з усіх чатів.
+Введите слово: найдутся чаты, посты и файлы из всех чатов.	Type a word to find chats, posts and files in all chats.	Введіть слово: знайдуться чати, дописи й файли з усіх чатів.
 Файлов не найдено.	No files found.	Файлів не знайдено.
 Здесь нет фото и видео.	No photos or videos here.	Тут немає фото й відео.
 Нет связи с Telegram.	No connection to Telegram.	Немає зв’язку з Telegram.
@@ -130,7 +130,7 @@ TG-Media — файлы из Telegram	TG-Media — files from Telegram	TG-Media 
 Загрузить весь чат	Load the whole chat	Показати весь чат
 Нет связи с Telegram. Без неё открываются только скачанные чаты.	No connection to Telegram. Only downloaded chats open without it.	Немає зв’язку з Telegram. Без нього відкриваються лише завантажені чати.
 Ищем по всем чатам…	Searching all chats…	Шукаємо в усіх чатах…
-Загружаем файлы…	Loading files…	Завантажуємо файли…
+Загружаем файлы…	Loading files…	Завантажуємо список файлів…
 Возвращаемся к месту, где вы были, файлов: 	Returning to where you were, files: 	Повертаємося до місця, де ви були, файлів: 
 Собираем плейлист, треков: 	Building the playlist, tracks: 	Збираємо плейлист, треків: 
 Для сортировки загружаем весь чат, файлов: 	Loading the whole chat to sort it, files: 	Для сортування завантажуємо весь чат, файлів: 
@@ -161,7 +161,7 @@ Windows не смогла открыть окно сохранения.	Windows 
 Файл «{0}» показан в Проводнике.	“{0}” is shown in File Explorer.	Файл «{0}» показано у Провіднику.
 Аккаунт Telegram	Telegram account	Обліковий запис Telegram
 Ключи приложения уже сохранены. Заполняйте поля, только если хотите их заменить.	The app keys are saved. Fill in the fields only to replace them.	Ключі застосунку вже збережено. Заповнюйте поля, лише якщо хочете їх замінити.
-Нужны ключи приложения: api_id и api_hash. Их выдаёт my.telegram.org, раздел API development tools. На этом компьютере они хранятся зашифрованными.	App keys are needed: api_id and api_hash. Get them at my.telegram.org, section API development tools. They are stored encrypted on this computer.	Потрібні ключі застосунку: api_id і api_hash. Їх видає my.telegram.org, розділ API development tools. На цьому комп’ютері вони зберігаються зашифрованими.
+Нужны ключи приложения: api_id и api_hash. Их выдаёт my.telegram.org, раздел API development tools. На этом компьютере они хранятся зашифрованными.	App keys are needed: api_id and api_hash. Get them at my.telegram.org, section API development tools. They are stored encrypted on this computer.	Потрібні ключі застосунку: api_id та api_hash. Їх видає my.telegram.org, розділ API development tools. На цьому комп’ютері вони зберігаються зашифрованими.
 Число	Number	Число
 Секретный ключ	Secret key	Секретний ключ
 Подключиться заново	Reconnect	Підключитися знову
@@ -450,7 +450,7 @@ Telegram не ответил. Проверьте список каналов, п
 Файлы скачать не удалось, буфер обмена не изменён.	The files could not be downloaded, the clipboard is unchanged.	Файли завантажити не вдалося, буфер обміну не змінено.
 Скопировано файлов: {0}. Вставьте их в папку: Ctrl+V.	Files copied: {0}. Paste them into a folder: Ctrl+V.	Скопійовано файлів: {0}. Вставте їх у папку: Ctrl+V.
 Сохранение	Saving	Збереження
-Сохранено файлов: {0} в «{1}».	Files saved: {0}, to “{1}”.	Збережено файлів: {0} у «{1}».
+Сохранено файлов: {0} в «{1}».	Files saved to “{1}”: {0}.	Збережено файлів: {0} у «{1}».
 Сохранение отменено. Уже сохранено: {0} из {1}.	Saving canceled. Already saved: {0} of {1}.	Збереження скасовано. Уже збережено: {0} з {1}.
 Перетаскивание отменено: не удалось скачать файлов: {0}.	Dragging canceled: files that could not be downloaded: {0}.	Перетягування скасовано: не вдалося завантажити файлів: {0}.
 Перетаскиваем файлов: {0}.	Files being dragged: {0}.	Перетягуємо файлів: {0}.
@@ -693,7 +693,7 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Все	All	Усі
 Фото исполнителей	Artist photos	Фото виконавців
 Фотографии взяты с Wikimedia Commons, обрезаны и уменьшены. Список исполнителей собран по данным Wikidata и ListenBrainz.	The photos come from Wikimedia Commons, cropped and made smaller. The list of artists is based on Wikidata and ListenBrainz data.	Фотографії взято з Wikimedia Commons, обрізано та зменшено. Список виконавців зібрано за даними Wikidata та ListenBrainz.
-Авторы и лицензии	Authors and licences	Автори та ліцензії
+Авторы и лицензии	Authors and licenses	Автори та ліцензії
 Исходное фото	Original photo	Вихідне фото
 Любимые исполнители	Favorite artists	Улюблені виконавці
 Отметьте несколько исполнителей, и радио сразу начнёт с того, что вам близко.	Pick a few artists, and the radio will start with music you like.	Позначте кількох виконавців, і радіо одразу почне з того, що вам близьке.
@@ -702,10 +702,10 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Изменить выбор	Change selection	Змінити вибір
 Радио начнёт с тех, кого вы отметите, а дальше учится само: что дослушиваете, звучит чаще, что пропускаете, реже.	The radio starts with the artists you pick, then learns by itself: what you finish plays more often, what you skip plays less.	Радіо почне з тих, кого ви позначите, а далі вчиться саме: що дослуховуєте, звучить частіше, що пропускаєте, рідше.
 Найти или вписать исполнителя	Find or type an artist	Знайти або вписати виконавця
-Отметьте тех, кого любите. Рядом появятся похожие.	Tap the ones you love. Similar artists will appear next to them.	Позначте тих, кого любите. Поруч з’являться схожі.
+Отметьте тех, кого любите. Рядом появятся похожие.	Pick the ones you love. Similar artists will appear next to them.	Позначте тих, кого любите. Поруч з’являться схожі.
 Выбрано: {0}. Чем больше, тем разнообразнее радио.	Selected: {0}. The more you pick, the more varied the radio.	Вибрано: {0}. Що більше, то різноманітніше радіо.
 Треков: {0}	Tracks: {0}	Треків: {0}
-Не удалось просмотреть ваши каналы, поэтому здесь только известные исполнители. Любого другого можно вписать.	Couldn’t look through your channels, so only well-known artists are here. You can type any other.	Не вдалося переглянути ваші канали, тому тут лише відомі виконавці. Будь-якого іншого можна вписати.
+Не удалось просмотреть ваши каналы, поэтому здесь только известные исполнители. Любого другого можно вписать.	Could not look through your channels, so only well-known artists are here. You can type any other.	Не вдалося переглянути ваші канали, тому тут лише відомі виконавці. Будь-якого іншого можна вписати.
 Какая музыка вам близка?	What music do you like?	Яка музика вам близька?
 Позже	Later	Пізніше
 Выбрано: {0}	Selected: {0}	Вибрано: {0}
@@ -735,7 +735,7 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Ещё	More	Ще
 Музыка	Music	Музика
 Играть при закрытом окне	Play when the window is closed	Грати, коли вікно закрите
-Если закрыть окно, пока играет музыка, программа останется значком у часов. Без музыки она закроется как обычно.	If you close the window while music is playing, the program stays as an icon next to the clock. Without music it closes as usual.	Якщо закрити вікно, поки грає музика, програма залишиться значком біля годинника. Без музики вона закриється як зазвичай.
+Если закрыть окно, пока играет музыка, программа останется значком у часов. Без музыки она закроется как обычно.	If you close the window while music is playing, the app stays as an icon next to the clock. Without music it closes as usual.	Якщо закрити вікно, поки грає музика, програма залишиться значком біля годинника. Без музики вона закриється як зазвичай.
 Закрыть программу	Quit	Закрити програму
 Таймер сна	Sleep timer	Таймер сну
 Музыка остановится после этого трека	The music stops after this track	Музика зупиниться після цього треку
@@ -750,19 +750,19 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 Отметить лишние	Mark the extra ones	Позначити зайві
 В каждой группе останется одна копия: самая большая, а среди равных самая старая	One copy is kept in each group: the largest one, or the oldest if sizes are equal	У кожній групі залишиться одна копія: найбільша, а серед рівних найстаріша
 Копий: {0} · лишнее {1}	Copies: {0} · {1} extra	Копій: {0} · зайве {1}
-Среди загруженного повторов нет.	No duplicates in what is loaded.	Серед завантаженого повторів немає.
+Среди загруженного повторов нет.	No duplicates in what is loaded.	Серед показаних файлів повторів немає.
 Повторов не нашлось.	No duplicates found.	Повторів не знайшлося.
 Проверено файлов: {0}	Files checked: {0}	Перевірено файлів: {0}
 Групп: {0} · лишних файлов: {1} · {2}	Groups: {0} · extra files: {1} · {2}	Груп: {0} · зайвих файлів: {1} · {2}
  · проверен не весь чат	 · only part of the chat was checked	 · перевірено не весь чат
 Ищем повторы, проверено файлов: 	Looking for duplicates, files checked: 	Шукаємо повтори, перевірено файлів: 
 Мини-плеер поверх окон	Mini player on top	Мініплеєр поверх вікон
-Вернуться в окно программы	Back to the program window	Повернутися до вікна програми
+Вернуться в окно программы	Back to the app window	Повернутися до вікна програми
 Ровная громкость	Even volume	Рівна гучність
 Треки из разных каналов звучат одинаково громко: слишком громкие становятся тише. Для этого следующий трек скачивается заранее.	Tracks from different channels sound equally loud: those that are too loud become quieter. For this the next track is downloaded in advance.	Треки з різних каналів звучать однаково гучно: надто гучні стають тихішими. Для цього наступний трек завантажується заздалегідь.
 Рекомендация	Recommended	Рекомендація
 Реклама	Sponsored	Реклама
-Картинка рекламы	Picture of the advertisement	Зображення реклами
+Картинка рекламы	Picture of the advertisement	Картинка реклами
 Показать целиком	Show all	Показати повністю
 Ещё о рекламе	More about the advertisement	Більше про рекламу
 О рекламодателе	About the sponsor	Про рекламодавця
@@ -772,7 +772,7 @@ TG-Media удалена	TG-Media is removed	TG-Media видалено
 У этой рекламы нет ссылки, которую можно открыть.	This advertisement has no link that can be opened.	Ця реклама не має посилання, яке можна відкрити.
 Открыть ссылку?	Open the link?	Відкрити посилання?
 Спасибо, жалоба отправлена в Telegram.	Thank you, the report has been sent to Telegram.	Дякуємо, скаргу надіслано до Telegram.
-Telegram больше не будет показывать вам рекламу.	Telegram will not show you advertisements any more.	Telegram більше не показуватиме вам рекламу.
+Telegram больше не будет показывать вам рекламу.	Telegram will not show you advertisements anymore.	Telegram більше не показуватиме вам рекламу.
 Скрыть рекламу можно только с подпиской Telegram Premium.	Advertisements can be hidden only with a Telegram Premium subscription.	Приховати рекламу можна лише з підпискою Telegram Premium.
 Telegram не принял жалобу: реклама устарела.	Telegram did not accept the report: the advertisement is out of date.	Telegram не прийняв скаргу: реклама застаріла.
 Не удалось отправить жалобу. Попробуйте позже.	Could not send the report. Try again later.	Не вдалося надіслати скаргу. Спробуйте пізніше.
@@ -787,7 +787,7 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Список чатов: {0}	List of chats: {0}	Список чатів: {0}
 {0} (архив)	{0} (archive)	{0} (архів)
 Скачать весь чат	Download the whole chat	Завантажити весь чат
-Скачать весь топик	Download the whole topic	Завантажити весь топік
+Скачать весь топик	Download the whole topic	Завантажити всю тему
 Скачать всю музыку	Download all music	Завантажити всю музику
 Скачать все фото и видео	Download all photos and videos	Завантажити всі фото й відео
 На паузе	Paused	На паузі
@@ -795,7 +795,7 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Перемешать и слушать	Shuffle and play	Перемішати й слухати
 Добавить треки…	Add tracks…	Додати треки…
 Отправить файлы в этот чат…	Send files to this chat…	Надіслати файли в цей чат…
-Есть на этом компьютере	On this PC	Є на цьому комп’ютері
+Есть на этом компьютере	On this computer	Є на цьому комп’ютері
 Скачано для работы без интернета	Downloaded for offline use	Завантажено для роботи без інтернету
 В вашем профиле Telegram. Нажмите, чтобы убрать	In your Telegram profile. Click to remove	У вашому профілі Telegram. Натисніть, щоб прибрати
 Громкость…	Volume…	Гучність…
@@ -805,7 +805,7 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Папки Telegram	Telegram folders	Папки Telegram
 Папок пока нет. Создайте их в Telegram, и они появятся здесь.	No folders yet. Create them in Telegram and they will appear here.	Папок поки що немає. Створіть їх у Telegram, і вони з’являться тут.
 Искать обложки в интернете	Find covers on the internet	Шукати обкладинки в інтернеті
-Если у трека нет обложки ни в файле, ни в Telegram, большой плеер ищет её на сайтах MusicBrainz и Cover Art Archive. Они получают исполнителя, название трека и ваш IP-адрес. Найденные обложки хранятся на этом компьютере.	If a track has no cover in the file or in Telegram, the big player looks for it on MusicBrainz and the Cover Art Archive. They get the performer, the title and your IP address. Covers that are found stay on this computer.	Якщо трек не має обкладинки ні у файлі, ні в Telegram, великий плеєр шукає її на сайтах MusicBrainz і Cover Art Archive. Вони отримують виконавця, назву треку та вашу IP-адресу. Знайдені обкладинки зберігаються на цьому комп’ютері.
+Если у трека нет обложки ни в файле, ни в Telegram, большой плеер ищет её на сайтах MusicBrainz и Cover Art Archive. Они получают исполнителя, название трека и ваш IP-адрес. Найденные обложки хранятся на этом компьютере.	If a track has no cover in the file or in Telegram, the full player looks for it on MusicBrainz and the Cover Art Archive. They get the artist, the title and your IP address. Covers that are found stay on this computer.	Якщо трек не має обкладинки ні у файлі, ні в Telegram, великий плеєр шукає її на сайтах MusicBrainz і Cover Art Archive. Вони отримують виконавця, назву треку та вашу IP-адресу. Знайдені обкладинки зберігаються на цьому комп’ютері.
 Аккаунт	Account	Обліковий запис
 Хранилище	Storage	Сховище
 О программе	About	Про програму
@@ -835,8 +835,8 @@ Telegram сейчас не даёт поставить метку	Telegram does 
 Метка {0}, сообщений: {1}	Tag {0}, messages: {1}	Мітка {0}, повідомлень: {1}
 Файлов с этой меткой здесь нет.	There are no files with this tag here.	Файлів із цією міткою тут немає.
 TG-Media работает через Telegram API, но это не официальная программа Telegram.	TG-Media works through the Telegram API but is not an official Telegram app.	TG-Media працює через Telegram API, але це не офіційна програма Telegram.
-Ключи уже есть в программе. Свои api_id и api_hash с сайта my.telegram.org нужны, только если с ними не получается войти.	The app already has keys. You need your own api_id and api_hash from my.telegram.org only if signing in with them does not work.	Ключі вже є у програмі. Свої api_id та api_hash із сайту my.telegram.org потрібні, лише якщо з ними не вдається ввійти.
-Вернуть ключи программы	Use the app’s keys again	Повернути ключі програми
+Ключи уже есть в программе. Свои api_id и api_hash с сайта my.telegram.org нужны, только если с ними не получается войти.	TG-Media already has built-in keys. You need your own api_id and api_hash from my.telegram.org only if signing in with them does not work.	Ключі вже є у програмі. Свої api_id та api_hash із сайту my.telegram.org потрібні, лише якщо з ними не вдається ввійти.
+Вернуть ключи программы	Use the built-in keys again	Повернути ключі програми
 Войти со своими ключами	Sign in with my own keys	Увійти зі своїми ключами
 QR-код для входа	QR code for signing in	QR-код для входу
 Вход по QR-коду	Sign in with a QR code	Вхід за QR-кодом
