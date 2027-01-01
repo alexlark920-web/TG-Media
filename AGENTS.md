@@ -55,6 +55,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `Duplicates.cs` only finds copies; deleting always goes through the confirmed `DeleteFilesAsync`.
 - `Radio.cs` chooses, `RadioSound.cs` tells how music sounds. Compare performers by `Performers.Voices`, never by the text of the tag.
 - `Ads.cs`, `TelegramAds.cs`, `WorkspaceAds.cs` — official sponsored messages. The Telegram API terms require them: never add a switch, a close button or anything else that hides them.
+- `OnlineCovers.cs`, `WorkspaceOnlineCovers.cs` — covers from MusicBrainz and the Cover Art Archive. Only with the user's switch; keep one request a second.
 - `ChatLists.cs`, `SidebarChats.cs` — the one list of chats on the left; no chat may stand there twice.
 - `Performers.cs`, `WorkspaceTaste.cs` — favourite performers for the radio: the list to choose from and its window.
 - `Artists.cs`, `assets\artists.tsv`, `assets\artist-photos.*` — the list of known artists that comes with the program, with photos and their authors. Built by `tools\artists`, never by hand; photos need a free licence and stay in the list of authors.

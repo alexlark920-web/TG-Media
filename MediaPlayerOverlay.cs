@@ -876,6 +876,8 @@ public sealed partial class MainWindow
         await TryTelegramAsync(item.ThumbnailFileId);
         if (!isInFile && shown < wanted)
             await TryTelegramAsync(item.LargeCoverFileId);
+        if (shown < OnlineCovers.TooSmall)
+            await TryAsync(async () => await FindOnlineCoverAsync(item, ct) is { } path ? await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read) : null);
     }
 
     private async Task AttachMediaStreamAsync(

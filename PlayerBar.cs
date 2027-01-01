@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Media.Playback;
 
 namespace TExplorer;
@@ -278,7 +279,9 @@ public sealed partial class MainWindow
     {
         var icon = Icon(GetMediaGlyph(item.Kind), iconSize, ThemeBrush("AccentBrush"));
         if (item.ThumbnailFileId <= 0 && string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
-            return icon;
+            return KnownOnlineCover(item) is { } path
+                ? new Image { Stretch = Stretch.UniformToFill, Source = new BitmapImage { DecodePixelWidth = 120, UriSource = new Uri(path) } }
+                : icon;
         var cover = new Grid();
         cover.Children.Add(icon); // Until the picture arrives.
         cover.Children.Add(BuildAudioCover(item, CancellationToken.None));
@@ -567,5 +570,5 @@ public sealed partial class MainWindow
 
     private void SavePreferences() => _vm.SaveViewPreferences(
         new ViewPreferences(_sortIndex, (int)_viewMode, _chatModes, _gallerySize, _volume, _colorTheme.Id,
-            _cacheDays, _cacheLimit, _cacheCleanedAt, _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language, _playsInBackground, _levelsVolume, _chatList));
+            _cacheDays, _cacheLimit, _cacheCleanedAt, _checksUpdates, _botRecords, _modeOrder.Select(m => (int)m).ToList(), _showsArchive, _language, _playsInBackground, _levelsVolume, _chatList, _findsCovers));
 }

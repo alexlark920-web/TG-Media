@@ -184,6 +184,9 @@ internal static partial class Radio
 
     public static string TitleKey(string title) => Clean(TitleTail().Replace(TrackNumber().Replace(title, ""), "")) is { Length: > 0 } clean ? clean : title.ToLowerInvariant();
 
+    /// <summary>The name as it is written in catalogues: without the number, brackets and the mark of the channel.</summary>
+    public static string PlainTitle(string title) => Brackets().Replace(TitleTail().Replace(TrackNumber().Replace(title, ""), ""), " ").Trim() is { Length: > 0 } plain ? plain : title;
+
     /// <summary>"Song - Acoustic" is another recording, but right after "Song" it sounds like a repeat.</summary>
     public static string WithoutVersion(string title) => Version().Replace(title, "") is { Length: > 0 } plain ? plain : title;
 

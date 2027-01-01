@@ -88,6 +88,7 @@ public sealed partial class MainWindow
             if (isOn && _activeMediaItem is { IsDownloaded: true, LocalPath: { Length: > 0 } path } item && IsAudioItem(item))
                 _ = OnTrackLoadedAsync(item, path);
         });
+        Add(Tr("Искать обложки в интернете"), Tr("Если у трека нет обложки ни в файле, ни в Telegram, большой плеер ищет её на сайтах MusicBrainz и Cover Art Archive. Они получают исполнителя, название трека и ваш IP-адрес. Найденные обложки хранятся на этом компьютере."), _findsCovers, isOn => _findsCovers = isOn);
         var card = Card();
         card.Child = panel;
         return card;

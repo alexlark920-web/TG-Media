@@ -811,3 +811,5 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Добавить треки	Add tracks	Додати треки
 Папки Telegram	Telegram folders	Папки Telegram
 Папок пока нет. Создайте их в Telegram, и они появятся здесь.	No folders yet. Create them in Telegram and they will appear here.	Папок поки що немає. Створіть їх у Telegram, і вони з’являться тут.
+Искать обложки в интернете	Find covers on the internet	Шукати обкладинки в інтернеті
+Если у трека нет обложки ни в файле, ни в Telegram, большой плеер ищет её на сайтах MusicBrainz и Cover Art Archive. Они получают исполнителя, название трека и ваш IP-адрес. Найденные обложки хранятся на этом компьютере.	If a track has no cover in the file or in Telegram, the big player looks for it on MusicBrainz and the Cover Art Archive. They get the performer, the title and your IP address. Covers that are found stay on this computer.	Якщо трек не має обкладинки ні у файлі, ні в Telegram, великий плеєр шукає її на сайтах MusicBrainz і Cover Art Archive. Вони отримують виконавця, назву треку та вашу IP-адресу. Знайдені обкладинки зберігаються на цьому комп’ютері.

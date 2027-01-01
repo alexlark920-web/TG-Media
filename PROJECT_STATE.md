@@ -303,8 +303,16 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - The demo no longer shows photos in the playlist of "Дизайн-архив".
 - Verified: 468 tests, demo at 1440, 1300, 1180, 1100, 900 and 700 px, Russian, English, Ukrainian, dark and light: both menus, download of music and photos, selection, sleep timer (it stopped the music after the track), speed. Not verified: keyboard and mouse by hand, a chat without the right to post, a topic, a paused download, the real account.
 
-### Covers from the internet: not for now (decided by the user, 01.01.2027)
-- Covers come only from the file and from Telegram. Do not add a search in MusicBrainz / Cover Art Archive or Last.fm unless the user asks again. The research by Duet was not checked here.
+### Covers from the internet (01.01.2027, research by Duet, asked for by the user)
+- `OnlineCovers.cs`: when neither the file nor Telegram has a cover of at least 200 px, the big player asks MusicBrainz for the song and takes the front picture from the Cover Art Archive. The player bar shows only covers found before. Off by default: "Искать обложки в интернете" in the settings says what is sent. Lists never ask.
+- Performer and title are sent, not the album as in the research: Telegram does not tell the album of a track.
+- A plain search returns hundreds of concert recordings first. So the question leaves out `comment:live` and unofficial releases, and `Albums` drops collections, remixes, concerts and albums of others; the oldest album wins, then singles, then soundtracks.
+- One request in 1.2 s (their limit is one a second). The server often answers 503 "busy": up to 6 attempts, and that is never remembered as "nothing found". "Nothing found" holds for 30 days. Pictures lie in `covers` in the data folder, at most 1000 files, named by a hash.
+- Their rules ask for contact information in the User-Agent. Now it is only `TG-Media/<version>`; the address of the repository waits for the user's yes (it contains the account name). Decide before a release.
+- Last.fm, iTunes, Deezer, Discogs and Spotify are out: by the research their terms forbid it or need an account or a secret key. Those terms were not checked again here.
+- In a debug build `TEXPLORER_COVERS_FEED` names a local server; the demo without it asks nobody.
+- Verified: 490 tests; real answers of MusicBrainz for "Karma Police", "Группа крови" and "Bohemian Rhapsody" give OK Computer, Группа крови and A Night at the Opera; one real picture by redirect (curl); demo with a local server: nothing is sent while off or when Telegram has a cover, two "busy" answers, the cover in both players. Not verified: the program itself with the real sites, the user's own music.
+- Seen once in the demo, not explained: right after the start an opened chat went back to "Обзор" (forward was possible). Five more tries did not repeat it.
 
 ### Big player: larger cover, every button once (01.01.2027, by the spec of Duet)
 - The cover takes the free height of the big player, 120 to 360 px (`Covers.Fit`): 360 at 1440x900, 256 at 900x640, 224 there with the playlist open. In a very low window the line under the title goes first, then the cover. Without a picture a note of the same size.

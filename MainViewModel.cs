@@ -244,7 +244,8 @@ internal sealed record ViewPreferences(
     string? Language = null,
     bool PlaysInBackground = false,
     bool LevelsVolume = true,
-    string? ChatList = null);
+    string? ChatList = null,
+    bool FindsCovers = false);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StoredCredentials))]

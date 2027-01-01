@@ -130,6 +130,7 @@ public sealed partial class MainWindow : Window
         _playsInBackground = viewPrefs.PlaysInBackground;
         _levelsVolume = viewPrefs.LevelsVolume;
         _chatList = viewPrefs.ChatList;
+        StartOnlineCovers(viewPrefs);
         _gallerySize = Math.Clamp(viewPrefs.GallerySize, 0, GalleryTileSizes.Length - 1);
         _volume = Math.Clamp(viewPrefs.Volume, 0, 1);
         _colorTheme = ColorThemes.Find(viewPrefs.ColorTheme);
