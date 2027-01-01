@@ -41,6 +41,7 @@ To avoid holding the entire multi-layer architecture in chat memory or losing st
 - `tests/TExplorer.Tests` — xUnit tests; app sources are linked, WinUI is not started.
 - `FileListView.cs`, `FileSelection.cs`, `FileGridGeometry.cs`, `MediaTypeRules.cs` — File list of every view mode, its selection and layout logic.
 - `ChatModes.cs`, `PlayQueue.cs`, `PlayerBar.cs` — Files / Gallery / Playlist modes, order of tracks, the player at the bottom. Never give music to `MediaPlayerElement` and never dispose a `MediaPlayer` at once (`DisposeLater`): both crash the process.
+- `Covers.cs` — size and sources of the cover in the big player; a smaller picture never replaces a larger one.
 - `PhotoViewer.cs`, `PictureStage.cs`, `PictureEdit.cs` — Photo viewer and editor. Edits are a `PictureState` in pixels of the original; the stage only shows it and `PictureRenderer` applies it. The file from Telegram is never written to.
 - `TdlibChatApi.cs`, `ChatPhotosAndForwarding.cs`, `FolderIcons.cs` — Chat photos and initials, the dialog that picks a recipient, icons of Telegram folders. Forward only after the user chose the chat and pressed Send.
 - `assets\app.ico`, `assets\make-icon.ps1` — App icon and the script that draws it.

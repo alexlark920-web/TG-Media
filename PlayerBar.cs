@@ -36,7 +36,7 @@ public sealed partial class MainWindow
 
     private sealed record PlayerBarParts(
         Border Root, ColumnDefinition TextColumn, FrameworkElement[] DockedOnly, Border Cover, TextBlock Title, TextBlock Performer, FontIcon PlayIcon, Button Play, Button Previous, Button Next,
-        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, UIElement Timeline, UIElement MineHost, Button Sleep);
+        Button Shuffle, Button Repeat, Slider Seek, TextBlock Elapsed, TextBlock Total, Button Volume, Button Rate, Button Mine, Button Queue, Flyout QueueList, Grid Timeline, UIElement MineHost, Button Sleep);
 
     private sealed partial class ClockConverter : IValueConverter
     {
@@ -220,7 +220,13 @@ public sealed partial class MainWindow
         foreach (var element in _bar.DockedOnly)
             element.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
         if (docked && narrow)
-            _bar.Shuffle.Visibility = _bar.Repeat.Visibility = _bar.Cover.Visibility = Visibility.Collapsed;
+            _bar.Cover.Visibility = Visibility.Collapsed;
+        _bar.Shuffle.Visibility = _bar.Repeat.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
+        // The big player next to its playlist is narrow too, but has room for a second line.
+        var isStacked = !docked && _bar.Root.ActualWidth is > 0 and < 620;
+        Grid.SetRow(_bar.Timeline, isStacked ? 0 : 1);
+        Grid.SetColumn(_bar.Timeline, isStacked ? 0 : 3);
+        Grid.SetColumnSpan(_bar.Timeline, isStacked ? 5 : 1);
         _bar.Total.Visibility = _bar.Queue.Visibility = docked && narrow ? Visibility.Collapsed : Visibility.Visible;
         _bar.Rate.Visibility = _playbackRate == 1 || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
         _bar.Sleep.Visibility = !IsSleepSet || docked && narrow ? Visibility.Collapsed : Visibility.Visible;
@@ -288,8 +294,11 @@ public sealed partial class MainWindow
         var row = new Grid { ColumnSpacing = 12 };
         foreach (var width in new[] { GridLength.Auto, new GridLength(200), GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         void Add(FrameworkElement element, int column)
         {
+            Grid.SetRow(element, 1);
             Grid.SetColumn(element, column);
             row.Children.Add(element);
         }
@@ -428,7 +437,7 @@ public sealed partial class MainWindow
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(10, 8, 10, 8)
         };
-        return new PlayerBarParts(root, row.ColumnDefinitions[1], [cover, text, shuffle, repeat, expand, close],
+        return new PlayerBarParts(root, row.ColumnDefinitions[1], [cover, text, expand, close],
             cover, title, performer, playIcon, play, previous, next, shuffle, repeat, seek, elapsed, total, volume, rate, mine, queue, queueList, timeline, mineHost, sleep);
     }
 

@@ -221,8 +221,11 @@ public sealed partial class MainWindow
                 Add("\uE8DE", Tr("Отправить в чат…"), () => ForwardPlaying(item));
             if (HasLink(item))
                 Add("\uE8A7", Tr("Показать в Telegram"), () => _ = ShowInTelegramAsync(item, _status));
-            if (menu.Items[^1] is MenuFlyoutSeparator)
-                menu.Items.RemoveAt(menu.Items.Count - 1);
+            if (menu.Items[^1] is not MenuFlyoutSeparator)
+                menu.Items.Add(new MenuFlyoutSeparator());
+            var status = _barStage is null ? _status : _stageStatus ?? _status; // The big player covers the line of the window.
+            Add("\uE74E", Tr("Сохранить как…"), () => _ = SaveFileAsAsync(item, status));
+            Add("\uE8E5", Tr("Открыть в Windows"), () => _ = DownloadAndOpenAsync(item, status));
         };
         return menu;
     }

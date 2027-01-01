@@ -953,6 +953,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
         string performerOrTitle = string.Empty;
         var problem = string.Empty;
         int thumbFileId = 0;
+        int largeCoverFileId = 0;
         string? miniThumbBase64 = null;
 
         switch (contentType)
@@ -1029,6 +1030,7 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 }
                 miniThumbBase64 = ReadMiniThumbnail(audio, "album_cover_minithumbnail");
                 thumbFileId = ReadThumbnailFileId(audio, "album_cover_thumbnail");
+                largeCoverFileId = Covers.LargestFileId(audio);
                 break;
 
             case "messageDocument":
@@ -1118,7 +1120,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
             miniThumbBase64,
             isDownloaded,
             localPath,
-            problem);
+            problem,
+            largeCoverFileId);
         return true;
     }
 
@@ -1529,7 +1532,8 @@ internal sealed record TelegramMediaItem(
     string? MiniThumbnailBase64,
     bool IsDownloaded,
     string? LocalPath,
-    string Problem = "") : IFileListEntry, ISortableFile
+    string Problem = "",
+    int LargeCoverFileId = 0) : IFileListEntry, ISortableFile
 {
     /// <summary>False for a stub a bot has left instead of a track; <see cref="Problem"/> says why.</summary>
     public bool IsPlayable => Problem.Length == 0;

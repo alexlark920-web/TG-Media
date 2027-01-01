@@ -33,6 +33,9 @@ public sealed partial class MainWindow
     /// <summary>The file of this track is complete on this PC.</summary>
     private async Task OnTrackLoadedAsync(TelegramMediaItem item, string path)
     {
+        _trackFile = (item.Key, path);
+        if (_activeMediaItem?.Key == item.Key)
+            _onTrackFile?.Invoke(path);
         if (!_levelsVolume)
             return;
         var key = LoudnessKey(item);

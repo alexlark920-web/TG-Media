@@ -2359,6 +2359,11 @@ public sealed partial class MainWindow : Window
             StepViewer(1);
             e.Handled = true;
         }
+        else if (e.Key == VirtualKey.Space && !e.KeyStatus.WasKeyDown && _quickLookItems is { } items && _quickLookIndex >= 0 && IsAudioItem(items[_quickLookIndex]))
+        {
+            TogglePlay();
+            e.Handled = true;
+        }
     }
 
     private StackPanel MetaRow(string label, string value)

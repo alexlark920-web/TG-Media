@@ -5,8 +5,12 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.Imaging;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Windows.Storage;
+using Windows.Storage.Streams;
 
 namespace TExplorer;
 
@@ -22,6 +26,9 @@ public sealed partial class MainWindow
     private bool _playlistVisible = true;
     private bool _isSteppingViewer;
     private TextBlock? _mediaErrorHint;
+    private TextBlock? _stageStatus; // Of the big player: what became of saving and opening.
+    private ((long, long, int) Key, string Path) _trackFile; // The last track that is complete on this PC.
+    private Action<string>? _onTrackFile;
 
     private static bool IsPhotoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Photo;
     private static bool IsVideoItem(TelegramMediaItem item) => MediaTypeRules.Of(item.Kind, item.MimeType) == MediaType.Video;
@@ -293,7 +300,8 @@ public sealed partial class MainWindow
         var grid = new Grid { RowSpacing = 12, ColumnSpacing = 16 };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        if (!isAudio)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Music has all of its buttons in the player.
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = showPlaylistPanel ? new GridLength(290) : new GridLength(isVideo || isAudio ? 0 : 290) });
 
@@ -308,7 +316,7 @@ public sealed partial class MainWindow
         var titleStack = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         titleStack.Children.Add(new TextBlock
         {
-            Text = isAudio && !string.IsNullOrWhiteSpace(item.PerformerOrTitle) ? item.PerformerOrTitle : item.Name,
+            Text = isAudio && !string.IsNullOrWhiteSpace(item.ChatTitle) ? item.ChatTitle : item.Name, // The track itself is named under its cover.
             FontSize = 16,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -326,6 +334,19 @@ public sealed partial class MainWindow
         header.Children.Add(titleStack);
 
         var headerBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var quickStatus = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = ThemeBrush("MutedBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            MaxWidth = 240,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        if (isAudio)
+        {
+            _stageStatus = quickStatus;
+            headerBtns.Children.Add(quickStatus);
+        }
         if (hasPlaylist)
         {
             var plToggle = new Button
@@ -435,107 +456,79 @@ public sealed partial class MainWindow
             audioStage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             audioStage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
+            var (title, performer) = ChatModes.TrackText(item.Name, item.PerformerOrTitle);
+            var coverHost = new Grid();
             var centerInfo = new StackPanel
             {
-                Spacing = 12,
+                Spacing = Covers.Gap,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            var artFrame = new Border
+            var note = Icon(GetMediaGlyph(item.Kind), 64, ThemeBrush("AccentBrush")); // Until a picture arrives, or for good.
+            AutomationProperties.SetName(note, Tr("Нет обложки"));
+            var cover = new Grid
             {
-                Width = 176,
-                Height = 176,
                 CornerRadius = new CornerRadius(20),
                 Background = ThemeBrush("AccentSubtleBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Child = item.ThumbnailFileId > 0 || !string.IsNullOrWhiteSpace(item.MiniThumbnailBase64)
-                    ? BuildAudioCover(item, localCts.Token)
-                    : Icon(GetMediaGlyph(item.Kind), 64, ThemeBrush("AccentBrush"))
+                Children = { note }
             };
-            centerInfo.Children.Add(artFrame);
-            centerInfo.Children.Add(new TextBlock
+            AutomationProperties.SetAutomationId(cover, "StageCover");
+            var titleText = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(item.PerformerOrTitle) ? item.Name : item.PerformerOrTitle,
+                Text = title,
                 FontSize = 18,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = 2,
                 MaxWidth = 420
-            });
-            centerInfo.Children.Add(new TextBlock
+            };
+            ToolTipService.SetToolTip(titleText, title);
+            var from = performer.Length > 0 ? performer
+                : item.ChatTitle + (item.ChatId == 0 ? "" : $" · {item.Date.LocalDateTime:dd.MM.yyyy HH:mm}"); // Music of the profile has no date.
+            var details = new TextBlock
             {
-                Text = item.ChatTitle + (item.ChatId == 0 ? "" : $" · {item.Date.LocalDateTime:dd.MM.yyyy HH:mm}") + // Music of the profile has no date.
-                       (item.DurationSeconds > 0 ? $" · {TimeSpan.FromSeconds(item.DurationSeconds):mm\\:ss}" : string.Empty),
+                Text = from + (item.DurationSeconds > 0 ? $" · {ChatModes.Clock(TimeSpan.FromSeconds(item.DurationSeconds))}" : string.Empty),
                 FontSize = 12,
                 Foreground = ThemeBrush("MutedBrush"),
-                TextAlignment = TextAlignment.Center
-            });
-
-            var modeBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-            var shuffleBtn = new Button
-            {
-                Content = IconLabel("\uE8B1", _queue.Shuffle ? Tr("Перемеш. вкл") : Tr("Перемешать")),
-                Height = 32,
-                CornerRadius = new CornerRadius(16),
-                Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush"),
-                BorderBrush = ThemeBrush("BorderBrush"),
-                BorderThickness = new Thickness(1)
+                TextAlignment = TextAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 420
             };
-            SetHover(shuffleBtn, "HoverBrush");
-            shuffleBtn.Click += (_, _) =>
-            {
-                _queue.SetShuffle(!_queue.Shuffle);
-                _ = GrowQueueAsync();
-                shuffleBtn.Background = _queue.Shuffle ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
-                shuffleBtn.Content = IconLabel("\uE8B1", _queue.Shuffle ? Tr("Перемеш. вкл") : Tr("Перемешать"));
-            };
-
-            var repeatLabel = _queue.Repeat switch
-            {
-                RepeatMode.One => Tr("Повтор: 1"),
-                RepeatMode.All => Tr("Повтор: все"),
-                _ => Tr("Повтор: выкл")
-            };
-            var repeatBtn = new Button
-            {
-                Content = IconLabel("\uE8EE", repeatLabel),
-                Height = 32,
-                CornerRadius = new CornerRadius(16),
-                Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush"),
-                BorderBrush = ThemeBrush("BorderBrush"),
-                BorderThickness = new Thickness(1)
-            };
-            SetHover(repeatBtn, "HoverBrush");
-            repeatBtn.Click += (_, _) =>
-            {
-                _queue.Repeat = _queue.Repeat switch
-                {
-                    RepeatMode.Off => RepeatMode.All,
-                    RepeatMode.All => RepeatMode.One,
-                    _ => RepeatMode.Off
-                };
-                repeatBtn.Background = _queue.Repeat != RepeatMode.Off ? ThemeBrush("AccentSubtleBrush") : ThemeBrush("HoverOffBrush");
-                repeatBtn.Content = IconLabel("\uE8EE", _queue.Repeat switch
-                {
-                    RepeatMode.One => Tr("Повтор: 1"),
-                    RepeatMode.All => Tr("Повтор: все"),
-                    _ => Tr("Повтор: выкл")
-                });
-            };
-            modeBtns.Children.Add(shuffleBtn);
-            modeBtns.Children.Add(repeatBtn);
-            centerInfo.Children.Add(modeBtns);
-
             streamErrorHint = new TextBlock
             {
                 Text = string.Empty,
                 Foreground = ThemeBrush("WarningTextBrush"),
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center
+                TextAlignment = TextAlignment.Center,
+                MaxWidth = 420
             };
-            centerInfo.Children.Add(streamErrorHint);
-            audioStage.Children.Add(centerInfo);
+            var text = new StackPanel { Spacing = 4, Children = { titleText, details, streamErrorHint } };
+            centerInfo.Children.Add(cover);
+            centerInfo.Children.Add(text);
+            coverHost.Children.Add(centerInfo);
+            audioStage.Children.Add(coverHost);
+
+            var detailsHeight = 20.0;
+            void FitCover()
+            {
+                if (coverHost.ActualHeight <= 0 || text.ActualHeight <= 0)
+                    return;
+                var hasDetails = details.Visibility == Visibility.Visible;
+                if (hasDetails)
+                    detailsHeight = details.ActualHeight + text.Spacing;
+                var (side, showsDetails) = Covers.Fit(coverHost.ActualWidth, coverHost.ActualHeight, text.ActualHeight - (hasDetails ? detailsHeight : 0), detailsHeight);
+                cover.Visibility = side > 0 ? Visibility.Visible : Visibility.Collapsed;
+                cover.Width = cover.Height = side;
+                note.FontSize = Math.Max(1, side * 0.35);
+                details.Visibility = showsDetails ? Visibility.Visible : Visibility.Collapsed;
+            }
+            coverHost.SizeChanged += (_, _) => FitCover();
+            text.SizeChanged += (_, _) => FitCover();
+            _ = ShowCoverAsync(item, cover, localCts.Token);
 
             audioBufferBar = new ProgressBar
             {
@@ -753,52 +746,47 @@ public sealed partial class MainWindow
         }
 
         // Footer Navigation & Actions
-        var footer = new Grid();
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (!isAudio)
+        {
+            var footer = new Grid();
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var navBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var prevBtn = new Button { Content = IconLabel("\uE76B", Tr("Предыдущий")), Height = 34, IsEnabled = playlist.Count > 1 || isAudio };
-        prevBtn.Click += (_, _) => StepViewer(-1);
-        var nextBtn = new Button { Content = IconLabel("\uE76C", Tr("Следующий")), Height = 34, IsEnabled = playlist.Count > 1 || isAudio };
-        nextBtn.Click += (_, _) => StepViewer(1);
-        navBtns.Children.Add(prevBtn);
-        navBtns.Children.Add(nextBtn);
-        footer.Children.Add(navBtns);
+            var navBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var prevBtn = new Button { Content = IconLabel("\uE76B", Tr("Предыдущий")), Height = 34, IsEnabled = playlist.Count > 1 };
+            prevBtn.Click += (_, _) => StepViewer(-1);
+            var nextBtn = new Button { Content = IconLabel("\uE76C", Tr("Следующий")), Height = 34, IsEnabled = playlist.Count > 1 };
+            nextBtn.Click += (_, _) => StepViewer(1);
+            navBtns.Children.Add(prevBtn);
+            navBtns.Children.Add(nextBtn);
+            footer.Children.Add(navBtns);
 
-        var actionBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var quickStatus = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = ThemeBrush("MutedBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 240,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        var saveBtn = new Button { Content = IconLabel("\uE74E", Tr("Сохранить как…")), Height = 34 };
-        saveBtn.Click += (_, _) => _ = SaveFileAsAsync(item, quickStatus);
-        var openBtn = new Button
-        {
-            Content = IconLabel("\uE8E5", Tr("Открыть в Windows")),
-            Height = 34,
-            Style = AccentButtonStyle
-        };
-        if (_adInViewer is { } ad && ad.Media?.Key == item.Key)
-        {
-            openBtn.Content = ad.Ad.ButtonText.Length > 0 ? ad.Ad.ButtonText : Tr("Открыть");
-            openBtn.Click += (_, _) => _ = OpenAdAsync(ad, isMedia: true, isFullscreen: true);
+            var actionBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var saveBtn = new Button { Content = IconLabel("\uE74E", Tr("Сохранить как…")), Height = 34 };
+            saveBtn.Click += (_, _) => _ = SaveFileAsAsync(item, quickStatus);
+            var openBtn = new Button
+            {
+                Content = IconLabel("\uE8E5", Tr("Открыть в Windows")),
+                Height = 34,
+                Style = AccentButtonStyle
+            };
+            if (_adInViewer is { } ad && ad.Media?.Key == item.Key)
+            {
+                openBtn.Content = ad.Ad.ButtonText.Length > 0 ? ad.Ad.ButtonText : Tr("Открыть");
+                openBtn.Click += (_, _) => _ = OpenAdAsync(ad, isMedia: true, isFullscreen: true);
+            }
+            else
+                openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, quickStatus);
+            actionBtns.Children.Add(quickStatus);
+            actionBtns.Children.Add(saveBtn);
+            actionBtns.Children.Add(openBtn);
+            Grid.SetColumn(actionBtns, 1);
+            footer.Children.Add(actionBtns);
+
+            Grid.SetRow(footer, 2);
+            Grid.SetColumnSpan(footer, 2);
+            grid.Children.Add(footer);
         }
-        else
-            openBtn.Click += (_, _) => _ = DownloadAndOpenAsync(item, quickStatus);
-        actionBtns.Children.Add(quickStatus);
-        actionBtns.Children.Add(saveBtn);
-        actionBtns.Children.Add(openBtn);
-        Grid.SetColumn(actionBtns, 1);
-        footer.Children.Add(actionBtns);
-
-        Grid.SetRow(footer, 2);
-        Grid.SetColumnSpan(footer, 2);
-        grid.Children.Add(footer);
 
         modal.Child = grid;
         overlay.Children.Add(modal);
@@ -812,7 +800,7 @@ public sealed partial class MainWindow
         if (!isVideo)
             Motion.FadeOut(overlay);
         Root.Children.Add(overlay);
-        closeBtn.Focus(FocusState.Programmatic);
+        (isAudio && _bar is not null ? _bar.Play : closeBtn).Focus(FocusState.Programmatic); // The space bar pauses the music.
         await Task.CompletedTask;
     }
 
@@ -821,6 +809,73 @@ public sealed partial class MainWindow
         var img = new Image { Stretch = Stretch.UniformToFill };
         _ = LoadThumbnailIntoImageAsync(item, img, ct);
         return img;
+    }
+
+    /// <summary>Shows the small picture at once and then every sharper one. A smaller picture never replaces a larger one.</summary>
+    private async Task ShowCoverAsync(TelegramMediaItem item, Grid frame, CancellationToken ct)
+    {
+        var shown = 0u;
+        var wanted = (uint)Math.Ceiling(Covers.Largest * (Root.XamlRoot?.RasterizationScale ?? 1));
+
+        async Task<bool> TryAsync(Func<Task<IRandomAccessStream?>> open)
+        {
+            try
+            {
+                using var stream = ct.IsCancellationRequested ? null : await open();
+                if (stream is null)
+                    return false;
+                var decoder = await BitmapDecoder.CreateAsync(stream);
+                var (width, height) = (decoder.PixelWidth, decoder.PixelHeight);
+                var size = Math.Min(width, height);
+                var image = new BitmapImage();
+                if (size > wanted && width > height)
+                    image.DecodePixelHeight = (int)wanted;
+                else if (size > wanted)
+                    image.DecodePixelWidth = (int)wanted;
+                stream.Seek(0);
+                await image.SetSourceAsync(stream);
+                if (ct.IsCancellationRequested || size <= shown)
+                    return false;
+                var picture = new Image { Stretch = Stretch.UniformToFill, Source = image, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(picture, Tr("Обложка альбома"));
+                if (shown > 0)
+                    Motion.FadeIn(picture);
+                shown = size;
+                frame.Children.Add(picture);
+                return true;
+            }
+            catch
+            {
+                return false; // The picture before it stays.
+            }
+        }
+
+        Task<bool> TryTelegramAsync(int fileId) => TryAsync(async () =>
+        {
+            if (fileId <= 0 || _telegramService is null)
+                return null;
+            if (!_thumbFilePathCache.TryGetValue(fileId, out var path) || !File.Exists(path))
+                _thumbFilePathCache[fileId] = path = await _telegramService.DownloadFileAsync(fileId, null, ct, priority: 8);
+            return await FileRandomAccessStream.OpenAsync(path, FileAccessMode.Read);
+        });
+
+        Task<bool> TryTrackAsync(string path) => TryAsync(async () => await Covers.InFileAsync(path, wanted));
+
+        _onTrackFile = path => _ = TryTrackAsync(path);
+        await TryAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(item.MiniThumbnailBase64))
+                return null;
+            var stream = new InMemoryRandomAccessStream();
+            await stream.WriteAsync(Convert.FromBase64String(item.MiniThumbnailBase64).AsBuffer());
+            stream.Seek(0);
+            return stream;
+        });
+        var file = _trackFile.Key == item.Key ? _trackFile.Path : item.IsDownloaded ? item.LocalPath : null;
+        var isInFile = !string.IsNullOrEmpty(file) && await TryTrackAsync(file);
+        await TryTelegramAsync(item.ThumbnailFileId);
+        if (!isInFile && shown < wanted)
+            await TryTelegramAsync(item.LargeCoverFileId);
     }
 
     private async Task AttachMediaStreamAsync(

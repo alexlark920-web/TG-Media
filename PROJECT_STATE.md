@@ -280,10 +280,6 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 3. "Скачать" stands alone at the top right: move it down to "Загрузить ещё", or show it only with a selection. Checked in `WorkspaceOffline.cs`: it keeps the whole chat offline, not the selected files, so "only with a selection" does not fit.
 4. Sidebar headings in normal case: no longer needed, 1.1.2 has one list without these headings.
 
-### Queue: larger cover in the opened player (the user, 01.01.2027, not started)
-- In the big player the cover is about 176 px while most of the panel is empty (screenshot of the user). Let it grow with the window and take the free height above the title; nothing may overlap in a small window or with a title of two lines.
-- Look at the sharpness: the small picture from Telegram may be blurred at that size. Then take a larger one (`external_album_covers`, or the picture inside the downloaded file) before stretching it. Tracks without a cover keep the note tile.
-
 ### Queue: reactions and tags above the context menu (idea of the user, 01.01.2027, not started)
 - A row of emoji above the right-click menu of a file, as in Telegram. In ordinary chats it sets a reaction, in Saved Messages the same row sets tags, the ones Telegram Premium has there.
 - Show only what TDLib offers for the message (`getMessageAvailableReactions`); `are_tags` tells tags from reactions. Set and take back with `addMessageReaction` / `removeMessageReaction`; the chosen ones are marked.
@@ -292,17 +288,24 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Worth doing with it: tags on tiles and rows, and a filter of Saved Messages by tag (`getSavedMessagesTags`, `searchSavedMessages`), otherwise the marks can be set but not used here.
 - A reaction in a channel or group is seen by others: one click is enough, but never as a side effect. Several selected files and albums: to be decided.
 
+### Big player: larger cover, every button once (01.01.2027, by the spec of Duet)
+- The cover takes the free height of the big player, 120 to 360 px (`Covers.Fit`): 360 at 1440x900, 256 at 900x640, 224 there with the playlist open. In a very low window the line under the title goes first, then the cover. Without a picture a note of the same size.
+- Sources, each only when it is larger than the one before: mini preview, the picture inside the complete file (`Covers.InFileAsync`, the shell of Windows), `album_cover_thumbnail`, and if the file has none, the widest of `external_album_covers` (`LargeCoverFileId`). Nothing is asked outside Telegram.
+- Music has no second row of buttons any more: shuffle and repeat are in the player itself, "Сохранить как…" and "Открыть в Windows" in its menu "…", also at the bottom of the window. What became of them is written in the header (`_stageStatus`). The header names the chat, the track is named under the cover. Next to the playlist in a narrow window the timeline gets its own line: everything in one line left it about 60 px.
+- The focus starts on play/pause, so the space bar pauses and no longer closes the player. Videos, documents and ads keep their buttons.
+- Verified: 468 tests (sizes, widest cover, an MP3 with and without a picture), demo at 1440x900, 900x640, 900x520 and 900x430, back to the bar, a video with an ad over it. Not verified: real covers of Telegram and their sharpness at 150%, the space bar with a real keyboard, saving and opening from the new menu entries, a full-screen ad video.
+
 ### Queue: interface review by Duet (01.01.2027, not started)
 Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (channel `tg-media`) for the plan; no code yet. Checked against the code on the same day. Duet takes research, specs, texts and review; the code, the build and the checks stay here, and its results are verified before use.
 1. Photos in the playlist: not a filter bug. The app asks for `searchMessagesFilterAudio`; `dev\DemoTdClient.cs` picks messages by `TypeOf(id)` and then `Message` turns posts 30-34, 21 and 22 of the made-up channel into photos. Fix the demo (one source of the type), then look at a real chat once.
 2. "Обзор" repeats the list of chats on the left, and every path starts with it. Needs a decision on what "Обзор" is for (spec first). `RenderSourceList`, `NavigationHistory.cs` (`Home` is the parent of everything), `WorkspaceNavigation.cs`.
 3. Player bar: the icons on the right have names and tooltips but no visible text (`PlayerBar.cs`). The check mark in the file list means "already downloaded" (`CachedBadge`), the playlist uses another icon for kept files: make it one clear sign.
-4. Big player (`MediaPlayerOverlay.cs`): the cover is fixed at 176 px (see the queue "larger cover in the opened player"), "Открыть в Windows" is the accent button, "Предыдущий/Следующий" in the footer repeat the player controls. Video uses the same footer, and an ad there uses the accent button: keep both working.
+4. Big player (`MediaPlayerOverlay.cs`): done, see above.
 5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
 6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work).
 7. Playlist header: "Скачать", "Слушать", "Перемешать", "Добавить" compete with the mode tabs. Do together with item 3 of "small changes of the file list" ("Скачать" moves down).
 
-Order: items 1 and 6 with the small changes of the file list; item 4 with the larger cover; items 3 and 7 after a short spec; items 2 and 5 after a decision of the user.
+Order: items 1 and 6 with the small changes of the file list; item 4 is done; items 3 and 7 after a short spec; items 2 and 5 after a decision of the user.
 
 ### Release 1.1.2 (01.01.2027)
 - Everything since 1.1.1: radio by taste and without repeats, favourite performers, queue, mini player, sleep timer, even volume, playback with the window closed, duplicates, one list of chats, official sponsored messages.

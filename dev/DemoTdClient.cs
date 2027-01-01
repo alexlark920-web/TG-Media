@@ -448,7 +448,10 @@ internal sealed class DemoTdClient : ITdClient
                 {
                     ["audio"] = file, ["file_name"] = name, ["mime_type"] = "audio/wav", ["duration"] = chatId < -1001 ? 200 : TrackSeconds, // Files are short, but the radio wants songs.
                     ["title"] = id % 4 == 0 ? "" : $"Композиция {id}", ["performer"] = PerformerOf(chatId, id),
-                    ["album_cover_thumbnail"] = id % 2 == 0 ? new JsonObject { ["file"] = File(50_000 + fileId) } : null
+                    ["album_cover_thumbnail"] = id % 2 == 0 ? new JsonObject { ["file"] = File(50_000 + fileId) } : null,
+                    ["external_album_covers"] = id % 4 == 0 || id % 3 == 0 ? new JsonArray(
+                        new JsonObject { ["width"] = 100, ["height"] = 100, ["file"] = File(50_000 + fileId) },
+                        new JsonObject { ["width"] = 600, ["height"] = 600, ["file"] = File(60_000 + fileId) }) : new JsonArray()
                 }
             },
             "messageVideo" => new()
@@ -633,7 +636,7 @@ internal sealed class DemoTdClient : ITdClient
     // A gradient with a grid as an uncompressed BMP; the hue depends on the file. Previews are small.
     private static byte[] Picture(int id)
     {
-        var (width, height) = id > 50_000 ? (160, 100) : (1280, 800);
+        var (width, height) = id > 60_000 ? (600, 600) : id > 50_000 ? (160, 100) : (1280, 800);
         var step = width / 160;
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
