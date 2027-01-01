@@ -446,7 +446,7 @@ Specs by Duet, outside the repository: notes folder of this group of sessions, `
 - Not done yet: the feed of one channel with old posts on top (the user's choice 1 below "Decisions of the user on the feed and ads").
 
 ### Next, planned by the user on 02.01.2027 (not started)
-1. Reactions in the feed do not work properly in 1.4.0, the user says after trying it. What exactly goes wrong is not known yet: ask, then find the cause before changing anything. So far they were checked only in the demo. Setting one on the user's account needs their consent and a chat they name.
+1. Reactions in the feed do not work properly in 1.4.0, the user says after trying it. Seen on their screenshot: a post without any reactions, the flyout is empty but for "В этом чате вам нельзя ставить реакции.". From the code only, not confirmed: `Reactions.ReadAvailable` shows this text also when `getMessageAvailableReactions` gives an empty list with no reason; TDLib gives exactly that when it has no active reactions for the chat (`get_message_available_reactions`). Either the channel allows none (then there should be no button), or TDLib has not loaded them for a chat that was never opened or joined (then try `getSupergroupFullInfo` or `openChat` first). Compare `chat.available_reactions` before and after. The user asked for Duet's opinion, too. So far they were checked only in the demo. Setting one on the user's account needs their consent and a chat they name.
 2. The feed of one channel: old posts on top, as in Telegram, the ad after the newest post (see "Decisions of the user on the feed and ads").
 
 ### TDLib built by GitHub Actions (02.01.2027, agreed to by the user; workflow by Duet, spec 16)
