@@ -164,7 +164,7 @@ Commands (PowerShell, repo root; `$dn = "$env:LOCALAPPDATA\Programs\dotnet\dotne
 - Signing out deletes the `offline` folder too. After the first login the app opens "Обзор", no longer "Избранное".
 - A playlist loads page by page while scrolling; whole only when it has been downloaded or the sorting needs it. The queue loads its next tracks itself (`GrowQueueAsync`), also when the page is closed. "Перемешать" chooses from the whole playlist: the list (not the files) is loaded to its end while the music plays.
 - Chats, folders and topics open with one click (`FileListView.OpensOnClick`); files keep click to select, double click to open. Hover colours are `HoverBrush`/`HoverOffBrush` with `Motion.Hover()`; never fade from `Colors.Transparent`, it is a transparent white.
-- Demo switches: `TEXPLORER_DEMO_OFFLINE=1`, `TEXPLORER_DEMO_TRACK=<seconds>` (a bot adds a track).
+- Demo switches: `TEXPLORER_DEMO_OFFLINE=1`, `TEXPLORER_DEMO_TRACK=<seconds>` (a bot adds a track), `TEXPLORER_DEMO_FOLDERS=<seconds>` (one folder is deleted, then the others).
 - Not checked: a real account, a real start without internet, forum topics offline, the 5 GB question, low disk space.
 
 ### Installer and updates (2026-12-31)
@@ -292,7 +292,8 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - "Обзор" has tiles for all chats, the kinds of chats, the archive and the Telegram folders, no chats. A tile opens the page of the section (`RenderSourceList`, as before with a filter and four views) and puts the same choice above the list on the left, except for the archive.
 - `NavKind.Section` with `List` (`ChatLists.All`, `Channels`, `Groups`, `Private`, `folder:N`, `Archive`) took the place of `Folder` and `Archive`. Path: "Обзор > Каналы > chat > topic". Links that name only a chat get their section in `Placed`. Saved Messages, radio, my music, search and settings stand alone: one word, "Вверх" is off.
 - A folder deleted in Telegram while its page is open leads to "Обзор"; Back skips it. Taken from the advice in the spec: three levels also for "Все чаты", "Обзор" stays the first page after the login, no tile for Saved Messages.
-- Verified: 475 tests, demo at 1440, 1400 and 900 px: every path above, up with the tile selected, back. Not verified: deleting a folder while it is open, an account without folders, no connection at start.
+- Verified: 475 tests, demo at 1440, 1400 and 900 px: every path above, up with the tile selected, back. Later the same day: folders deleted while one is open lead to "Обзор" with all chats on the left, an account without folders shows the hint. Not verified: no connection at start.
+- The longer path no longer fits a narrow window beside a message about a download: `FitPath` takes the upper places away as a whole.
 
 ### Chat header, status line, player bar, one "downloaded" mark (01.01.2027, by the spec of Duet)
 - Right of the mode tabs: "Слушать", shuffle and "…" in a playlist, only "…" in the other modes and nothing where the user may not post. "…" holds "Добавить треки…" and "Отправить файлы в этот чат…"; the round send button of the toolbar is gone (Ctrl+V and dropping stay). When the row gets narrow, `FitModeRow` measures and gives up one thing after another: the word, shuffling (then in "…"), the names of the modes not chosen.
@@ -301,7 +302,7 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Player bar: "+" stands by the name of the track, speed and sleep timer are written out, volume, queue and "…" on the right, then expand and close. What is hidden in a narrow window is in "…", shuffle and repeat included.
 - Not in the spec, found by measuring: the position slider was 14 px wide in windows of 900 to 1180 px. `FitPlayerBar` now measures the buttons and puts the timeline on a line of its own when little is left for it.
 - The demo no longer shows photos in the playlist of "Дизайн-архив".
-- Verified: 468 tests, demo at 1440, 1300, 1180, 1100, 900 and 700 px, Russian, English, Ukrainian, dark and light: both menus, download of music and photos, selection, sleep timer (it stopped the music after the track), speed. Not verified: keyboard and mouse by hand, a chat without the right to post, a topic, a paused download, the real account.
+- Verified: 468 tests, demo at 1440, 1300, 1180, 1100, 900 and 700 px, Russian, English, Ukrainian, dark and light: both menus, download of music and photos, selection, sleep timer (it stopped the music after the track), speed. Not verified: keyboard and mouse by hand, the real account. Checked later the same day: a channel without the right to post has no "…", a topic says "Скачать весь топик", a download can be paused and continued.
 
 ### Covers from the internet (01.01.2027, research by Duet, asked for by the user)
 - `OnlineCovers.cs`: when neither the file nor Telegram has a cover of at least 200 px, the big player asks MusicBrainz for the song and takes the front picture from the Cover Art Archive. The player bar shows only covers found before. Off by default: "Искать обложки в интернете" in the settings says what is sent. Lists never ask.
@@ -312,7 +313,7 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 - Last.fm, iTunes, Deezer, Discogs and Spotify are out: by the research their terms forbid it or need an account or a secret key. Those terms were not checked again here.
 - In a debug build `TEXPLORER_COVERS_FEED` names a local server; the demo without it asks nobody.
 - Verified: 490 tests; real answers of MusicBrainz for "Karma Police", "Группа крови" and "Bohemian Rhapsody" give OK Computer, Группа крови and A Night at the Opera; one real picture by redirect (curl); demo with a local server: nothing is sent while off or when Telegram has a cover, two "busy" answers, the cover in both players. Not verified: the program itself with the real sites, the user's own music.
-- Seen once in the demo, not explained: right after the start an opened chat went back to "Обзор" (forward was possible). Five more tries did not repeat it.
+- Seen once in the demo: right after the start an opened chat went back to "Обзор" (forward was possible). In the code only the button, Backspace, Alt+Left and the side button of the mouse go back, so most likely a real key reached the new window. It did not happen again.
 
 ### Big player: larger cover, every button once (01.01.2027, by the spec of Duet)
 - The cover takes the free height of the big player, 120 to 360 px (`Covers.Fit`): 360 at 1440x900, 256 at 900x640, 224 there with the playlist open. In a very low window the line under the title goes first, then the cover. Without a picture a note of the same size.
@@ -328,7 +329,7 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 3. Player bar and the "downloaded" mark: done, see above.
 4. Big player (`MediaPlayerOverlay.cs`): done, see above.
 5. The ad is the first thing in the feed. Telegram: in channels ads stand "below all other posts", past the last message (https://core.telegram.org/api/sponsored-messages). Here the newest post is first, so `Ads.Place` puts it above the newest one. It may be moved only within these rules, never hidden; decide after reading how `messages_between` is meant.
-6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work). At about 700 px the names vanish from the table and the playlist, only size and date stay: give up those columns first, keep the name. Put off by the user (01.01.2027).
+6. Playlist rows show size and date, which a listener rarely needs (`BuildTrackRow`); the type column says "Документ (PDF)", make it "PDF" (`BuildTableRow`, sorting by type must still work). At 900 px the table leaves about 60 px for a name, at about 700 px the names vanish from the table and the playlist, only size and date stay: give up those columns first, keep the name. Put off by the user (01.01.2027).
 7. Playlist header: done, see above.
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.

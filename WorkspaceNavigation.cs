@@ -14,6 +14,7 @@ public sealed partial class MainWindow
 {
     private readonly NavigationHistory _history = new(NavLocation.Home);
     private readonly StackPanel _pathBar = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private Action? _fitPath;
     private readonly HashSet<long> _loadingForumIds = [];
     private Button? _backButton;
     private Button? _forwardButton;
@@ -239,6 +240,8 @@ public sealed partial class MainWindow
         };
         // A long path shows its end: the current place matters most.
         _pathBar.SizeChanged += (_, _) => pathScroll.ChangeView(double.MaxValue, null, null, disableAnimation: true);
+        _fitPath = () => FitPath(pathScroll.ActualWidth);
+        pathScroll.SizeChanged += (_, _) => _fitPath();
         Grid.SetColumn(pathScroll, 1);
         bar.Children.Add(pathScroll);
 
@@ -287,6 +290,23 @@ public sealed partial class MainWindow
             _pathBar.Children.Add(link);
             _pathBar.Children.Add(Icon("\uE76C", 9, ThemeBrush("SubtleTextBrush")));
         }
+        _fitPath?.Invoke();
+    }
+
+    /// <summary>In a narrow window the upper places go as a whole, each with its arrow, instead of being cut in the middle.</summary>
+    private void FitPath(double room)
+    {
+        if (room <= 0)
+            return;
+        double Width(UIElement part)
+        {
+            part.Visibility = Visibility.Visible;
+            part.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return part.DesiredSize.Width + _pathBar.Spacing;
+        }
+        var widths = _pathBar.Children.Select(Width).ToList();
+        for (var i = 0; i + 2 < widths.Count && widths.Skip(i).Sum() - _pathBar.Spacing > room; i += 2)
+            _pathBar.Children[i].Visibility = _pathBar.Children[i + 1].Visibility = Visibility.Collapsed;
     }
 
     private void AttachNavigationInput()

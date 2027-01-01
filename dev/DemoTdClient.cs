@@ -71,6 +71,15 @@ internal sealed class DemoTdClient : ITdClient
                 UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateNewMessage", ["message"] = new JsonObject { ["id"] = 422, ["chat_id"] = ChannelId } }.ToJsonString());
             });
         UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":2,"icon":{"name":"Work"},"name":{"text":{"text":"Работа"}}},{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}},{"id":4,"icon":{"name":"Custom"},"name":{"text":{"text":"Личное"}}},{"id":5,"icon":{"name":"Custom"},"name":{"text":{"text":"Группы"}}},{"id":6,"name":{"text":{"text":"Дела"}}},{"id":7,"icon":{"name":"Custom"},"name":{"text":{"text":"Боты"}}}]}""");
+        // The first folder is deleted after so many seconds and the others after twice as long, as if in another program.
+        if (int.TryParse(Environment.GetEnvironmentVariable("TEXPLORER_DEMO_FOLDERS"), out var lasting))
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(lasting));
+                UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[{"id":3,"icon":{"name":"Travel"},"name":{"text":{"text":"Поездки"}}},{"id":4,"icon":{"name":"Custom"},"name":{"text":{"text":"Личное"}}},{"id":5,"icon":{"name":"Custom"},"name":{"text":{"text":"Группы"}}},{"id":6,"name":{"text":{"text":"Дела"}}},{"id":7,"icon":{"name":"Custom"},"name":{"text":{"text":"Боты"}}}]}""");
+                await Task.Delay(TimeSpan.FromSeconds(lasting));
+                UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[]}""");
+            });
         Authorize(_signedOut ? "authorizationStateWaitPhoneNumber" : "authorizationStateReady");
     });
 
