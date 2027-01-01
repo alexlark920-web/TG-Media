@@ -46,8 +46,16 @@ public sealed partial class MainWindow
 
         var card = Card();
         AutomationProperties.SetName(card, $"{ad.Label}: {ad.Title}");
-        var label = new TextBlock { Text = ad.Label, FontSize = 12, Foreground = ThemeBrush("MutedBrush") };
+        // In a bot the mark is blue and begins the title: a rule of Telegram.
+        var isOfBot = FindChat(ad.ChatId) is { IsBot: true };
+        var label = new TextBlock { Text = ad.Label, FontSize = 12, Foreground = ThemeBrush("MutedBrush"), Visibility = isOfBot ? Visibility.Collapsed : Visibility.Visible };
         var title = new TextBlock { Text = ad.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = SponsorBrush(ad), TextTrimming = TextTrimming.CharacterEllipsis };
+        if (isOfBot)
+        {
+            title.Text = "";
+            title.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = ad.Label + "  ", Foreground = new SolidColorBrush(ResolveHexColor(_darkTheme ? "#82BFFF" : "#2467AB")) });
+            title.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = ad.Title });
+        }
         var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Colors.Transparent), Children = { label, title } };
         name.Tapped += (_, _) => Open(false);
         var text = BuildPostText(ad.Text, url => _ = OpenAdAsync(shown, false, false, url));
@@ -296,6 +304,10 @@ public sealed partial class MainWindow
 
     // ---- Over a video of a channel
 
+    // They belong to the open viewer, not to one video: the next video of the same channel goes on with them.
+    private (long ChatId, AdSchedule Schedule)? _videoAds;
+    private ShownAd? _videoAd;
+
     private async Task ShowVideoAdsAsync(TelegramMediaItem item, MediaPlayerElement element, CancellationToken ct)
     {
         if (_telegramService is not { IsOffline: false } service || FindChat(item.ChatId) is not { Category: ChatCategory.Channel })
@@ -303,20 +315,27 @@ public sealed partial class MainWindow
         AdSchedule schedule;
         try
         {
-            schedule = await service.GetVideoAdsAsync(item.ChatId, item.MessageId, ct);
+            if (_videoAds is { } going && going.ChatId == item.ChatId)
+                schedule = going.Schedule;
+            else
+            {
+                _videoAds = null;
+                if (await service.GetVideoAdsAsync(item.ChatId, item.MessageId, ct) is not { } offered || ct.IsCancellationRequested)
+                    return;
+                _videoAds = (item.ChatId, schedule = offered);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException or System.Text.Json.JsonException)
         {
             return;
         }
         var clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        var isAllHidden = false;
         Border? box = null;
         Ad? drawn = null;
         Button? hide = null;
         clock.Tick += (_, _) =>
         {
-            if (ct.IsCancellationRequested || !ReferenceEquals(element.MediaPlayer, _mediaPlayer) || schedule.IsOver || isAllHidden)
+            if (ct.IsCancellationRequested || !ReferenceEquals(element.MediaPlayer, _mediaPlayer) || schedule.IsOver)
             {
                 clock.Stop();
                 (box?.Parent as Panel)?.Children.Remove(box);
@@ -332,10 +351,14 @@ public sealed partial class MainWindow
                 // Inside the controls of the player it stays in view when the video fills the screen.
                 if (drawn is not null && FindPart(element.TransportControls, "RootGrid") is Panel stage)
                 {
-                    (box, hide) = BuildVideoAd(drawn, schedule.Hide, all =>
+                    if (_videoAd?.Ad != drawn)
+                        _videoAd = new ShownAd(drawn, null, null); // One view, even when it goes on over the next video.
+                    (box, hide) = BuildVideoAd(_videoAd, schedule.Hide, all =>
                     {
-                        isAllHidden = all;
-                        schedule.Hide();
+                        if (all)
+                            schedule.End();
+                        else
+                            schedule.Hide();
                     });
                     stage.Children.Add(box);
                     Motion.Enter(box, fromY: -12);
@@ -350,9 +373,9 @@ public sealed partial class MainWindow
         clock.Start();
     }
 
-    private (Border Box, Button Hide) BuildVideoAd(Ad ad, Action hidden, Action<bool> removed)
+    private (Border Box, Button Hide) BuildVideoAd(ShownAd shown, Action hidden, Action<bool> removed)
     {
-        var shown = new ShownAd(ad, null, null);
+        var ad = shown.Ad;
         var white = new SolidColorBrush(Colors.White);
         var text = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = white };
         text.Text = string.Concat(ad.Text.Select(r => r.Text));

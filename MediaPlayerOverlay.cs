@@ -1055,6 +1055,7 @@ public sealed partial class MainWindow
             MinimizeAudioToMiniPlayer();
             return;
         }
+        (_videoAds, _videoAd) = (null, null);
         RemoveQuickLook();
         if (!_isBarActive)
             DisposeActiveMedia();

@@ -181,4 +181,11 @@ internal sealed class AdSchedule(IReadOnlyList<Ad> ads, int startDelay, int betw
         Current = null;
         _wait = betweenDelay;
     }
+
+    /// <summary>After a report that hides them all.</summary>
+    public void End()
+    {
+        Current = null;
+        _next = ads.Count;
+    }
 }

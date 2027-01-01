@@ -77,6 +77,13 @@ public class AdTests
         Assert.Equal(2, schedule.Current!.Id);
         schedule.Hide();
         Assert.True(schedule.IsOver);
+
+        var reported = new AdSchedule([Some(1), Some(2)], startDelay: 0, betweenDelay: 0);
+        reported.Tick(1);
+        reported.End();
+        reported.Tick(1);
+        Assert.Null(reported.Current);
+        Assert.True(reported.IsOver);
     }
 
     [Fact]

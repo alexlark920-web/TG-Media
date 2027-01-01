@@ -20,8 +20,12 @@ internal sealed partial class TelegramService
         return (ads, ReadInt(answer.RootElement, "messages_between"));
     }
 
-    public async Task<AdSchedule> GetVideoAdsAsync(long chatId, long messageId, CancellationToken cancellationToken)
+    /// <summary>Null: Telegram does not offer them for this video.</summary>
+    public async Task<AdSchedule?> GetVideoAdsAsync(long chatId, long messageId, CancellationToken cancellationToken)
     {
+        using var properties = await AskForAdsAsync("getMessageProperties", TdlibMessageApi.BuildGetMessageProperties(chatId, messageId), cancellationToken).ConfigureAwait(false);
+        if (!properties.RootElement.TryGetProperty("can_get_video_advertisements", out var isOffered) || isOffered.ValueKind != JsonValueKind.True)
+            return null;
         using var answer = await AskForAdsAsync("getVideoMessageAdvertisements", Ads.BuildGetForVideo(chatId, messageId), cancellationToken).ConfigureAwait(false);
         return new AdSchedule(ListOf(answer.RootElement, "advertisements").Select(Ads.ReadForVideo).ToList(), ReadInt(answer.RootElement, "start_delay"), ReadInt(answer.RootElement, "between_delay"));
     }

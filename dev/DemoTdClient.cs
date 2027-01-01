@@ -215,6 +215,7 @@ internal sealed class DemoTdClient : ITdClient
         ["@type"] = "messageProperties",
         ["can_be_forwarded"] = !(chatId == ChannelId && id % 10 == 0),
         ["can_be_copied"] = !(chatId == ChannelId && id % 10 == 0),
+        ["can_get_video_advertisements"] = chatId == ChannelId,
         ["can_be_deleted_only_for_self"] = chatId > 0,
         ["can_be_deleted_for_all_users"] = chatId != SavedId && !(chatId == ChannelId && id % 10 == 0)
     };
@@ -264,7 +265,7 @@ internal sealed class DemoTdClient : ITdClient
             (string)r["input_message_content"]!["@type"]! == "inputMessagePhoto"),
         "forwardMessages" => Forward((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, r["message_ids"]!.AsArray()),
         "getChatSponsoredMessages" => new() { ["@type"] = "sponsoredMessages", ["messages_between"] = 5, ["messages"] = (long)r["chat_id"]! == ChannelId ? new JsonArray(Sponsored(-3, 376, 2), Sponsored(-1, 391, 5), Sponsored(-2, 0, -1)) : (long)r["chat_id"]! == BotId ? new JsonArray(Sponsored(-4, 0, 1)) : [] },
-        "getVideoMessageAdvertisements" => new()
+        "getVideoMessageAdvertisements" when NoteAd(method, r) is not null => new()
         {
             ["@type"] = "videoMessageAdvertisements", ["start_delay"] = 1, ["between_delay"] = 3,
             ["advertisements"] = new JsonArray(Enumerable.Range(1, 2).Select(n => (JsonNode)new JsonObject

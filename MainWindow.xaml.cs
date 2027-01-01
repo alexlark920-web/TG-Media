@@ -1097,6 +1097,12 @@ public sealed partial class MainWindow : Window
             AddRow(BuildFoundChats(searchBox, searchBtn, ct), GridLength.Auto);
         _searchBox = searchBox;
 
+        // Files, pictures and music have no posts, so an advertisement of a channel stands under them. In a bot it stands above the chat in every mode: a rule of Telegram.
+        var adHost = new Border { Margin = new Thickness(0, 4, 0, 10), Visibility = Visibility.Collapsed };
+        var isBot = chat is { IsBot: true };
+        if (isBot)
+            AddRow(adHost, GridLength.Auto);
+
         // 2. Column headers, file list and empty state
         var headerHost = new Border { Padding = new Thickness(1, 0, 1, 0) };
         AddRow(headerHost, GridLength.Auto);
@@ -1130,9 +1136,8 @@ public sealed partial class MainWindow : Window
                 (loadingBar.IsIndeterminate, loadingBar.Visibility) = (true, Visibility.Visible);
         };
         AddRow(listHost, new GridLength(1, GridUnitType.Star));
-        // Files, pictures and music have no posts, so an advertisement of the channel stands under them.
-        var adHost = new Border { Margin = new Thickness(0, 4, 0, 10), Visibility = Visibility.Collapsed };
-        AddRow(adHost, GridLength.Auto);
+        if (!isBot)
+            AddRow(adHost, GridLength.Auto);
 
         // 3. Status bar. Its height is constant, so selecting a file never moves the list under the pointer.
         var statusBar = new Grid { Height = 40, ColumnSpacing = 12, BorderBrush = ThemeBrush("BorderBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 6, 0, 0) };
@@ -2044,7 +2049,7 @@ public sealed partial class MainWindow : Window
             fileList.SetAppearance(CurrentAppearance());
         }
 
-        void ShowAdBar() => adHost.Visibility = adHost.Child is not null && chatMode != ChatMode.Feed ? Visibility.Visible : Visibility.Collapsed;
+        void ShowAdBar() => adHost.Visibility = adHost.Child is not null && (isBot || chatMode != ChatMode.Feed) ? Visibility.Visible : Visibility.Collapsed;
 
         async Task AddAdsAsync()
         {
@@ -2054,7 +2059,7 @@ public sealed partial class MainWindow : Window
             void Fill(List<ShownAd> left)
             {
                 Action<bool> Without(ShownAd ad) => all => Fill(all ? [] : left.Where(a => a != ad).ToList());
-                feed!.SetAds(left, between, Without);
+                feed!.SetAds(isBot ? [] : left, between, Without);
                 adHost.Child = left.Count == 0 ? null : BuildAd(left[0], isBar: true, Without(left[0]), ct);
                 ShowAdBar();
             }

@@ -338,6 +338,12 @@ Review of the 1.1.2 screenshots, sent by the user's helper in Claude Duet (chann
 
 Order: item 6 with the small changes of the file list; item 5 after a decision of the user.
 
+### Where sponsored messages stand (01.01.2027, rules checked at core.telegram.org/api/sponsored-messages)
+- Bots: the bar is above the chat in every mode, with a blue mark before the title. Channels: as before, next to the newest post in the feed, under the list elsewhere. Moving it to the bottom of the feed is not an option: that would nearly hide it.
+- Videos: the ads belong to the open viewer. The next video of the same channel asks for nothing new and keeps the timers and the view. They are asked for only when `can_get_video_advertisements` is true.
+- Verified: 523 tests; demo: a bot in files and feed, three videos in a row (one request, one view), a new request after closing. Not verified: real advertisements.
+- Left: links to subdomains of t.me and to telegram.dog ask for a confirmation the rules do not require.
+
 ### Settings in groups and the screen before signing in (01.01.2027, by Duet's spec 09)
 - `WorkspaceSettings.cs`: five tabs (account, view, music, storage, about). All cards are built at once and hidden by group, so signing in and updates keep writing to them. Not signed in: the account opens; signed in: the last group since the start, first the view. Deleting all data stands last in the storage, apart.
 - Narrow: the other tabs are icons, fields and mode rows shrink, the two clean-up lists go one under the other, the mode and language tabs become lists.
