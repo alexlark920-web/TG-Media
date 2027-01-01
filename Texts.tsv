@@ -821,3 +821,17 @@ Telegram не принял жалобу: реклама устарела.	Telegr
 Нет связи с Telegram	No connection to Telegram	Немає зв’язку з Telegram
 В профиль	To profile	У профіль
 В профиле	In profile	У профілі
+Telegram не принял запрос о метках.	Telegram did not accept the request about tags.	Telegram не прийняв запит про мітки.
+свой значок	custom icon	власний значок
+Метки: {0}	Tags: {0}	Мітки: {0}
+Все метки…	All tags…	Усі мітки…
+Telegram сейчас не даёт поставить метку	Telegram does not let you add a tag right now	Telegram зараз не дає поставити мітку
+Снять метку {0}	Remove tag {0}	Зняти мітку {0}
+Поставить метку {0}	Add tag {0}	Поставити мітку {0}
+Метка {0} поставлена.	Tag {0} added.	Мітку {0} поставлено.
+Метка {0} снята.	Tag {0} removed.	Мітку {0} знято.
+Не удалось поставить метку.	Could not add the tag.	Не вдалося поставити мітку.
+Не удалось снять метку.	Could not remove the tag.	Не вдалося зняти мітку.
+Фильтр по меткам	Filter by tags	Фільтр за мітками
+Метка {0}, сообщений: {1}	Tag {0}, messages: {1}	Мітка {0}, повідомлень: {1}
+Файлов с этой меткой здесь нет.	There are no files with this tag here.	Файлів із цією міткою тут немає.

@@ -53,7 +53,8 @@ internal sealed record PageState(
     int TypeIndex = 0,
     int Count = 0,
     ((long, long, int) Key, double Past)? Top = null,
-    (long, long, int)? Selected = null);
+    (long, long, int)? Selected = null,
+    SavedTag? Tag = null);
 
 /// <summary>Back and Forward, as in a browser or Explorer.</summary>
 internal sealed class NavigationHistory(NavLocation start)

@@ -72,6 +72,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 return;
 
             var type = typeProp.GetString();
+            if (HandleTagUpdate(type, root))
+                return;
             switch (type)
             {
                 case "updateAuthorizationState" when root.TryGetProperty("authorization_state", out var state):
@@ -747,7 +749,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
         long fromMessageId,
         MediaFilterKind filterKind,
         string query,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        SavedTag? tag = null)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var ct = linked.Token;
@@ -758,12 +761,12 @@ internal sealed partial class TelegramService : IAsyncDisposable
         var chatTitle = await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false);
 
         // When filterKind == All, TDLib returns text messages too; sweep up to 4 pages so files appear reliably.
-        var maxSweeps = filterKind == MediaFilterKind.All ? 4 : 1;
+        var maxSweeps = filterKind == MediaFilterKind.All || tag is not null ? 4 : 1;
         for (var sweep = 0; sweep < maxSweeps; sweep++)
         {
             var resp = await SendTdlibAsync(
-                "searchChatMessages",
-                TdlibTopicApi.BuildSearchChatMessages(chatId, forumTopicId, cursor, query, BuildSearchFilter(filterKind)),
+                tag is null ? "searchChatMessages" : "searchSavedMessages",
+                tag is null ? TdlibTopicApi.BuildSearchChatMessages(chatId, forumTopicId, cursor, query, BuildSearchFilter(filterKind)) : SavedTags.BuildSearch(tag, query, cursor),
                 ct).ConfigureAwait(false);
 
             using var doc = JsonDocument.Parse(resp);
@@ -804,7 +807,8 @@ internal sealed partial class TelegramService : IAsyncDisposable
                 if (!msg.TryGetProperty("content", out var contentEl))
                     continue;
 
-                if (!TryParseMediaItem(chatId, chatTitle, msg, contentEl, out var item))
+                NoteTags(chatId, msgId, msg);
+                if (!TryParseMediaItem(chatId, chatTitle, msg, contentEl, out var item) || tag is not null && !Suits(item.Kind, filterKind))
                     continue;
 
                 collected.Add(item);
@@ -878,7 +882,10 @@ internal sealed partial class TelegramService : IAsyncDisposable
 
                 var chatTitle = await ResolveChatTitleAsync(chatId, ct).ConfigureAwait(false);
                 if (TryParseMediaItem(chatId, chatTitle, msg, contentEl, out var item))
+                {
+                    NoteTags(chatId, item.MessageId, msg);
                     collected.Add(item);
+                }
             }
 
             cursorOffset = nextCursor;

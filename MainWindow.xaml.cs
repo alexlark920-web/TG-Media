@@ -231,6 +231,8 @@ public sealed partial class MainWindow : Window
         service.SourcesUpdated -= OnSourcesUpdated;
         service.ChatChanged -= OnChatChanged;
         service.ConnectionRestored -= OnConnectionRestored;
+        service.TagsChanged -= OnTagsChanged;
+        service.UsedTagsChanged -= OnUsedTags;
     }
 
     private void ResetQrUiState()
@@ -1109,6 +1111,9 @@ public sealed partial class MainWindow : Window
             }
         };
         AddRow(toolbar, GridLength.Auto);
+        var tag = restore?.Tag; // The one the files are filtered by.
+        var tagHost = new Border();
+        AddRow(tagHost, GridLength.Auto);
         if (isGlobalSearch)
             AddRow(BuildFoundChats(searchBox, searchBtn, ct), GridLength.Auto);
         _searchBox = searchBox;
@@ -1271,7 +1276,7 @@ public sealed partial class MainWindow : Window
             if (chatMode == ChatMode.Feed)
             {
                 shown = feed!.Files;
-                emptyText.Text = searched.Trim().Length > 0 ? Tr("Ничего не найдено.") : Tr("Здесь пока нет сообщений.");
+                emptyText.Text = searched.Trim().Length > 0 || tag is not null ? Tr("Ничего не найдено.") : Tr("Здесь пока нет сообщений.");
                 emptyText.Visibility = feed.PostCount == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
                 return;
             }
@@ -1287,7 +1292,7 @@ public sealed partial class MainWindow : Window
             foreach (var button in listenButtons.Children.OfType<Button>())
                 button.IsEnabled = playable.Count > 0;
             // The queue grows with the page it came from, but never shrinks because a page is still loading or is filtered.
-            if (chatMode == ChatMode.Playlist && modeKey == _queueSource && string.IsNullOrWhiteSpace(searchBox.Text) &&
+            if (chatMode == ChatMode.Playlist && modeKey == _queueSource && tag is null && string.IsNullOrWhiteSpace(searchBox.Text) &&
                 (!hasMore || playable.Count >= _queue.Items.Count) && _queue.Update(playable))
             {
                 _queueTail = Tail();
@@ -1296,6 +1301,7 @@ public sealed partial class MainWindow : Window
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
                 ? Tr("Чаты появятся сразу, как начнёте вводить название, а файлы из всех чатов после Enter.")
                 : !string.IsNullOrWhiteSpace(searchBox.Text) ? Tr("Файлов не найдено.")
+                : tag is not null ? Tr("Файлов с этой меткой здесь нет.")
                 : chatMode == ChatMode.Gallery ? Tr("Здесь нет фото и видео.")
                 : _telegramService is { IsOffline: true } && !isLocal ? Tr("Нет связи с Telegram.")
                 : chatMode == ChatMode.Playlist ? Tr("Здесь нет музыки.")
@@ -1411,7 +1417,28 @@ public sealed partial class MainWindow : Window
                 Grid.SetColumn(mine, 3);
                 cell.Children.Add(mine);
             }
+            AddTags(cell, item);
             return MakeDraggable(cell, item);
+        }
+
+        // In a column of its own after the others.
+        void AddTags(Grid row, TelegramMediaItem item)
+        {
+            if (!IsSaved(item))
+                return;
+            var marks = BuildTagMarks([item]);
+            Grid.SetColumn(marks, row.ColumnDefinitions.Count);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(marks);
+        }
+
+        void AddTagsOnPicture(Grid picture, TelegramMediaItem item, HorizontalAlignment side, VerticalAlignment edge)
+        {
+            if (!IsSaved(item))
+                return;
+            var marks = BuildTagMarks([item], onPicture: true);
+            (marks.HorizontalAlignment, marks.VerticalAlignment) = (side, edge);
+            picture.Children.Add(marks);
         }
 
         T MakeDraggable<T>(T element, TelegramMediaItem item) where T : UIElement
@@ -1494,6 +1521,7 @@ public sealed partial class MainWindow : Window
                 Grid.SetColumn(mark, 1);
                 second.Children.Add(mark);
             }
+            AddTags(second, item);
             text.Children.Add(second);
             Grid.SetColumn(text, 1);
             tile.Children.Add(text);
@@ -1550,6 +1578,7 @@ public sealed partial class MainWindow : Window
                 SetHover(mine, "SubtleBrush");
                 card.Children.Add(mine);
             }
+            AddTagsOnPicture(card, item, HorizontalAlignment.Left, VerticalAlignment.Bottom);
             ToolTipService.SetToolTip(card, item.Name);
             return MakeDraggable(card, item);
         }
@@ -1594,6 +1623,7 @@ public sealed partial class MainWindow : Window
                     VerticalAlignment = VerticalAlignment.Bottom
                 });
             }
+            AddTagsOnPicture(tile, item, HorizontalAlignment.Right, VerticalAlignment.Top);
             ToolTipService.SetToolTip(tile, (string.IsNullOrWhiteSpace(item.Caption) ? item.Name : item.Caption) + $"\n{item.Date.LocalDateTime:dd.MM.yyyy HH:mm}");
             return MakeDraggable(tile, item);
         }
@@ -1654,6 +1684,7 @@ public sealed partial class MainWindow : Window
             }
             Grid.SetColumn(text, 1);
             name.Children.Add(text);
+            AddTags(name, item);
 
             var cells = new FrameworkElement[]
             {
@@ -1712,7 +1743,7 @@ public sealed partial class MainWindow : Window
         bool WantsWholeChat() => chat is not null && chatMode != ChatMode.Feed && (FileSorting.NeedsWholeChat(CurrentSort()) || ShowsDuplicates() ||
             chatMode == ChatMode.Playlist && _offline.Find(chat.Id, topic?.ForumTopicId ?? 0, (int)MediaFilterKind.Audio) is { IsComplete: true });
 
-        QueueTail? Tail() => chat is not null && hasMore && !FileSorting.NeedsWholeChat(CurrentSort())
+        QueueTail? Tail() => chat is not null && hasMore && tag is null && !FileSorting.NeedsWholeChat(CurrentSort())
             ? new(chat.Id, topic?.ForumTopicId ?? 0, searched.Trim(), nextFromMessageId)
             : null;
 
@@ -1778,13 +1809,13 @@ public sealed partial class MainWindow : Window
             else if (chat is not null)
             {
                 var topicId = topic?.ForumTopicId ?? 0;
-                var kept = _offline.FilesOf(chat.Id, topicId).Count > 0;
+                var kept = tag is null && _offline.FilesOf(chat.Id, topicId).Count > 0; // Tags are not kept with the files.
                 var request = kept && service.IsOffline ? null
-                    : service.SearchChatMediaAsync(chat.Id, topicId, nextFromMessageId, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
+                    : service.SearchChatMediaAsync(chat.Id, topicId, nextFromMessageId, GetSelectedFilter(), searchBox.Text.Trim(), pageCt, tag);
                 if (request is null || !await service.AnswersAsync(request, pageCt))
                 {
                     if (!kept)
-                        throw new InvalidOperationException(Tr("Нет связи с Telegram. Без неё открываются только скачанные чаты."));
+                        throw new InvalidOperationException(tag is null ? Tr("Нет связи с Telegram. Без неё открываются только скачанные чаты.") : Tr("Нет связи с Telegram."));
                     isLocal = true;
                     page = new TelegramMediaPage(OfflineItems(chat.Id, topicId, GetSelectedFilter(), searchBox.Text.Trim()), 0, string.Empty, HasMore: false);
                 }
@@ -1821,7 +1852,7 @@ public sealed partial class MainWindow : Window
                 isLocal = false;
                 searched = searchBox.Text;
                 wasSearched = true;
-                if (searched != restore?.Query || typeFilter.SelectedIndex != restore.TypeIndex)
+                if (searched != restore?.Query || typeFilter.SelectedIndex != restore.TypeIndex || tag != restore.Tag)
                     restore = null; // Something else is wanted already.
                 _loadedItems.Clear();
                 loadedKeys.Clear();
@@ -1884,7 +1915,7 @@ public sealed partial class MainWindow : Window
                 stoppedLoading = false;
                 searched = searchBox.Text;
                 wasSearched = true;
-                if (searched != restore?.Query)
+                if (searched != restore?.Query || tag != restore.Tag)
                     restore = null;
                 _loadedItems.Clear();
                 loadedKeys.Clear();
@@ -1906,7 +1937,7 @@ public sealed partial class MainWindow : Window
             {
                 do
                 {
-                    var request = service.GetFeedAsync(chat!.Id, topic?.ForumTopicId ?? 0, nextFromMessageId, searched.Trim(), pageCt);
+                    var request = service.GetFeedAsync(chat!.Id, topic?.ForumTopicId ?? 0, nextFromMessageId, searched.Trim(), pageCt, tag);
                     if (service.IsOffline || !await service.AnswersAsync(request, pageCt))
                         throw new InvalidOperationException(Tr("Нет связи с Telegram. Скачанные файлы видны в других режимах."));
                     var (messages, next, more) = await request;
@@ -1957,6 +1988,16 @@ public sealed partial class MainWindow : Window
         }
 
         // Wire controls
+        _onUsedTags = null;
+        if (chat is { IsSavedMessages: true } && _telegramService is { IsPremium: true })
+        {
+            tagHost.Child = BuildTagFilter(() => tag, chosen =>
+            {
+                tag = chosen;
+                _ = FetchNextPageAsync(reset: true);
+            });
+            _ = LoadUsedTagsAsync(ct);
+        }
         searchBox.Text = restore?.Query ?? string.Empty;
         typeFilter.SelectedIndex = Math.Clamp(restore?.TypeIndex ?? 0, 0, typeFilter.Items.Count - 1);
         searchBox.KeyDown += (_, e) =>
@@ -2147,7 +2188,7 @@ public sealed partial class MainWindow : Window
                 _ = FetchNextPageAsync(reset: true);
                 return;
             }
-            if (ct.IsCancellationRequested || isFetching || searched.Length > 0 || !added.Any(i => loadedKeys.Add(i.Key)))
+            if (ct.IsCancellationRequested || isFetching || searched.Length > 0 || tag is not null || !added.Any(i => loadedKeys.Add(i.Key)))
                 return;
             var known = _loadedItems.Select(i => i.Key).ToHashSet();
             _loadedItems.InsertRange(0, added.Where(i => !known.Contains(i.Key)).Select(WithLocalCopy));
@@ -2238,7 +2279,7 @@ public sealed partial class MainWindow : Window
         _refreshWorkspace = () => _ = FetchNextPageAsync(reset: true);
 
         // Left before it was shown again: the old view is still the one to come back to.
-        _capturePage = () => restore ?? (chatMode == ChatMode.Feed ? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, 0, feed!.Count, feed.Top) : null) ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey);
+        _capturePage = () => restore ?? (chatMode == ChatMode.Feed ? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, 0, feed!.Count, feed.Top, Tag: tag) : null) ?? new PageState(wasSearched ? searched : searchBox.Text, wasSearched, typeFilter.SelectedIndex, _loadedItems.Count, fileList.TopItem, fileList.CurrentKey, tag);
 
         if (HasAds(chat) && topic is null)
             _ = AddAdsAsync();
@@ -2887,6 +2928,8 @@ public sealed partial class MainWindow : Window
             _telegramService.SourcesUpdated += OnSourcesUpdated;
             _telegramService.ChatChanged += OnChatChanged;
             _telegramService.ConnectionRestored += OnConnectionRestored;
+            _telegramService.TagsChanged += OnTagsChanged;
+            _telegramService.UsedTagsChanged += OnUsedTags;
             _authActions?.Children.Clear();
             if (_authErrorText is not null)
                 _authErrorText.Text = string.Empty;

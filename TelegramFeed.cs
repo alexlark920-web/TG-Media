@@ -10,7 +10,7 @@ internal sealed partial class TelegramService
 
     /// <returns>Messages from the newest to the oldest and the cursor of the next page.</returns>
     public async Task<(IReadOnlyList<FeedMessage<TelegramMediaItem>> Messages, long Next, bool HasMore)> GetFeedAsync(
-        long chatId, int forumTopicId, long fromMessageId, string query, CancellationToken cancellationToken)
+        long chatId, int forumTopicId, long fromMessageId, string query, CancellationToken cancellationToken, SavedTag? tag = null)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         var ct = linked.Token;
@@ -22,8 +22,8 @@ internal sealed partial class TelegramService
         for (var sweep = 0; sweep < 4 && messages.Count < 10; sweep++)
         {
             using var page = JsonDocument.Parse(await SendTdlibAsync(
-                "searchChatMessages",
-                TdlibTopicApi.BuildSearchChatMessages(chatId, forumTopicId, cursor, query, BuildSearchFilter(MediaFilterKind.All)),
+                tag is null ? "searchChatMessages" : "searchSavedMessages",
+                tag is null ? TdlibTopicApi.BuildSearchChatMessages(chatId, forumTopicId, cursor, query, BuildSearchFilter(MediaFilterKind.All)) : SavedTags.BuildSearch(tag, query, cursor),
                 ct).ConfigureAwait(false));
             if (IsError(page.RootElement, out _))
                 throw new InvalidOperationException(ReadInt(page.RootElement, "code") == 403 ? Tr("Нет доступа к сообщениям этого чата.") : Tr("Не удалось загрузить ленту."));
@@ -36,6 +36,7 @@ internal sealed partial class TelegramService
                 cursor = cursor == 0 ? id : Math.Min(cursor, id);
                 if (!message.TryGetProperty("content", out var content))
                     continue;
+                NoteTags(chatId, id, message);
                 var file = TryParseMediaItem(chatId, chatTitle, message, content, out var item) ? item : null;
                 var text = file is { IsPlayable: false } ? [] : Feed.TextOf(content); // The bot's error is already in the item.
                 var note = file is null && text.Count == 0 ? Feed.NoteOf(content) : string.Empty;

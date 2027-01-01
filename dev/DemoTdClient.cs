@@ -80,6 +80,7 @@ internal sealed class DemoTdClient : ITdClient
                 await Task.Delay(TimeSpan.FromSeconds(lasting));
                 UpdateReceived?.Invoke("""{"@type":"updateChatFolders","chat_folders":[]}""");
             });
+        UpdateReceived?.Invoke($$$"""{"@type":"updateOption","name":"is_premium","value":{"@type":"optionValueBoolean","value":{{{(Environment.GetEnvironmentVariable("TEXPLORER_DEMO_PREMIUM") == "0" ? "false" : "true")}}}}}""");
         Authorize(_signedOut ? "authorizationStateWaitPhoneNumber" : "authorizationStateReady");
     });
 
@@ -258,6 +259,15 @@ internal sealed class DemoTdClient : ITdClient
             (long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0, (string?)r["query"] ?? "",
             (string?)r["filter"]?["@type"] ?? "", (long)r["from_message_id"]!),
         "searchMessages" when (string?)r["chat_type_filter"]?["@type"] == "searchMessagesChatTypeFilterChannel" => FindMusicInChannels(),
+        "searchSavedMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", "", (long)r["from_message_id"]!, TagOf(r["tag"]!)),
+        "getSavedMessagesTags" => UsedTags(),
+        "getMessageAvailableReactions" => new()
+        {
+            ["@type"] = "availableReactions", ["are_tags"] = (long)r["chat_id"]! == SavedId, ["recent_reactions"] = new JsonArray(), ["popular_reactions"] = new JsonArray(),
+            ["top_reactions"] = new JsonArray("👍 ❤ 🔥 🎉 😁 🤔 👀 💯 ⚡ 🏆 🎵 📌 🙏 👌 😍 🤝 ✍ 🆒 🫡 😎".Split(' ').Select(e => (JsonNode)new JsonObject { ["type"] = TagType(e), ["needs_premium"] = false }).ToArray())
+        },
+        "addMessageReaction" or "removeMessageReaction" => ChangeTag((long)r["chat_id"]!, (long)r["message_id"]!, TagOf(r["reaction_type"]!), method == "addMessageReaction"),
+        "getCustomEmojiStickers" => new() { ["@type"] = "stickers", ["stickers"] = new JsonArray(new JsonObject { ["emoji"] = "🎧", ["full_type"] = new JsonObject { ["needs_repainting"] = false }, ["thumbnail"] = new JsonObject { ["file"] = File(50_777) } }) },
         "getChatSimilarChats" => new() { ["@type"] = "chats", ["chat_ids"] = new JsonArray(-1010, -1011, -1012) },
         "searchMessages" => Search(SavedId, 0, (string?)r["query"] ?? "", (string?)r["filter"]?["@type"] ?? "", 0),
         "sendMessage" => Send((long)r["chat_id"]!, (int?)r["topic_id"]?["forum_topic_id"] ?? 0,
@@ -341,7 +351,7 @@ internal sealed class DemoTdClient : ITdClient
             .ToArray())
     };
 
-    private JsonObject Search(long chatId, int topicId, string query, string filter, long from)
+    private JsonObject Search(long chatId, int topicId, string query, string filter, long from, string? tag = null)
     {
         var count = chatId switch { SavedId => 230, <= -2000 => 0, -1012 => 0, EmptyId => 0, ChannelId => _channelCount, _ => 60 };
         var messages = _sent.Where(s => s.Value.Chat == chatId).Select(s => s.Key).OrderDescending()
@@ -349,6 +359,7 @@ internal sealed class DemoTdClient : ITdClient
             .Where(id => !_deleted.Contains((chatId, id)))
             .Select(id => (Id: id, Name: NameOf(id)))
             .Where(m => from == 0 || m.Id < from)
+            .Where(m => tag is null || _tags.GetValueOrDefault(m.Id)?.Contains(tag) == true)
             .Where(m => topicId == 0 || TopicOf(m.Id) == topicId)
             .Where(m => m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || TypeOf(m.Id) == "messageAudio" && PerformerOf(chatId, m.Id).Contains(query, StringComparison.CurrentCultureIgnoreCase))
             .Where(m => filter != "searchMessagesFilterAudio" || chatId != ChannelId || m.Id > 100_000 || m.Id % 40 is not (22 or 32)) // Pictures of an album, see Message.
@@ -362,6 +373,29 @@ internal sealed class DemoTdClient : ITdClient
             .Take(60)
             .Select(m => (JsonNode)Message(chatId, m.Id, m.Name));
         return new() { ["@type"] = "foundChatMessages", ["messages"] = new JsonArray(messages.ToArray()), ["next_offset"] = "" };
+    }
+
+    // Tags of Saved Messages. A number is a custom emoji. "😎" is refused.
+    private readonly Dictionary<long, List<string>> _tags = new() { [230] = ["👍"], [229] = ["❤", "🔥"], [227] = ["777"], [226] = ["👍", "❤", "🔥", "🎉"], [222] = ["🔥"], [150] = ["👍"], [40] = ["👍"] };
+
+    private static JsonObject TagType(string tag) => char.IsAsciiDigit(tag[0]) ? new() { ["@type"] = "reactionTypeCustomEmoji", ["custom_emoji_id"] = tag } : new() { ["@type"] = "reactionTypeEmoji", ["emoji"] = tag };
+
+    private static string TagOf(JsonNode type) => (string?)type["emoji"] ?? (string)type["custom_emoji_id"]!;
+
+    private JsonObject TagInfo(long id) => new() { ["reactions"] = new JsonObject { ["are_tags"] = true, ["reactions"] = new JsonArray((_tags.GetValueOrDefault(id) ?? []).Select(t => (JsonNode)new JsonObject { ["type"] = TagType(t), ["total_count"] = 1, ["is_chosen"] = true }).ToArray()) } };
+
+    private JsonObject UsedTags() => new() { ["@type"] = "savedMessagesTags", ["tags"] = new JsonArray(_tags.Values.SelectMany(t => t).GroupBy(t => t).OrderByDescending(g => g.Count()).Select(g => (JsonNode)new JsonObject { ["tag"] = TagType(g.Key), ["label"] = g.Key == "👍" ? "Работа" : "", ["count"] = g.Count() }).ToArray()) };
+
+    private JsonObject ChangeTag(long chatId, long id, string tag, bool isOn)
+    {
+        if (chatId != SavedId || tag == "😎")
+            return Error(400, "REACTION_INVALID");
+        var tags = _tags.TryGetValue(id, out var has) ? has : _tags[id] = [];
+        tags.Remove(tag);
+        if (isOn)
+            tags.Add(tag);
+        UpdateReceived?.Invoke(new JsonObject { ["@type"] = "updateMessageInteractionInfo", ["chat_id"] = chatId, ["message_id"] = id, ["interaction_info"] = TagInfo(id) }.ToJsonString());
+        return new() { ["@type"] = "ok" };
     }
 
     private readonly List<int> _myAudio = [.. Enumerable.Range(1, 59).Select(i => i * 5 + 2)];
@@ -515,6 +549,7 @@ internal sealed class DemoTdClient : ITdClient
             ["chat_id"] = chatId,
             ["date"] = id > 100_000 ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 1_790_000_000 + id * 7_200,
             ["topic_id"] = chatId == ForumId ? new JsonObject { ["@type"] = "messageTopicForum", ["forum_topic_id"] = TopicOf(id) } : null,
+            ["interaction_info"] = chatId == SavedId ? TagInfo(id) : null,
             ["content"] = content
         };
     }

@@ -114,6 +114,7 @@ public sealed partial class MainWindow
         _miniThumbCache.Clear();
         _thumbFilePathCache.Clear();
         _rowAvatars.Clear();
+        ForgetTags();
         _forumTopicsCache.Clear();
         _chatList = null; // A folder of that account.
         _expandedForumChatIds.Clear();

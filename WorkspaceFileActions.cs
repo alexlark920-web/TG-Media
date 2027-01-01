@@ -96,6 +96,7 @@ public sealed partial class MainWindow
         var single = items.Count == 1 ? items[0] : null;
         if (single is not null)
         {
+            AddTagRow(menu, page, single);
             Add(page.IsPlaylist() ? Tr("Слушать") : Tr("Открыть"), () => page.Open(index), "Enter");
             if (!page.IsPlaylist())
                 Add(Tr("Быстрый просмотр"), () => _ = ShowQuickLookAsync(shown, index), Tr("Пробел"));

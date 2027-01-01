@@ -280,7 +280,7 @@ Passed on by another Claude session on 01.01.2027 as approved by the user, to be
 3. "Скачать" stands alone at the top right: move it down to "Загрузить ещё", or show it only with a selection. Checked in `WorkspaceOffline.cs`: it keeps the whole chat offline, not the selected files, so "only with a selection" does not fit.
 4. Sidebar headings in normal case: no longer needed, 1.1.2 has one list without these headings.
 
-### Queue: reactions and tags above the context menu (idea of the user, 01.01.2027, not started)
+### Queue: reactions and tags above the context menu (idea of the user, 01.01.2027; tags are done, see "Tags of Saved Messages", reactions are not started)
 - A row of emoji above the right-click menu of a file, as in Telegram. In ordinary chats it sets a reaction, in Saved Messages the same row sets tags, the ones Telegram Premium has there.
 - Show only what TDLib offers for the message (`getMessageAvailableReactions`); `are_tags` tells tags from reactions. Set and take back with `addMessageReaction` / `removeMessageReaction`; the chosen ones are marked.
 - Tags in Saved Messages belong to Premium: without it do not imitate them, say so in the row or leave it out. Decide after a look at what TDLib answers on the user's account.
@@ -351,6 +351,14 @@ Order: item 6 with the small changes of the file list; item 5 after a decision o
 - A document or a track that has a preview or a cover in Telegram shows it in the post, 56 px (`BuildFile` in `WorkspaceFeed.cs`). On a cover the play or pause sign stands in a circle. Without a preview, or when the file cannot be opened, the tile is as before.
 - The demo gives every second document a preview.
 - Verified: 523 tests; demo, dark and light: a document, a track with and without a cover, playing. Not verified: the real account, transparent previews.
+
+### Tags of Saved Messages (01.01.2027)
+- Above the menu of one file in Saved Messages: seven tags (those it has, then the most used, then what Telegram offers) and «Все метки…». A click sets a tag or takes it back. Only with Premium (`is_premium` of TDLib) and a connection; without them the row and the filter are left out. Requests go to Saved Messages only (`SetTagAsync`), never to another chat.
+- Tags are shown on files in all views and in the feed, up to three and "+1". They follow updates from other devices. Names the user gave to tags are shown as written and never changed.
+- A line of tags under the search is a filter in all four modes; the second click shows everything. Back and Forward keep it. `searchSavedMessages` takes no kind of file, so kinds are told apart here. The count is of messages, those without files too. «Скачать весь чат» ignores the filter.
+- Several selected files: no row. An album: the tag goes to the message of the file that was clicked; how Telegram shows that is not checked.
+- Code: `SavedTags.cs` (requests and answers, tested), `TelegramTags.cs`, `WorkspaceTags.cs`. Demo: `TEXPLORER_DEMO_PREMIUM=0` for an account without Premium; 😎 is refused.
+- Verified: 528 tests; demo: set, take back, a refused tag, filter in the four modes, Back, all views, dark and light, 700 to 1280 px, without Premium. Not verified: the real account (the allowed check is above), real custom emoji, Narrator.
 
 ### Where sponsored messages stand (01.01.2027, rules checked at core.telegram.org/api/sponsored-messages)
 - Bots: the bar is above the chat in every mode, with a blue mark before the title. Channels: as before, next to the newest post in the feed, under the list elsewhere. Moving it to the bottom of the feed is not an option: that would nearly hide it.

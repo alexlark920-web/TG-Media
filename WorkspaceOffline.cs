@@ -55,14 +55,6 @@ public sealed partial class MainWindow
 
     // ---- What a file looks like when it is kept here
 
-    private static bool Suits(OfflineFile file, MediaFilterKind filter) => filter switch
-    {
-        MediaFilterKind.Audio => file.Kind == "Аудио",
-        MediaFilterKind.PhotosAndVideos => file.Kind is "Изображение" or "Видео",
-        MediaFilterKind.Documents => file.Kind is not ("Аудио" or "Изображение" or "Видео" or "Голосовое" or "Видеокружок" or "Анимация"),
-        _ => true
-    };
-
     /// <summary>File ids of TDLib live for one session only, so files shown without it get negative ones.</summary>
     private int LocalId((long, long) message, string path)
     {
@@ -96,7 +88,7 @@ public sealed partial class MainWindow
     private bool IsKept(TelegramMediaItem item) => _offline.FindFile(item.ChatId, item.MessageId) is not null;
 
     private List<TelegramMediaItem> OfflineItems(long chatId, int topicId, MediaFilterKind filter, string query) => _offline.FilesOf(chatId, topicId)
-        .Where(x => Suits(x.File, filter))
+        .Where(x => TelegramService.Suits(x.File.Kind, filter))
         .Where(x => new[] { x.File.Name, x.File.Caption, x.File.PerformerOrTitle }.Any(t => t.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
         .Select(x => FromOffline(x.Set, x.File))
         .ToList();

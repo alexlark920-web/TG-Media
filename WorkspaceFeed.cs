@@ -226,6 +226,8 @@ public sealed partial class MainWindow
                 body.Children.Add(BuildFile(file));
             if (post.Text.Count > 0)
                 body.Children.Add(window.BuildPostText(post.Text));
+            if (post.Files.Any(window.IsSaved))
+                body.Children.Add(window.BuildTagMarks(post.Files));
             if (post.Note.Length > 0)
                 body.Children.Add(new TextBlock { Text = post.Note, FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = window.ThemeBrush("MutedBrush"), IsTextSelectionEnabled = true });
 
