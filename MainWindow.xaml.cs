@@ -1004,8 +1004,8 @@ public sealed partial class MainWindow : Window
         }
 
         // 0. What the chat is used as: files, photos or music
-        var modeKey = isGlobalSearch ? "search" : chat is null ? null : ModeKey(chat, topic);
-        List<ChatMode> Modes() => isGlobalSearch ? [ChatMode.Files, ChatMode.Gallery, ChatMode.Playlist, ChatMode.Feed] : _modeOrder;
+        var modeKey = isGlobalSearch ? "find" : chat is null ? null : ModeKey(chat, topic);
+        List<ChatMode> Modes() => isGlobalSearch ? [ChatMode.Feed, ChatMode.Files, ChatMode.Gallery, ChatMode.Playlist] : _modeOrder;
         var queueKey = isGlobalSearch ? null : modeKey; // Results of one search must not change a queue made from another.
         var chatMode = ChatModes.Of(_chatModes, modeKey, Modes());
         var modeTabs = new ContentControl();
@@ -1033,7 +1033,7 @@ public sealed partial class MainWindow : Window
         toolbar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var (searchHost, searchBox, searchBtn) = BuildSearchField(isGlobalSearch
-            ? Tr("Найти чат, файл или пост. Файлы и посты ищутся по Enter")
+            ? Tr("Найти чат, пост или файл")
             : (topic is null ? Tr("Найти файл в этом чате: имя или подпись, затем Enter") : Tr("Найти файл в этом топике: имя или подпись, затем Enter")), toolbarHeight);
         toolbar.Children.Add(searchHost);
         var filePlaceholder = searchBox.PlaceholderText;
@@ -1286,7 +1286,7 @@ public sealed partial class MainWindow : Window
             if (chatMode == ChatMode.Feed)
             {
                 shown = feed!.Files;
-                emptyText.Text = isGlobalSearch && !wasSearched ? Tr("Чаты появятся сразу, как начнёте вводить название, а файлы и посты из всех чатов после Enter.")
+                emptyText.Text = isGlobalSearch && !wasSearched ? Tr("Введите слово: найдутся чаты, посты и файлы из всех чатов.")
                     : isGlobalSearch ? Tr("Постов с такими словами нет. Посмотрите в других категориях.")
                     : searched.Trim().Length > 0 || tag is not null ? Tr("Ничего не найдено.") : Tr("Здесь пока нет сообщений.");
                 emptyText.Visibility = feed.PostCount == 0 && !isFetching ? Visibility.Visible : Visibility.Collapsed;
@@ -1311,7 +1311,7 @@ public sealed partial class MainWindow : Window
                 UpdatePlayerButtons();
             }
             emptyText.Text = isGlobalSearch && string.IsNullOrWhiteSpace(searchBox.Text)
-                ? Tr("Чаты появятся сразу, как начнёте вводить название, а файлы и посты из всех чатов после Enter.")
+                ? Tr("Введите слово: найдутся чаты, посты и файлы из всех чатов.")
                 : isGlobalSearch ? Tr("Здесь ничего не нашлось. Посмотрите в других категориях.")
                 : !string.IsNullOrWhiteSpace(searchBox.Text) ? Tr("Файлов не найдено.")
                 : tag is not null ? Tr("Файлов с этой меткой здесь нет.")
@@ -1818,7 +1818,7 @@ public sealed partial class MainWindow : Window
         {
             TelegramMediaPage page;
             if (isGlobalSearch)
-                page = await service.SearchGlobalMediaAsync(nextGlobalOffset, GetSelectedFilter(), searchBox.Text.Trim(), pageCt);
+                page = await service.SearchGlobalMediaAsync(nextGlobalOffset, GetSelectedFilter(), searched.Trim(), pageCt);
             else if (chat is not null)
             {
                 var topicId = topic?.ForumTopicId ?? 0;
@@ -2028,6 +2028,23 @@ public sealed partial class MainWindow : Window
                 _ = FetchNextPageAsync(reset: true);
         };
         searchBtn.Click += (_, _) => _ = FetchNextPageAsync(reset: true);
+        if (isGlobalSearch)
+        {
+            // Posts and files follow the chats, which are found at once, after a pause in typing.
+            var typing = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            typing.Tick += (_, _) =>
+            {
+                typing.Stop();
+                var text = searchBox.Text.Trim();
+                if (!ct.IsCancellationRequested && text.Length >= 2 && !(wasSearched && text == searched.Trim()))
+                    _ = FetchNextPageAsync(reset: true);
+            };
+            searchBox.TextChanged += (_, _) =>
+            {
+                typing.Stop();
+                typing.Start();
+            };
+        }
         typeFilter.SelectionChanged += (_, _) =>
         {
             fileList.SetItems([]);
